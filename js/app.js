@@ -3,7 +3,7 @@
    Dashboard | Case In | Case Out | Access Panel | Profiles
    ===================================================== */
 
-const STORE_KEY = 'mberp_data_v1';
+const STORE_KEY = 'mberp_data_v2';
 const SESSION_KEY = 'mberp_session';
 
 const PERM_KEYS = ['dashboard', 'cashin', 'cashout', 'access', 'profiles'];
@@ -85,8 +85,14 @@ function todayOffset(days) {
 function loadData() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) { /* ignore */ }
+    if (raw) {
+      const data = JSON.parse(raw);
+      const ok = Array.isArray(data.users) && data.users.length &&
+        Array.isArray(data.profiles) && Array.isArray(data.transactions) &&
+        data.users.every(u => u.perms && typeof u.username === 'string');
+      if (ok) return data;
+    }
+  } catch (e) { /* corrupted or old data — reset */ }
   const data = defaultData();
   localStorage.setItem(STORE_KEY, JSON.stringify(data));
   return data;
@@ -138,6 +144,8 @@ function currentUser() {
 /* ---------------- Auth ---------------- */
 $('loginForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  $('loginError').textContent = 'ভুল ইউজারনেম বা পাসওয়ার্ড!';
+  $('loginError').style.display = 'none';
   const u = $('loginUser').value.trim();
   const p = $('loginPass').value;
   const user = DB.users.find(x => x.username === u && x.pass === p);
@@ -511,6 +519,22 @@ function renderProfiles() {
       </td>
     </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">কোনো প্রোফাইল পাওয়া যায়নি</td></tr>';
 }
+
+/* ---------------- Modal backdrop & mobile sidebar close ---------------- */
+document.querySelectorAll('.modal').forEach(m => {
+  m.addEventListener('click', (e) => {
+    if (e.target === m) m.classList.remove('open');
+  });
+});
+
+document.addEventListener('click', (e) => {
+  const sb = $('sidebar');
+  if (sb.classList.contains('open') &&
+      !sb.contains(e.target) &&
+      !$('hamburger').contains(e.target)) {
+    sb.classList.remove('open');
+  }
+});
 
 /* ---------------- Init ---------------- */
 if (getSession()) {
