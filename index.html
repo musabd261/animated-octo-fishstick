@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mobile Banking ERP</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-circle">M</div>
+      <h1>Mobile Banking <span>ERP</span></h1>
+      <p>এজেন্ট ও ব্যাংকিং ম্যানেজমেন্ট সিস্টেম</p>
+    </div>
+    <form id="loginForm">
+      <label>ইউজারনেম / মোবাইল নম্বর</label>
+      <input type="text" id="loginUser" placeholder="admin" value="admin" required>
+      <label>পাসওয়ার্ড</label>
+      <input type="password" id="loginPass" placeholder="••••••••" value="admin123" required>
+      <div id="loginError" class="login-error" style="display:none">ভুল ইউজারনেম বা পাসওয়ার্ড!</div>
+      <button type="submit" class="btn btn-pink btn-block">লগইন করুন</button>
+    </form>
+    <div class="login-hint">ডেমো লগইন: <b>admin</b> / <b>admin123</b></div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="app" style="display:none">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <div class="logo-circle small">M</div>
+      <div>
+        <div class="sb-title">Mobile Banking</div>
+        <div class="sb-sub">ERP System</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="#dashboard" class="nav-item active" data-page="dashboard"><span class="nav-ico">📊</span> Dashboard</a>
+      <a href="#cashin" class="nav-item" data-page="cashin"><span class="nav-ico">⬇️</span> Case In <small>ক্যাশ ইন</small></a>
+      <a href="#cashout" class="nav-item" data-page="cashout"><span class="nav-ico">⬆️</span> Case Out <small>ক্যাশ আউট</small></a>
+      <a href="#access" class="nav-item" data-page="access"><span class="nav-ico">🔐</span> Access Panel</a>
+      <a href="#profiles" class="nav-item" data-page="profiles"><span class="nav-ico">👥</span> Profiles</a>
+    </nav>
+    <div class="sidebar-foot">
+      <a href="#" id="logoutBtn" class="nav-item logout"><span class="nav-ico">🚪</span> লগআউট</a>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Topbar -->
+    <header class="topbar">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="topbar-title" id="pageTitle">Dashboard</div>
+      <div class="topbar-right">
+        <div class="topbar-user">
+          <span id="topbarUserName">Admin</span>
+          <div class="avatar" id="topbarAvatar">A</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section id="page-dashboard" class="page active">
+      <div class="balance-header">
+        <div class="bh-left">
+          <div class="bh-name" id="dashUserName">রাফিকুর রহমান</div>
+          <div class="bh-role" id="dashUserRole">এডমিন</div>
+        </div>
+        <div class="bh-right">
+          <button class="balance-toggle" id="balanceToggle">👁 ব্যালেন্স দেখুন</button>
+          <div class="balance-amount" id="dashBalance">৳ 0.00</div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card in">
+          <div class="stat-ico">⬇️</div>
+          <div>
+            <div class="stat-label">আজকের ক্যাশ ইন</div>
+            <div class="stat-value" id="statCashIn">৳ 0</div>
+          </div>
+        </div>
+        <div class="stat-card out">
+          <div class="stat-ico">⬆️</div>
+          <div>
+            <div class="stat-label">আজকের ক্যাশ আউট</div>
+            <div class="stat-value" id="statCashOut">৳ 0</div>
+          </div>
+        </div>
+        <div class="stat-card tx">
+          <div class="stat-ico">🔁</div>
+          <div>
+            <div class="stat-label">মোট লেনদেন</div>
+            <div class="stat-value" id="statTx">0</div>
+          </div>
+        </div>
+        <div class="stat-card cust">
+          <div class="stat-ico">👥</div>
+          <div>
+            <div class="stat-label">সক্রিয় গ্রাহক</div>
+            <div class="stat-value" id="statCust">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">সার্ভিসসমূহ</h3>
+        <div class="service-grid" id="serviceGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <h3 class="card-title">সাম্প্রতিক লেনদেন</h3>
+          <a href="#profiles" class="link">সব দেখুন →</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>তারিখ</th><th>গ্রাহক</th><th>ধরন</th><th>পরিমাণ</th><th>স্ট্যাটাস</th></tr>
+            </thead>
+            <tbody id="recentTxBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CASH IN ============ -->
+    <section id="page-cashin" class="page">
+      <div class="page-grid">
+        <div class="card">
+          <h3 class="card-title">⬇️ ক্যাশ ইন (Case In)</h3>
+          <p class="card-sub">গ্রাহকের ওয়ালেটে টাকা যোগ করুন</p>
+          <form id="cashInForm" class="tx-form">
+            <label>গ্রাহক / অ্যাকাউন্ট নম্বর *</label>
+            <input type="text" id="ciAccount" placeholder="01XXXXXXXXX" required>
+            <label>গ্রাহকের নাম *</label>
+            <input type="text" id="ciName" placeholder="নাম লিখুন" required>
+            <label>পরিমাণ (৳) *</label>
+            <input type="number" id="ciAmount" min="1" step="any" placeholder="0.00" required>
+            <label>মাধ্যম</label>
+            <select id="ciMethod">
+              <option>ক্যাশ</option>
+              <option>ব্যাংক ট্রান্সফার</option>
+              <option>এজেন্ট</option>
+            </select>
+            <label>নোট</label>
+            <input type="text" id="ciNote" placeholder="ঐচ্ছিক">
+            <button type="submit" class="btn btn-green btn-block">ক্যাশ ইন কনফার্ম করুন</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3 class="card-title">ক্যাশ ইন লেনদেন তালিকা</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>সময়</th><th>নাম</th><th>অ্যাকাউন্ট</th><th>পরিমাণ</th><th>মাধ্যম</th><th></th></tr></thead>
+              <tbody id="cashInBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CASH OUT ============ -->
+    <section id="page-cashout" class="page">
+      <div class="page-grid">
+        <div class="card">
+          <h3 class="card-title">⬆️ ক্যাশ আউট (Case Out)</h3>
+          <p class="card-sub">গ্রাহককে ওয়ালেট থেকে টাকা বুঝিয়ে দিন</p>
+          <form id="cashOutForm" class="tx-form">
+            <label>গ্রাহক / অ্যাকাউন্ট নম্বর *</label>
+            <input type="text" id="coAccount" placeholder="01XXXXXXXXX" required>
+            <label>গ্রাহকের নাম *</label>
+            <input type="text" id="coName" placeholder="নাম লিখুন" required>
+            <label>পরিমাণ (৳) *</label>
+            <input type="number" id="coAmount" min="1" step="any" placeholder="0.00" required>
+            <label>মাধ্যম</label>
+            <select id="coMethod">
+              <option>ক্যাশ</option>
+              <option>এটিএম</option>
+              <option>এজেন্ট</option>
+            </select>
+            <label>নোট</label>
+            <input type="text" id="coNote" placeholder="ঐচ্ছিক">
+            <button type="submit" class="btn btn-red btn-block">ক্যাশ আউট কনফার্ম করুন</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3 class="card-title">ক্যাশ আউট লেনদেন তালিকা</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>সময়</th><th>নাম</th><th>অ্যাকাউন্ট</th><th>পরিমাণ</th><th>মাধ্যম</th><th></th></tr></thead>
+              <tbody id="cashOutBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ACCESS PANEL ============ -->
+    <section id="page-access" class="page">
+      <div class="card">
+        <div class="card-head-row">
+          <div>
+            <h3 class="card-title">🔐 Access Panel — ইউজার ও পারমিশন</h3>
+            <p class="card-sub">সিস্টেম ইউজার যোগ, রোল নির্ধারণ ও অ্যাক্সেস নিয়ন্ত্রণ</p>
+          </div>
+          <button class="btn btn-pink" id="addUserBtn">+ নতুন ইউজার</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>নাম</th><th>ইউজারনেম</th><th>রোল</th><th>স্ট্যাটাস</th><th>অনুমতি</th><th>অ্যাকশন</th></tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">রোল ভিত্তিক অনুমতি (Permissions)</h3>
+        <div class="perm-grid" id="permGrid"></div>
+      </div>
+
+      <!-- Add/Edit User Modal -->
+      <div class="modal" id="userModal">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3 id="userModalTitle">নতুন ইউজার</h3>
+            <button class="modal-close" id="userModalClose">✕</button>
+          </div>
+          <form id="userForm">
+            <input type="hidden" id="uEditId">
+            <label>পুরো নাম *</label>
+            <input type="text" id="uName" required>
+            <label>ইউজারনেম *</label>
+            <input type="text" id="uUsername" required>
+            <label>পাসওয়ার্ড *</label>
+            <input type="text" id="uPass" value="123456" required>
+            <label>রোল</label>
+            <select id="uRole">
+              <option>এডমিন</option>
+              <option>ম্যানেজার</option>
+              <option>এজেন্ট</option>
+              <option>ভিউয়ার</option>
+            </select>
+            <label>স্ট্যাটাস</label>
+            <select id="uStatus">
+              <option>সক্রিয়</option>
+              <option>নিষ্ক্রিয়</option>
+            </select>
+            <div class="perm-checks" id="uPerms"></div>
+            <button type="submit" class="btn btn-pink btn-block">সেভ করুন</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PROFILES ============ -->
+    <section id="page-profiles" class="page">
+      <div class="card">
+        <div class="card-head-row">
+          <div>
+            <h3 class="card-title">👥 Profiles — গ্রাহক প্রোফাইল</h3>
+            <p class="card-sub">মোট গ্রাহক: <span id="profCount">0</span></p>
+          </div>
+          <div class="head-actions">
+            <input type="text" id="profSearch" class="search-input" placeholder="🔍 নাম / নম্বর খুঁজুন">
+            <button class="btn btn-pink" id="addProfileBtn">+ নতুন প্রোফাইল</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>নাম</th><th>মোবাইল</th><th>NID</th><th>ব্যালেন্স</th><th>স্ট্যাটাস</th><th>তৈরি</th><th>অ্যাকশন</th></tr>
+            </thead>
+            <tbody id="profilesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Profile Modal -->
+      <div class="modal" id="profileModal">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3 id="profileModalTitle">নতুন গ্রাহক প্রোফাইল</h3>
+            <button class="modal-close" id="profileModalClose">✕</button>
+          </div>
+          <form id="profileForm">
+            <input type="hidden" id="pEditId">
+            <label>নাম *</label>
+            <input type="text" id="pName" required>
+            <label>মোবাইল নম্বর *</label>
+            <input type="text" id="pPhone" placeholder="01XXXXXXXXX" required>
+            <label>NID নম্বর</label>
+            <input type="text" id="pNid">
+            <label>ঠিকানা</label>
+            <input type="text" id="pAddress">
+            <label>প্রাথমিক ব্যালেন্স (৳)</label>
+            <input type="number" id="pBalance" min="0" step="any" value="0">
+            <label>স্ট্যাটাস</label>
+            <select id="pStatus">
+              <option>সক্রিয়</option>
+              <option>নিষ্ক্রিয়</option>
+            </select>
+            <button type="submit" class="btn btn-pink btn-block">সেভ করুন</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
