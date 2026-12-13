@@ -1,0 +1,748 @@
+/* Test Request ERP — rendering and interaction logic. */
+
+function filteredRequests() {
+  let rows = state.requests.filter(function (r) { return r.division === state.division; });
+  const f = state.specialFilter;
+  if (f === "dueWeek") {
+    rows = rows.filter(function (r) { return r.reportNeededBy && new Date(r.reportNeededBy) <= new Date(Date.now() + 7 * 864e5); });
+  } else if (f === "overdue") {
+    rows = rows.filter(function (r) { return r.reportNeededBy && new Date(r.reportNeededBy) < new Date(new Date().toISOString().slice(0, 10)); });
+  } else if (f === "issues") {
+    rows = rows.filter(function (r) { return (r.issues || "").trim() !== ""; });
+  } else if (state.filter !== "All Test Requests") {
+    rows = rows.filter(function (r) { return r.status === state.filter; });
+  }
+  const q = state.search.trim().toLowerCase();
+  if (q) {
+    rows = rows.filter(function (r) {
+      return [r.id, r.supplier, r.testPlan, r.specification, r.category, r.status, r.faCode]
+        .some(function (v) { return String(v).toLowerCase().includes(q); });
+    });
+  }
+  return rows.sort(function (a, b) { return b.id - a.id; });
+}
+
+function startWizard() {
+  state.wizard = {
+    step: 0,
+    tab: "REQUEST",
+    data: {
+      division: state.division,
+      program: state.program,
+      supplier: "",
+      assignee: ASSIGN_TO[0],
+      reportCategory: REPORT_CATEGORIES[0],
+      subBrand: SUB_BRANDS[0],
+      fullTest: true,
+      faCode: "",
+      market: MARKETS[0],
+      marketRemarks: "",
+      testType: "Full Test",
+      testNature: "Routine",
+      consumerGroup: "Men's",
+      fabricType: FABRIC_TYPES[0],
+      fabricPurchWt: "",
+      fabric3hlWt: "",
+      fiberContent: "",
+      elongation: "",
+      modulus: "",
+      garmentVendor: "",
+      finishName: "",
+      fabricWidth: "",
+      sampleStyle: "",
+      millStyle: "",
+      sampleQty: "1",
+      sampleDescription: "",
+      testPlan: TEST_PLANS[0],
+      specification: SPECIFICATIONS[0],
+      category: CATEGORIES[0],
+      labType: "Independent/Third-party Lab",
+      lab: "",
+      labSite: "",
+      serviceLevel: SERVICE_LEVELS[0],
+      reportNeededBy: "",
+      labContact: "",
+      partialTest: false,
+      includeDataSheet: true,
+      relatedTrfs: "",
+      specificTesting: "",
+      notes: "",
+      packages: [],
+      documents: []
+    },
+    errors: {}
+  };
+  state.view = "new";
+  render();
+}
+
+function wizardValidate(step) {
+  const d = state.wizard.data;
+  const e = {};
+  if (step === 0) {
+    if (!d.division) e.division = "Select a Division to create a new Test Request";
+    if (!d.supplier) e.supplier = "Supplier is required";
+  }
+  if (step === 1) {
+    if (!d.testPlan) e.testPlan = "Test Plan is required";
+    if (!d.specification) e.specification = "Specification is required";
+  }
+  if (step === 2) {
+    if (!d.millStyle) e.millStyle = "Mill Style is required";
+  }
+  if (step === 3 && d.labType !== "Schedule Later") {
+    if (!d.lab) e.lab = "Testing Lab is required";
+    if (!d.labSite) e.labSite = "Testing Lab Site is required";
+    if (!d.reportNeededBy) e.reportNeededBy = "Report Needed by is required";
+  }
+  if (step === 4 && !d.fullTest && !d.partialTest) e.testing = "Select Full Test or Partial Test";
+  state.wizard.errors = e;
+  return Object.keys(e).length === 0;
+}
+
+function buildRequestFromWizard(d, status) {
+  return {
+    id: state.nextId++,
+    division: d.division,
+    program: d.program,
+    status: status,
+    conclusion: "-",
+    validUntil: "",
+    testPlan: d.testPlan,
+    specification: d.specification,
+    category: d.category,
+    supplier: d.supplier,
+    assignee: d.assignee,
+    reportCategory: d.reportCategory,
+    subBrand: d.subBrand,
+    faCode: d.faCode,
+    market: d.market,
+    marketRemarks: d.marketRemarks,
+    testType: d.fullTest ? "Full Test" : "Partial Test",
+    testNature: d.testNature,
+    consumerGroup: d.consumerGroup,
+    fabricType: d.fabricType,
+    fabricPurchWt: d.fabricPurchWt,
+    fabric3hlWt: d.fabric3hlWt,
+    fiberContent: d.fiberContent,
+    elongation: d.elongation,
+    modulus: d.modulus,
+    garmentVendor: d.garmentVendor,
+    finishName: d.finishName,
+    fabricWidth: d.fabricWidth,
+    sampleStyle: d.sampleStyle,
+    millStyle: d.millStyle,
+    sampleQty: d.sampleQty,
+    sampleDescription: d.sampleDescription,
+    labType: d.labType,
+    lab: d.lab,
+    labSite: d.labSite,
+    serviceLevel: d.serviceLevel,
+    reportNeededBy: d.reportNeededBy,
+    labContact: d.labContact,
+    partialTest: d.partialTest,
+    includeDataSheet: d.includeDataSheet,
+    relatedTrfs: d.relatedTrfs,
+    specificTesting: d.specificTesting,
+    notes: d.notes,
+    packages: d.packages,
+    documents: d.documents,
+    issues: "",
+    createdAt: new Date().toISOString().slice(0, 10),
+    history: [{ at: new Date().toLocaleString(), action: status === "Draft" ? "Created as Draft" : "Created and Submitted" }]
+  };
+}
+
+function wizardSaveDraft() {
+  const req = buildRequestFromWizard(state.wizard.data, "Draft");
+  state.requests.unshift(req);
+  saveRequests();
+  toast("Test Request saved as Draft (#" + req.id + ")", "success");
+  state.wizard = null;
+  state.view = "detail";
+  state.detailId = req.id;
+  render();
+}
+
+function wizardSubmit() {
+  if (!wizardValidate(state.wizard.step)) { render(); return; }
+  const req = buildRequestFromWizard(state.wizard.data, "Submitted");
+  state.requests.unshift(req);
+  saveRequests();
+  toast("Test Request #" + req.id + " submitted to laboratory", "success");
+  state.wizard = null;
+  state.view = "detail";
+  state.detailId = req.id;
+  render();
+}
+
+function render() {
+  const main = document.getElementById("main");
+  if (state.view === "list") main.innerHTML = viewList();
+  else if (state.view === "new") main.innerHTML = viewWizard();
+  else if (state.view === "detail") main.innerHTML = viewDetail();
+  else main.innerHTML = viewDashboard();
+  renderSidebarStatus();
+  document.getElementById("divisionCurrent").textContent = state.division;
+  document.getElementById("programCurrent").textContent = state.program;
+  document.getElementById("sbDivision").textContent = state.division;
+}
+
+function chip(status) {
+  const m = STATUS_META[status] || { cls: "chip-draft" };
+  return '<span class="chip ' + m.cls + '"><span class="dot"></span>' + esc(status) + "</span>";
+}
+
+function conclusionHtml(c) {
+  if (c === "Pass") return '<span class="conclusion-pass">Pass</span>';
+  if (c === "Fail") return '<span class="conclusion-fail">Fail</span>';
+  return '<span class="conclusion-na">-</span>';
+}
+
+function renderSidebarStatus() {
+  const nav = document.getElementById("statusNav");
+  const base = state.requests.filter(function (r) { return r.division === state.division; });
+  nav.innerHTML = STATUS_FILTERS.map(function (f) {
+    const count = f === "All Test Requests" ? base.length : base.filter(function (r) { return r.status === f; }).length;
+    const active = !state.specialFilter && state.filter === f;
+    return '<button class="sb-filter' + (active ? " active" : "") + '" data-action="set-filter" data-filter="' + esc(f) + '">' +
+      "<span>" + esc(f) + '</span><span class="sb-count">' + count + "</span></button>";
+  }).join("");
+}
+
+function viewList() {
+  const rows = filteredRequests();
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan) + "</span></td>" +
+      '<td><span class="cell-clip" title="' + esc(r.specification) + '">' + esc(r.specification) + "</span></td>" +
+      "<td>" + esc(r.category) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">View</button></td>' +
+      "</tr>";
+  }).join("");
+
+  const empty = '<div class="empty-state"><div class="big">&#128203;</div>No Test Requests found for this filter.<br>Create one with the <b>+ NEW</b> button.</div>';
+
+  return '<div class="page-head"><div><div class="page-title">Test Requests</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; " + rows.length + " request(s)</div></div>" +
+    '<div class="toolbar"><input class="search-input" id="searchBox" placeholder="Search by #, supplier, category" value="' + esc(state.search) + '">' +
+    '<button class="btn btn-outline" data-action="goto-dashboard">Dashboard</button></div></div>' +
+    (state.specialFilter ? '<div class="page-sub" style="margin-bottom:10px">Special filter active: <b>' + esc(state.specialFilter) + '</b> &mdash; <a href="#" data-action="clear-special">clear</a></div>' : "") +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Status</th><th>Conclusion</th><th>Valid Until</th>' +
+    "<th>Test Plan</th><th>Specification</th><th>Category</th><th>Supplier</th><th>Report Due</th><th></th></tr></thead><tbody>" +
+    (rows.length ? tableRows : '<tr><td colspan="11">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewWizard() {
+  const w = state.wizard;
+  const d = w.data;
+  const step = w.step;
+  const err = function (k) { return w.errors[k] ? '<div style="color:var(--red);font-size:12px;margin-top:3px">' + esc(w.errors[k]) + "</div>" : ""; };
+  const fe = function (k) { return w.errors[k] ? " field-error" : ""; };
+  const sel = function (opts, val) {
+    return opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === val ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("");
+  };
+  const inp = function (key, ph, type) {
+    return '<input type="' + (type || "text") + '" data-bind="' + key + '" placeholder="' + esc(ph || "") + '" value="' + esc(d[key]) + '">';
+  };
+  const dropdown = function (key, opts) { return '<select data-bind="' + key + '">' + sel(opts, d[key]) + "</select>"; };
+
+  let body = "";
+  let foot = "";
+
+  if (step === 0) {
+    const isContact = w.tab === "CONTACT";
+    body = '<div class="form-tabs">' +
+      '<button class="ftab ' + (isContact ? "" : "active") + '" data-action="wizard-tab" data-tab="REQUEST">REQUEST</button>' +
+      '<button class="ftab ' + (isContact ? "active" : "") + '" data-action="wizard-tab" data-tab="CONTACT">CONTACT</button></div>';
+    if (isContact) {
+      body += '<div class="section-block"><div class="section-title">Supplier Contact</div>' +
+        '<div class="section-desc">Contact details are pulled from the supplier master record.</div>' +
+        '<div class="summary-grid">' +
+        '<div class="summary-item"><div class="k">Supplier</div><div class="v">' + esc(d.supplier || "-") + "</div></div>" +
+        '<div class="summary-item"><div class="k">Contact Person</div><div class="v">Md. Ibrahim</div></div>' +
+        '<div class="summary-item"><div class="k">Email</div><div class="v">contact@example.com</div></div>' +
+        '<div class="summary-item"><div class="k">Phone</div><div class="v">+880 17xx-xxxxxx</div></div>' +
+        '<div class="summary-item"><div class="k">Country</div><div class="v">Bangladesh</div></div>' +
+        '<div class="summary-item"><div class="k">Assignee</div><div class="v">' + esc(d.assignee) + "</div></div>" +
+        "</div></div>";
+    } else {
+      body += '<div class="section-block"><div class="section-title">Request Basics</div>' +
+        '<div class="section-desc">Select a Division to create a new Test Request.</div>' +
+        (w.errors.division ? '<div style="color:var(--red);font-size:12.5px;margin-bottom:10px">' + esc(w.errors.division) + "</div>" : "") +
+        '<div class="form-grid">' +
+        '<div class="field' + fe("division") + '"><label>Division <span class="req">*</span></label>' + dropdown("division", DIVISIONS) + "</div>" +
+        '<div class="field"><label>Program <span class="req">*</span></label>' + dropdown("program", PROGRAMS) + "</div>" +
+        '<div class="field' + fe("supplier") + '"><label>Supplier <span class="req">*</span></label>' + dropdown("supplier", SUPPLIERS) + err("supplier") + "</div>" +
+        '<div class="field"><label>Assignee</label>' + dropdown("assignee", ASSIGN_TO) + "</div>" +
+        '<div class="field"><label>Mill Style / Sample Style</label>' + inp("millStyle") + "</div>" +
+        '<div class="field"><label>Report Category</label>' + dropdown("reportCategory", REPORT_CATEGORIES) + "</div>" +
+        '<div class="field"><label>Sub-Brand</label>' + dropdown("subBrand", SUB_BRANDS) + "</div>" +
+        '<div class="field"><label>Full Test</label><select data-bind="fullTestSelect">' + sel(["Yes", "No"], d.fullTest ? "Yes" : "No") + "</select></div>" +
+        '<div class="field"><label>FA Code</label>' + inp("faCode") + "</div>" +
+        '<div class="field"><label>Market</label>' + dropdown("market", MARKETS) + "</div>" +
+        '<div class="field"><label>Market Remarks</label>' + inp("marketRemarks") + "</div>" +
+        '<div class="field"><label>Test Type</label>' + dropdown("testType", TEST_TYPES) + "</div>" +
+        '<div class="field"><label>Test Nature</label>' + dropdown("testNature", TEST_NATURES) + "</div>" +
+        '<div class="field"><label>Consumer Group</label>' + dropdown("consumerGroup", CONSUMER_GROUPS) + "</div>" +
+        '<div class="field"><label>Fabric Type</label>' + dropdown("fabricType", FABRIC_TYPES) + "</div>" +
+        '<div class="field"><label>Fabric Purch. Wt. (Declared)</label>' + inp("fabricPurchWt", "oz/yd2") + "</div>" +
+        '<div class="field"><label>Fabric 3HL Wt. (Declared)</label>' + inp("fabric3hlWt", "oz/yd2") + "</div>" +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Fabric &amp; Finish Details</div><div class="form-grid">' +
+        '<div class="field"><label>Fiber Content</label>' + inp("fiberContent") + "</div>" +
+        '<div class="field"><label>Elongation (Declared)</label>' + inp("elongation") + "</div>" +
+        '<div class="field"><label>Modulus (Declared)</label>' + inp("modulus") + "</div>" +
+        '<div class="field"><label>Garment Vendor</label>' + inp("garmentVendor") + "</div>" +
+        '<div class="field"><label>Finish Name/Look Name</label>' + inp("finishName") + "</div>" +
+        '<div class="field"><label>Fabric Width (Declared)</label>' + inp("fabricWidth") + "</div>" +
+        "</div></div>";
+    }
+    foot = '<div class="left"><button class="btn btn-outline" data-action="wizard-cancel">CANCEL</button></div>' +
+      '<div class="right"><button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>' +
+      '<button class="btn btn-outline" data-action="wizard-from-product">CREATE FROM PRODUCT/MATERIAL</button>' +
+      '<button class="btn btn-primary" data-action="wizard-next">NEXT</button></div>';
+  } else {
+    if (step === 1) {
+      body = '<div class="section-block"><div class="section-title">Program &amp; Test Plan</div>' +
+        '<div class="section-desc">Define the test plan and specification this request will be evaluated against.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field"><label>Division</label><input disabled value="' + esc(d.division) + '"></div>' +
+        '<div class="field"><label>Program</label><input disabled value="' + esc(d.program) + '"></div>' +
+        '<div class="field' + fe("testPlan") + '"><label>Test Plan <span class="req">*</span></label>' + dropdown("testPlan", TEST_PLANS) + err("testPlan") + "</div>" +
+        '<div class="field' + fe("specification") + '"><label>Specification <span class="req">*</span></label>' + dropdown("specification", SPECIFICATIONS) + err("specification") + "</div>" +
+        '<div class="field"><label>Category</label>' + dropdown("category", CATEGORIES) + "</div>" +
+        '<div class="field"><label>Report Category</label>' + dropdown("reportCategory", REPORT_CATEGORIES) + "</div>" +
+        '<div class="field"><label>Test Type</label>' + dropdown("testType", TEST_TYPES) + "</div>" +
+        '<div class="field"><label>Test Nature</label>' + dropdown("testNature", TEST_NATURES) + "</div>" +
+        '<div class="field"><label>FA Code</label>' + inp("faCode") + "</div>" +
+        "</div></div>";
+    } else if (step === 2) {
+      body = '<div class="section-block"><div class="section-title">Sample</div>' +
+        '<div class="section-desc">Describe the sample that will be shipped to the laboratory.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field' + fe("millStyle") + '"><label>Mill Style <span class="req">*</span></label>' + inp("millStyle", "e.g. MX-2104") + err("millStyle") + "</div>" +
+        '<div class="field"><label>Sample Style</label>' + inp("sampleStyle", "e.g. 502 Regular") + "</div>" +
+        '<div class="field"><label>Sample Quantity</label>' + inp("sampleQty", "pcs / yards", "number") + "</div>" +
+        '<div class="field"><label>Fabric Type</label>' + dropdown("fabricType", FABRIC_TYPES) + "</div>" +
+        '<div class="field"><label>Fiber Content</label>' + inp("fiberContent") + "</div>" +
+        '<div class="field"><label>Fabric Purch. Wt. (Declared)</label>' + inp("fabricPurchWt", "oz/yd2") + "</div>" +
+        '<div class="field"><label>Fabric Width (Declared)</label>' + inp("fabricWidth") + "</div>" +
+        '<div class="field"><label>Finish Name/Look Name</label>' + inp("finishName") + "</div>" +
+        '<div class="field"><label>Elongation (Declared)</label>' + inp("elongation") + "</div>" +
+        "</div>" +
+        '<div class="field" style="margin-top:12px"><label>Sample Description</label><textarea rows="3" data-bind="sampleDescription">' + esc(d.sampleDescription) + "</textarea></div>" +
+        "</div>";
+    } else if (step === 3) {
+      const labTypes = ["Independent/Third-party Lab", "In-house/Internal Lab", "Schedule Later"];
+      const descMap = {
+        "Independent/Third-party Lab": "Outsource testing to an accredited third-party lab.",
+        "In-house/Internal Lab": "Test within a company-owned laboratory.",
+        "Schedule Later": "Create the request now and schedule the laboratory later."
+      };
+      const cards = labTypes.map(function (t) {
+        return '<div class="radio-card ' + (d.labType === t ? "selected" : "") + '" data-action="wizard-set" data-bind="labType" data-value="' + esc(t) + '">' +
+          "<strong>" + esc(t) + "</strong><span>" + esc(descMap[t]) + "</span></div>";
+      }).join("");
+      const later = d.labType === "Schedule Later";
+      body = '<div class="section-block"><div class="section-title">Laboratory</div>' +
+        '<div class="section-desc">Select the lab type for processing this sample.</div>' +
+        '<div class="form-grid two" style="margin-bottom:14px">' + cards + "</div>" +
+        '<div class="form-grid">' +
+        '<div class="field' + fe("lab") + '"><label>Testing Lab ' + (later ? "" : '<span class="req">*</span>') + "</label>" + dropdown("lab", later ? [""] : LABS) + err("lab") + "</div>" +
+        '<div class="field' + fe("labSite") + '"><label>Testing Lab Site ' + (later ? "" : '<span class="req">*</span>') + "</label>" + dropdown("labSite", later ? [""] : LAB_SITES) + err("labSite") + "</div>" +
+        '<div class="field"><label>Lab Service Level</label>' + dropdown("serviceLevel", SERVICE_LEVELS) + "</div>" +
+        '<div class="field' + fe("reportNeededBy") + '"><label>Report Needed by ' + (later ? "" : '<span class="req">*</span>') + "</label>" + inp("reportNeededBy", "", "date") + err("reportNeededBy") + "</div>" +
+        '<div class="field"><label>Lab Contact/Email (External)</label>' + inp("labContact", "lab@example.com") + "</div>" +
+        "</div></div>";
+    } else if (step === 4) {
+      body = '<div class="section-block"><div class="section-title">Testing</div>' +
+        '<div class="section-desc">Select the testing requirements and packages for this request.</div>' +
+        (w.errors.testing ? '<div style="color:var(--red);font-size:12.5px;margin-bottom:10px">' + esc(w.errors.testing) + "</div>" : "") +
+        '<div class="form-grid two" style="margin-bottom:14px">' +
+        '<div class="radio-card ' + (d.fullTest ? "selected" : "") + '" data-action="wizard-check" data-bind="fullTest"><strong>' + (d.fullTest ? "&#9745;" : "&#9744;") + " Full Test</strong><span>Run the complete package defined by the selected Test Plan.</span></div>" +
+        '<div class="radio-card ' + (d.partialTest ? "selected" : "") + '" data-action="wizard-check" data-bind="partialTest"><strong>' + (d.partialTest ? "&#9745;" : "&#9744;") + " Partial Test</strong><span>Only run specific required testing listed below.</span></div>" +
+        "</div>" +
+        '<div class="form-grid">' +
+        '<div class="field"><label>Include Test Package Data Sheet in TRF</label><select data-bind="includeDataSheet">' + sel(["Yes", "No"], d.includeDataSheet ? "Yes" : "No") + "</select></div>" +
+        '<div class="field"><label>Related TRFs</label>' + inp("relatedTrfs", "e.g. 112488, 112465") + "</div>" +
+        '<div class="field"><label>Specific Required Testing</label>' + inp("specificTesting", "e.g. Colorfastness to washing only") + "</div>" +
+        "</div>" +
+        '<div class="field" style="margin-top:12px"><label>Notes</label><textarea rows="3" data-bind="notes">' + esc(d.notes) + "</textarea></div>" +
+        "</div>";
+    } else {
+      const fileRows = function (arr, kind) {
+        return arr.map(function (p, i) {
+          return '<div class="doc-row"><div><div class="doc-name">' + esc(p.name) + '</div><div class="doc-meta">' + esc(p.size) + " &middot; uploaded just now</div></div>" +
+            '<button class="btn btn-outline btn-sm" data-action="wizard-rm-file" data-kind="' + kind + '" data-index="' + i + '">Remove</button></div>';
+        }).join("");
+      };
+      body = '<div class="section-block"><div class="section-title">Test Package</div>' +
+        '<div class="section-desc">Attach the test package data sheet for this Test Request.</div>' +
+        '<div class="upload-zone"><div class="big">&#128230;</div><button class="btn btn-outline" data-action="wizard-add-package">ADD PACKAGE</button></div>' +
+        fileRows(d.packages, "packages") + "</div>" +
+        '<div class="section-block"><div class="section-title">Documents</div>' +
+        '<div class="section-desc">Upload the Documents related to this Test Request.</div>' +
+        '<div class="upload-zone"><div class="big">&#128206;</div><button class="btn btn-outline" data-action="wizard-add-document">ADD DOCUMENT(S)</button></div>' +
+        fileRows(d.documents, "documents") + "</div>";
+    }
+
+    const isLast = step === WIZARD_STEPS.length - 1;
+    foot = '<div class="left"><button class="btn btn-outline" data-action="wizard-cancel">CANCEL</button></div>' +
+      '<div class="right"><button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>' +
+      (step > 0 ? '<button class="btn btn-outline" data-action="wizard-back">BACK</button>' : "") +
+      '<button class="btn btn-primary" data-action="' + (isLast ? "wizard-submit" : "wizard-next") + '">' + (isLast ? "SUBMIT REQUEST" : "NEXT") + "</button></div>";
+  }
+
+  const stepsHtml = WIZARD_STEPS.map(function (s, i) {
+    return '<button class="wstep ' + (i === step ? "active" : i < step ? "done" : "") + '" data-action="wizard-goto" data-step="' + i + '">' +
+      '<span class="num">' + (i < step ? "&#10003;" : i + 1) + "</span> " + s + "</button>";
+  }).join("");
+
+  return '<div class="page-head"><div><div class="page-title">New Test Request</div>' +
+    '<div class="page-sub">Division: <b>' + esc(d.division) + "</b> &middot; Program: <b>" + esc(d.program) + "</b></div></div></div>" +
+    '<div class="wizard"><div class="wizard-steps">' + stepsHtml + '</div><div class="wizard-body">' + body +
+    '<div class="wizard-foot">' + foot + "</div></div></div>";
+}
+
+function timeline(status) {
+  const cur = (STATUS_META[status] || {}).step || 0;
+  return '<div class="timeline">' + FLOW.map(function (s, i) {
+    const cls = i < cur ? "done" : i === cur ? "current" : "";
+    return '<div class="tl-step ' + cls + '"><span class="tl-dot">' + (i < cur ? "&#10003;" : i + 1) + '</span><span class="tl-label">' + s + "</span></div>";
+  }).join("") + "</div>";
+}
+
+function viewDetail() {
+  const r = getReq(state.detailId);
+  if (!r) return '<div class="empty-state">Request not found.</div>';
+  const item = function (k, v) { return '<div class="summary-item"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v || "-") + "</div></div>"; };
+
+  const actions = [];
+  if (r.status === "Draft") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Submitted">Submit to Lab</button>');
+  if (r.status === "Submitted") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Received By Lab">Mark Received By Lab</button>');
+  if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Testing In Progress">Start Testing</button>');
+  if (r.status === "Testing In Progress" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
+  if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
+  actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
+
+  const files = (r.packages || []).concat(r.documents || []).map(function (f) {
+    return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
+  }).join("");
+
+  return '<div class="detail-head"><div>' +
+    '<div class="page-title">Test Request #' + r.id + " " + chip(r.status) + "</div>" +
+    '<div class="page-sub">Division: <b>' + esc(r.division) + "</b> &middot; Program: <b>" + esc(r.program) + "</b> &middot; Created: " + esc(r.createdAt) + "</div>" +
+    timeline(r.status) + "</div>" +
+    '<div class="toolbar">' + actions.join("") + "</div></div>" +
+    (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : "") +
+    '<div class="section-block"><div class="section-title">Request Summary</div><div class="summary-grid">' +
+    item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Report Category", r.reportCategory) +
+    item("Sub-Brand", r.subBrand) + item("FA Code", r.faCode) + item("Market", r.market) +
+    item("Market Remarks", r.marketRemarks) + item("Test Type", r.testType) + item("Test Nature", r.testNature) +
+    item("Consumer Group", r.consumerGroup) + item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) +
+    "</div></div>" +
+    '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
+    item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
+    item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
+    item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
+    "</div></div>" +
+    '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
+    item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
+    item("Fabric Type", r.fabricType) + item("Fiber Content", r.fiberContent) + item("Fabric Purch. Wt.", r.fabricPurchWt) +
+    item("Fabric 3HL Wt.", r.fabric3hlWt) + item("Fabric Width", r.fabricWidth) + item("Finish Name/Look", r.finishName) +
+    item("Elongation (Declared)", r.elongation) + item("Modulus (Declared)", r.modulus) + item("Garment Vendor", r.garmentVendor) +
+    "</div></div>" +
+    '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
+    item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
+    "</div>" +
+    (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>" +
+    (files ? '<div class="section-block"><div class="section-title">Attachments</div>' + files + "</div>" : "") +
+    '<div class="section-block"><div class="section-title">History</div>' +
+    ((r.history || []).map(function (h) {
+      return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
+    }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
+}
+
+function viewDashboard() {
+  const rows = state.requests.filter(function (r) { return r.division === state.division; });
+  const total = rows.length;
+  const inProgress = rows.filter(function (r) { return ["Submitted", "Received By Lab", "Testing In Progress", "Scheduled"].indexOf(r.status) >= 0; }).length;
+  const completed = rows.filter(function (r) { return r.status === "Completed"; }).length;
+  const passed = rows.filter(function (r) { return r.conclusion === "Pass"; }).length;
+  const passRate = completed ? Math.round(passed / completed * 100) : 0;
+
+  const bars = STATUSES.map(function (s) {
+    const n = rows.filter(function (r) { return r.status === s; }).length;
+    const pct = total ? Math.round(n / total * 100) : 0;
+    return '<div class="bar-row"><div class="bar-label">' + esc(s) + '</div><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div><div class="bar-count">' + n + "</div></div>";
+  }).join("");
+
+  const recent = rows.slice().sort(function (a, b) { return b.id - a.id; }).slice(0, 6).map(function (r) {
+    return "<tr>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td><span class="cell-clip">' + esc(r.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(r.createdAt) + "</td></tr>";
+  }).join("");
+
+  const expiring = rows.filter(function (r) { return r.validUntil && new Date(r.validUntil) <= new Date(Date.now() + 45 * 864e5); })
+    .sort(function (a, b) { return new Date(a.validUntil) - new Date(b.validUntil); }).slice(0, 5);
+
+  return '<div class="page-head"><div><div class="page-title">Dashboard</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="goto-new">+ NEW TEST REQUEST</button></div></div>' +
+    '<div class="stat-grid">' +
+    '<div class="stat-card"><div class="label">Total Requests</div><div class="value">' + total + '</div><div class="hint">in current division</div></div>' +
+    '<div class="stat-card"><div class="label">In Progress</div><div class="value">' + inProgress + '</div><div class="hint">scheduled to testing</div></div>' +
+    '<div class="stat-card"><div class="label">Completed</div><div class="value">' + completed + '</div><div class="hint">' + passed + " passed</div></div>" +
+    '<div class="stat-card"><div class="label">Pass Rate</div><div class="value">' + passRate + '%</div><div class="hint">of completed tests</div></div>' +
+    "</div>" +
+    '<div class="section-block"><div class="section-title">Requests by Status</div>' + bars + "</div>" +
+    '<div class="section-block"><div class="section-title">Recent Requests</div><div class="table-wrap"><table class="data">' +
+    "<thead><tr><th>#</th><th>Status</th><th>Conclusion</th><th>Supplier</th><th>Created</th></tr></thead><tbody>" +
+    (recent || '<tr><td colspan="5" class="empty-state">No requests yet.</td></tr>') + "</tbody></table></div></div>" +
+    '<div class="section-block"><div class="section-title">Validity Expiring Soon (45 days)</div>' +
+    (expiring.length ? expiring.map(function (r) {
+      return '<div class="doc-row"><div><div class="doc-name"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a> &mdash; " + esc(r.supplier) + '</div><div class="doc-meta">Valid until ' + esc(r.validUntil) + "</div></div>" + chip(r.status) + "</div>";
+    }).join("") : '<div class="doc-meta">No certificates expiring soon.</div>') + "</div>";
+}
+
+function toast(msg, kind) {
+  const root = document.getElementById("toastRoot");
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(function () { el.remove(); }, 3200);
+}
+
+function confirmModal(title, text, okLabel, onOk) {
+  const root = document.getElementById("modalRoot");
+  root.style.display = "flex";
+  root.innerHTML = '<div class="modal"><h3>' + esc(title) + "</h3><p>" + esc(text) + "</p>" +
+    '<div class="actions"><button class="btn btn-outline" data-action="modal-cancel">Cancel</button>' +
+    '<button class="btn btn-primary" id="modalOk">' + esc(okLabel) + "</button></div></div>";
+  document.getElementById("modalOk").onclick = function () { closeModal(); onOk(); };
+}
+
+function closeModal() {
+  const root = document.getElementById("modalRoot");
+  root.style.display = "none";
+  root.innerHTML = "";
+}
+
+function setDivision(v) {
+  state.division = v;
+  state.filter = "All Test Requests";
+  state.specialFilter = null;
+  const cur = state.view === "detail" ? getReq(state.detailId) : null;
+  if (cur && cur.division !== v) state.view = "list";
+  render();
+}
+
+function advance(id, to) {
+  const r = getReq(id);
+  if (!r) return;
+  r.status = to;
+  r.history = r.history || [];
+  r.history.push({ at: new Date().toLocaleString(), action: "Status changed to " + to });
+  saveRequests();
+  toast("#" + id + " > " + to, "success");
+  render();
+}
+
+function fakeFile(kind) {
+  const names = {
+    packages: ["LS&Co Physical Test Package v4.2.pdf", "RSL Package Data Sheet.pdf", "Colorfastness Package v1.8.pdf"],
+    documents: ["Fabric Mill Certificate.pdf", "Sample Photos.zip", "PO Reference.pdf", "Previous TRF Report.pdf"]
+  };
+  const pool = names[kind];
+  return { name: pool[Math.floor(Math.random() * pool.length)], size: (Math.random() * 3 + 0.2).toFixed(1) + " MB" };
+}
+
+document.addEventListener("click", function (ev) {
+  const t = ev.target.closest("[data-action]");
+  if (!t) {
+    document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(ev.target)) m.style.display = "none"; });
+    return;
+  }
+  const a = t.getAttribute("data-action");
+  if (a !== "toggle-dropdown") {
+    document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(t)) m.style.display = "none"; });
+  }
+
+  switch (a) {
+    case "toggle-dropdown": {
+      const menu = document.getElementById(t.getAttribute("data-target"));
+      menu.style.display = menu.style.display === "none" ? "block" : "none";
+      break;
+    }
+    case "set-division": setDivision(t.getAttribute("data-value")); break;
+    case "set-program":
+      state.program = t.getAttribute("data-value");
+      render();
+      break;
+    case "goto-new": startWizard(); break;
+    case "goto-import": toast("Schedule Import - upload a spreadsheet of requests (demo)", ""); break;
+    case "goto-dashboard": state.view = "dashboard"; render(); break;
+    case "logout":
+      localStorage.removeItem(LS_SESSION_KEY);
+      document.getElementById("app").style.display = "none";
+      document.getElementById("loginScreen").style.display = "flex";
+      break;
+    case "set-filter": {
+      const f = t.getAttribute("data-filter");
+      if (f === "dueWeek" || f === "overdue" || f === "issues") { state.specialFilter = f; state.filter = "All Test Requests"; }
+      else { state.filter = f; state.specialFilter = null; }
+      state.view = "list";
+      render();
+      break;
+    }
+    case "clear-special": state.specialFilter = null; render(); break;
+    case "open-detail":
+      ev.preventDefault();
+      state.detailId = Number(t.getAttribute("data-id"));
+      state.view = "detail";
+      render();
+      break;
+    case "back-to-list": state.view = "list"; render(); break;
+    case "wizard-tab":
+      state.wizard.tab = t.getAttribute("data-tab");
+      render();
+      break;
+    case "wizard-goto": {
+      const target = Number(t.getAttribute("data-step"));
+      if (target > state.wizard.step && !wizardValidate(state.wizard.step)) { render(); toast("Please complete the required fields", "error"); break; }
+      state.wizard.step = target;
+      render();
+      break;
+    }
+    case "wizard-next": {
+      if (!wizardValidate(state.wizard.step)) { render(); toast("Please complete the required fields", "error"); break; }
+      state.wizard.step = Math.min(state.wizard.step + 1, WIZARD_STEPS.length - 1);
+      render();
+      break;
+    }
+    case "wizard-back":
+      state.wizard.step = Math.max(state.wizard.step - 1, 0);
+      render();
+      break;
+    case "wizard-draft": wizardSaveDraft(); break;
+    case "wizard-submit": wizardSubmit(); break;
+    case "wizard-cancel":
+      confirmModal("Discard Test Request?", "All entered information for this new Test Request will be lost.", "Discard", function () {
+        state.wizard = null;
+        state.view = "list";
+        render();
+      });
+      break;
+    case "wizard-from-product": toast("Product/Material picker - select a product to prefill the request (demo)", ""); break;
+    case "wizard-set":
+      state.wizard.data[t.getAttribute("data-bind")] = t.getAttribute("data-value");
+      render();
+      break;
+    case "wizard-check": {
+      const d = state.wizard.data;
+      const key = t.getAttribute("data-bind");
+      d[key] = !d[key];
+      if (key === "fullTest" && d.fullTest) d.partialTest = false;
+      if (key === "partialTest" && d.partialTest) d.fullTest = false;
+      render();
+      break;
+    }
+    case "wizard-add-package": state.wizard.data.packages.push(fakeFile("packages")); render(); break;
+    case "wizard-add-document": state.wizard.data.documents.push(fakeFile("documents")); render(); break;
+    case "wizard-rm-file": {
+      const kind = t.getAttribute("data-kind");
+      state.wizard.data[kind].splice(Number(t.getAttribute("data-index")), 1);
+      render();
+      break;
+    }
+    case "advance": advance(state.detailId, t.getAttribute("data-to")); break;
+    case "complete-prompt": {
+      const id = state.detailId;
+      confirmModal("Record Testing Result", "Set the conclusion for Test Request #" + id + ". Use OK for Pass.", "Pass", function () {
+        const r = getReq(id);
+        r.status = "Completed";
+        r.conclusion = "Pass";
+        r.validUntil = daysFromNow(365);
+        r.history.push({ at: new Date().toLocaleString(), action: "Testing completed - Conclusion: Pass" });
+        saveRequests();
+        toast("#" + id + " completed - Pass", "success");
+        render();
+      });
+      break;
+    }
+    case "reopen": {
+      const id = state.detailId;
+      confirmModal("Reopen Test Request", "Request #" + id + " will be reopened for additional testing.", "Reopen", function () {
+        const r = getReq(id);
+        r.status = "Reopened";
+        r.issues = "Reopened - additional testing required.";
+        r.conclusion = "-";
+        r.history.push({ at: new Date().toLocaleString(), action: "Status changed to Reopened" });
+        saveRequests();
+        toast("#" + id + " reopened", "success");
+        render();
+      });
+      break;
+    }
+    case "modal-cancel": closeModal(); break;
+  }
+});
+
+document.addEventListener("input", function (ev) {
+  if (ev.target.id === "searchBox") {
+    state.search = ev.target.value;
+    render();
+    const box = document.getElementById("searchBox");
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
+});
+
+document.addEventListener("change", function (ev) {
+  if (!state.wizard || state.view !== "new") return;
+  if (!ev.target.matches || !ev.target.matches("#main [data-bind]")) return;
+  const key = ev.target.getAttribute("data-bind");
+  const d = state.wizard.data;
+  if (key === "includeDataSheet") d[key] = ev.target.value === "Yes";
+  else if (key === "fullTestSelect") d.fullTest = ev.target.value === "Yes";
+  else d[key] = ev.target.value;
+});
+
+document.addEventListener("submit", function (ev) {
+  if (ev.target.id !== "loginForm") return;
+  ev.preventDefault();
+  const u = document.getElementById("loginUser").value.trim();
+  const p = document.getElementById("loginPass").value;
+  if (u === "admin" && p === "admin123") {
+    localStorage.setItem(LS_SESSION_KEY, "admin");
+    document.getElementById("loginError").style.display = "none";
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    state.view = "list";
+    loadRequests();
+    render();
+  } else {
+    document.getElementById("loginError").style.display = "block";
+  }
+});
+
+(function boot() {
+  loadRequests();
+  if (localStorage.getItem(LS_SESSION_KEY) === "admin") {
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    render();
+  }
+})();
