@@ -300,12 +300,16 @@ function kebabMenu(r) {
   }).join("") + "</div>";
 }
 
+function kebabCell(r) {
+  return '<td class="kebab-td"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">&#8942;</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</td>";
+}
+
 function viewList() {
   const rows = filteredRequests();
   const tableRows = rows.map(function (r) {
     return "<tr>" +
       '<td><input type="checkbox"></td>' +
-      '<td class="kebab-td"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">&#8942;</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</td>" +
+      kebabCell(r) +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + chip(r.status) + "</td>" +
       "<td>" + conclusionHtml(r.conclusion) + "</td>" +
@@ -574,6 +578,8 @@ function viewDetail() {
   if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">Start Testing</button>');
   if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
   if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
+  const kebabHtml = '<span class="kebab-td" style="position:relative"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">\u22ee</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</span>";
+  actions.push(kebabHtml);
   actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
 
   const files = (r.packages || []).concat(r.documents || []).map(function (f) {
@@ -619,6 +625,7 @@ function viewLab() {
     .sort(function (a, b) { return String(a.reportNeededBy) < String(b.reportNeededBy) ? -1 : 1; });
   const tableRows = rows.map(function (r) {
     return "<tr>" +
+      kebabCell(r) +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + chip(r.status) + "</td>" +
       "<td>" + esc(r.division) + "</td>" +
@@ -633,8 +640,8 @@ function viewLab() {
   return '<div class="page-head"><div><div class="page-title">Laboratory</div>' +
     '<div class="page-sub">Samples in the lab workflow &middot; " + rows.length + " in progress</div></div>' +
     '<div class="toolbar"><button class="btn btn-primary" data-action="goto-new">+ NEW TEST REQUEST</button></div></div>' +
-    '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Status</th><th>Division</th><th>Testing Lab</th><th>Lab Site</th><th>Service Level</th><th>Report Due</th><th></th></tr></thead><tbody>' +
-    (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Status</th><th>Division</th><th>Testing Lab</th><th>Lab Site</th><th>Service Level</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="9">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
 function viewReports() {
@@ -643,6 +650,7 @@ function viewReports() {
   const fail = rows.filter(function (r) { return r.conclusion === "Fail"; }).length;
   const tableRows = rows.map(function (r) {
     return "<tr>" +
+      kebabCell(r) +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + conclusionHtml(r.conclusion) + "</td>" +
       '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
@@ -656,8 +664,8 @@ function viewReports() {
   const empty = '<div class="empty-state"><div class="big">&#128196;</div>No completed test reports yet.</div>';
   return '<div class="page-head"><div><div class="page-title">Reports</div>' +
     '<div class="page-sub">Completed test reports &middot; <b style="color:var(--green)">' + pass + " Pass</b> &middot; <b style=\"color:var(--red)\">" + fail + " Fail</b></div></div></div>" +
-    '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Conclusion</th><th>Valid Until</th><th>Division</th><th>Supplier</th><th>Test Plan</th><th>Category</th><th></th></tr></thead><tbody>' +
-    (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Conclusion</th><th>Valid Until</th><th>Division</th><th>Supplier</th><th>Test Plan</th><th>Category</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="9">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
 function viewDocs() {
@@ -687,6 +695,7 @@ function viewApprovals() {
   const submitted = state.requests.filter(function (r) { return r.status === "Submitted By Requester"; }).sort(function (a, b) { return b.id - a.id; });
   const rowHtml = function (r) {
     return "<tr>" +
+      kebabCell(r) +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + chip(r.status) + "</td>" +
       '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
@@ -697,8 +706,8 @@ function viewApprovals() {
   };
   const section = function (title, arr, emptyText) {
     return '<div class="section-block"><div class="section-title">' + title + '</div><div class="section-desc">' + arr.length + " item(s)</div>" +
-      '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Status</th><th>Supplier</th><th>Category</th><th>Report Due</th><th></th></tr></thead><tbody>' +
-      (arr.length ? arr.map(rowHtml).join("") : '<tr><td colspan="6"><div class="empty-state">' + emptyText + "</div></td></tr>") +
+      '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Status</th><th>Supplier</th><th>Category</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+      (arr.length ? arr.map(rowHtml).join("") : '<tr><td colspan="7"><div class="empty-state">' + emptyText + "</div></td></tr>") +
       "</tbody></table></div></div>";
   };
   return '<div class="page-head"><div><div class="page-title">Approvals</div>' +
@@ -740,6 +749,7 @@ function viewTrack() {
   rows.sort(function (a, b) { return b.id - a.id; });
   const tableRows = rows.map(function (r) {
     return "<tr>" +
+      kebabCell(r) +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + esc(r.division) + "</td>" +
       "<td>" + chip(r.status) + "</td>" +
@@ -754,8 +764,8 @@ function viewTrack() {
   return '<div class="page-head"><div><div class="page-title">Track</div>' +
     '<div class="page-sub">Search every test request across all divisions &middot; " + rows.length + " result(s)</div></div></div>' +
     '<div style="margin-bottom:14px"><input class="search-input" id="trackBox" style="width:360px" placeholder="Track by request #, supplier, FA code, lab..." value="' + esc(state.trackQuery || "") + '"></div>' +
-    '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Division</th><th>Status</th><th>Conclusion</th><th>Supplier</th><th>FA Code</th><th>Valid Until</th><th></th></tr></thead><tbody>' +
-    (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Division</th><th>Status</th><th>Conclusion</th><th>Supplier</th><th>FA Code</th><th>Valid Until</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="9">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
 function renderModuleNav() {
