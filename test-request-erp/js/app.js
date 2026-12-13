@@ -254,6 +254,8 @@ function renderRail() {
   Array.prototype.forEach.call(btns, function (b) {
     b.classList.toggle("active", b.getAttribute("data-view") === group);
   });
+  const sidebar = document.querySelector(".layout .sidebar");
+  if (sidebar) sidebar.style.display = state.sidebarOpen ? "block" : "none";
 }
 
 function chip(status) {
@@ -1182,6 +1184,7 @@ document.addEventListener("click", function (ev) {
       break;
     case "goto-new": startWizard(); break;
     case "goto-import": toast("Schedule Import - upload a spreadsheet of requests (demo)", ""); break;
+    case "toggle-sidebar": state.sidebarOpen = !state.sidebarOpen; render(); break;
     case "goto-dashboard": state.view = "dashboard"; render(); break;
     case "goto-list": state.view = "list"; state.specialFilter = null; render(); break;
     case "goto-lab": state.view = "lab"; render(); break;

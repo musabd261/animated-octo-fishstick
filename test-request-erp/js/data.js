@@ -124,7 +124,8 @@ let state = {
   wizard: null,
   detailId: null,
   moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists", testpkg: "Test Package", notifications: "All", partnerplan: "Partner Plan Overview" },
-  invoiceSel: {}
+  invoiceSel: {},
+  sidebarOpen: true
 };
 
 function loadRequests() {
