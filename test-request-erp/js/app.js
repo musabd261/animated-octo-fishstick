@@ -254,7 +254,7 @@ function renderRail() {
   Array.prototype.forEach.call(btns, function (b) {
     b.classList.toggle("active", b.getAttribute("data-view") === group);
   });
-  const sidebar = document.querySelector(".layout .sidebar");
+  const sidebar = document.querySelector ? document.querySelector(".layout .sidebar") : null;
   if (sidebar) sidebar.style.display = state.sidebarOpen ? "block" : "none";
 }
 
