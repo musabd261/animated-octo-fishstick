@@ -187,9 +187,18 @@ function render() {
   else if (state.view === "approvals") main.innerHTML = viewApprovals();
   else if (state.view === "contacts") main.innerHTML = viewContacts();
   else if (state.view === "track") main.innerHTML = viewTrack();
+  else if (state.view === "compliance") main.innerHTML = viewCompliance();
+  else if (state.view === "surveys") main.innerHTML = viewSurveys();
+  else if (state.view === "shareddocs") main.innerHTML = viewSharedDocs();
+  else if (state.view === "orders") main.innerHTML = viewOrders();
+  else if (state.view === "products") main.innerHTML = viewProducts();
+  else if (state.view === "inventory") main.innerHTML = viewInventory();
+  else if (state.view === "suppliers") main.innerHTML = viewSuppliers();
+  else if (state.view === "supplierusers") main.innerHTML = viewSupplierUsers();
   else main.innerHTML = viewDashboard();
   renderRail();
-  renderSidebarStatus();
+  renderModuleNav();
+  if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
   document.getElementById("divisionCurrent").textContent = state.division;
   document.getElementById("programCurrent").textContent = state.program;
   document.getElementById("sbDivision").textContent = state.division;
@@ -630,6 +639,182 @@ function viewTrack() {
     (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
+function renderModuleNav() {
+  const wrap = document.getElementById("moduleNav");
+  const listWrap = document.getElementById("listFilters");
+  const isModule = ["surveys", "shareddocs", "products", "inventory"].indexOf(state.view) !== -1;
+  listWrap.style.display = isModule ? "none" : "block";
+  if (!isModule) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
+  wrap.style.display = "block";
+  const cfgs = {
+    surveys:    { title: "SURVEY STATUS",   items: SURVEY_FILTERS,      extra: ["Open Issues (0)", "Late Issues (0)"] },
+    shareddocs: { title: "FILTER BY TYPE",  items: SHARED_DOC_TYPES,    extra: [] },
+    products:   { title: "PRODUCTS/MATERIALS", items: PRODUCT_FILTERS,  extra: [] },
+    inventory:  { title: "INVENTORY",       items: INVENTORY_FILTERS,   extra: [] }
+  };
+  const cfg = cfgs[state.view];
+  const cur = state.moduleFilter[state.view];
+  const item = function (label) {
+    const active = cur === label;
+    return '<button class="sb-item' + (active ? " active" : "") + '" data-action="module-filter" data-view="' + state.view + '" data-value="' + esc(label) + '">' + esc(label) + "</button>";
+  };
+  wrap.innerHTML = '<div class="sb-section"><div class="sb-title">' + cfg.title + '</div><nav class="sb-nav">' +
+    cfg.items.map(item).join("") + cfg.extra.map(item).join("") + "</nav></div>";
+}
+
+function pager(total) {
+  return '<div class="pager"><span>Showing 1 - ' + total + " of " + total + "</span><span class=\"spacer\"></span>" +
+    "<span>Rows per page:</span><select><option>10</option><option>25</option><option>50</option></select>" +
+    '<span>Page: 1</span></div>';
+}
+
+function viewCompliance() {
+  const rows = COMPLIANCE_RECORDS.map(function (c) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td class="td-id">#' + c.id + "</td>" +
+      '<td class="td-muted">' + esc(c.certificateAppl) + "</td>" +
+      "<td>" + esc(c.effectiveDate) + "</td>" +
+      '<td class="td-id">' + esc(c.testRequest) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(c.productStyle) + '">' + esc(c.productStyle) + "</span></td>" +
+      "<td>" + esc(c.supplier) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Compliance Records</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Compliance Record">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Certificate Appl.</th><th>Effective Date</th><th>Test Request</th><th>Product Style</th><th>Supplier</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(COMPLIANCE_RECORDS.length) + "</div>";
+}
+
+function viewSurveys() {
+  const f = state.moduleFilter.surveys || "All";
+  return '<div class="page-head"><div><div class="page-title">All Surveys/Assessments</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; Filter: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><select class="search-input" id="surveySelect" style="width:280px"><option value="">Survey Name</option><option>Factory CAP Assessment</option><option>Mill Compliance Survey</option><option>Chemical Management Survey</option></select>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Survey">+ NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128269;</div>No Data Found<div class="sub">No surveys or assessments match the selected division, program and filter.</div></div></div>';
+}
+
+function viewSharedDocs() {
+  const f = state.moduleFilter.shareddocs || "All Shared Documents";
+  const rows = SHARED_DOCS.filter(function (d) { return f === "All Shared Documents" || d.type === (f === "Product Certificates" ? "Product Certificate" : f === "Safety Data Sheet" ? "Safety Data Sheet" : f); });
+  const tableRows = rows.map(function (d) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td>&#128196;</td>' +
+      '<td><span class="cell-clip" style="max-width:220px" title="' + esc(d.name) + '">' + esc(d.name) + "</span></td>" +
+      '<td class="td-muted">' + esc(d.docId) + "</td>" +
+      '<td class="td-muted"><span class="cell-clip" style="max-width:160px">' + esc(d.url) + "</span></td>" +
+      "<td>" + esc(d.type) + "</td>" +
+      '<td class="td-muted">' + esc(d.certificate) + "</td>" +
+      "<td>" + (d.approval === "Approved" ? '<span class="conclusion-pass">Approved</span>' : d.approval === "Pending" ? '<span class="conclusion-fail">Pending</span>' : "-") + "</td>" +
+      '<td class="td-muted">' + esc(d.validUntil) + "</td>" +
+      "<td>" + esc(d.visibility) + "</td>" +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="no-data"><div class="big">&#128193;</div>No Data Found<div class="sub">No documents of this type shared yet.</div></div>';
+  return '<div class="page-head"><div><div class="page-title">All Shared Documents</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; " + rows.length + " file(s)</div></div>" +
+    '<div class="toolbar"><input class="search-input" placeholder="Advanced Search">' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Shared Document">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th></th><th>File Name</th><th>Doc ID</th><th>File URL</th><th>Type</th><th>Certificate</th><th>Approval</th><th>Valid Until</th><th>Visibility</th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewOrders() {
+  return '<div class="page-head"><div><div class="page-title">Orders</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><select class="search-input" style="width:220px"><option value="">PO Number</option><option>PO-45007812</option><option>PO-45007813</option></select>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Order">+ NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128533;</div>No Data Found<div class="sub">No orders match the selected PO number.</div></div></div>';
+}
+
+function viewProducts() {
+  const f = state.moduleFilter.products || "All";
+  const rows = PRODUCT_MATERIALS.filter(function (p) {
+    if (f === "All") return true;
+    if (f === "Untested Material") return p.type === "Raw Material" && !p.conclusion;
+    if (f === "Untested Product") return p.type === "Finished Product" && !p.conclusion;
+    if (f === "Failed Material") return p.type === "Raw Material" && p.conclusion === "Fail";
+    if (f === "Failed Product") return p.type === "Finished Product" && p.conclusion === "Fail";
+    return false;
+  });
+  const tableRows = rows.map(function (p) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td class="td-id">' + p.id + "</td>" +
+      "<td>" + conclusionHtml(p.conclusion || "-") + "</td>" +
+      '<td class="td-muted">' + esc(p.validUntil || "-") + "</td>" +
+      "<td>" + esc(p.status) + "</td>" +
+      "<td>" + esc(p.type) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(p.supplier) + '">' + esc(p.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(p.sku) + "</td>" +
+      "<td>" + esc(p.name) + "</td>" +
+      '<td class="td-muted"><span class="cell-clip" title="' + esc(p.description) + '">' + esc(p.description) + "</span></td>" +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="no-data"><div class="big">&#128085;</div>No Data Found<div class="sub">No products/materials match this filter.</div></div>';
+  return '<div class="page-head"><div><div class="page-title">Products/Materials</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; Filter: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-outline" data-action="new-record" data-what="Settings">&#9881; Settings</button>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Product/Material">+ New</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Latest Conclusion</th><th>Valid Until</th><th>Status</th><th>Type</th><th>Supplier</th><th>Material/Article/SKU #</th><th>Product/Material Name</th><th>Description</th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table>" + pager(rows.length) + "</div>";
+}
+
+function viewInventory() {
+  const f = state.moduleFilter.inventory || "Inventory Lists";
+  return '<div class="page-head"><div><div class="page-title">Inventory</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Section: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Inventory Item">NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128269;</div>No results found. Please refresh.<div class="sub">Inventory lists will appear here once constituents are added.</div></div></div>';
+}
+
+function viewSuppliers() {
+  const rows = SUPPLIER_DIR.map(function (s) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td><b>' + esc(s.name) + "</b></td>" +
+      "<td>" + esc(s.partnerStatus) + "</td>" +
+      "<td>" + esc(s.type) + "</td>" +
+      "<td>" + esc(s.status) + "</td>" +
+      '<td class="td-muted">' + esc(s.score) + "</td>" +
+      '<td class="td-muted">' + esc(s.brandId) + "</td>" +
+      '<td><span class="cell-clip" style="max-width:200px" title="' + esc(s.address) + '">' + esc(s.address) + "</span></td>" +
+      "<td>" + esc(s.city) + "</td>" +
+      '<td class="td-muted">' + esc(s.state) + "</td>" +
+      '<td class="td-muted">' + esc(s.postal) + "</td>" +
+      "<td>" + esc(s.country) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Suppliers</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Supplier">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>NAME</th><th>PARTNER STATUS</th><th>TYPE</th><th>STATUS</th><th>SCORE</th><th>BRAND SUPPLIER ID</th><th>ADDRESS</th><th>CITY</th><th>STATE/PROVINCE</th><th>POSTAL CODE</th><th>COUNTRY</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(SUPPLIER_DIR.length) + "</div>";
+}
+
+function viewSupplierUsers() {
+  const rows = SUPPLIER_USERS.map(function (u) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td><b>' + esc(u.fullName) + "</b></td>" +
+      '<td class="td-muted">' + esc(u.email) + "</td>" +
+      "<td>" + esc(u.status) + "</td>" +
+      "<td>" + esc(u.role) + "</td>" +
+      '<td class="td-muted">' + esc(u.notified) + "</td>" +
+      "<td>" + esc(u.company) + "</td>" +
+      '<td class="td-muted">' + esc(u.org) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Supplier Users</div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Supplier User">+ NEW</button></div></div>' +
+    '<div class="page-sub" style="margin-bottom:12px">Use the Brand, Supplier or Lab grids to export the organizational data, including Users.</div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>Full Name</th><th>Email</th><th>Status</th><th>Role</th><th>Notified?</th><th>Supplier Company</th><th>Organization AU</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(SUPPLIER_USERS.length) + "</div>";
+}
+
 function viewDashboard() {
   const rows = state.requests.filter(function (r) { return r.division === state.division; });
   const total = rows.length;
@@ -760,6 +945,19 @@ document.addEventListener("click", function (ev) {
     case "goto-approvals": state.view = "approvals"; render(); break;
     case "goto-contacts": state.view = "contacts"; render(); break;
     case "goto-track": state.view = "track"; render(); break;
+    case "goto-compliance": state.view = "compliance"; render(); break;
+    case "goto-surveys": state.view = "surveys"; render(); break;
+    case "goto-shareddocs": state.view = "shareddocs"; render(); break;
+    case "goto-orders": state.view = "orders"; render(); break;
+    case "goto-products": state.view = "products"; render(); break;
+    case "goto-inventory": state.view = "inventory"; render(); break;
+    case "goto-suppliers": state.view = "suppliers"; render(); break;
+    case "goto-supplierusers": state.view = "supplierusers"; render(); break;
+    case "module-filter":
+      state.moduleFilter[t.getAttribute("data-view")] = t.getAttribute("data-value");
+      render();
+      break;
+    case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;
     case "logout":
       localStorage.removeItem(LS_SESSION_KEY);
       document.getElementById("app").style.display = "none";

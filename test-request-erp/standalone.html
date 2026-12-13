@@ -224,6 +224,17 @@ table.data tbody tr:hover{background:#f8fafc}
   .wstep{flex-shrink:0}
 }
 
+/* ---------- Rail divider & module nav ---------- */
+.rail-divider{width:28px;height:1px;background:rgba(255,255,255,.25);margin:6px 0}
+#moduleNav .sb-item{justify-content:flex-start}
+#moduleNav .sb-item.active{background:var(--blue-light);color:var(--blue-dark);font-weight:600}
+.pager{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--border);background:#fafbfc;color:var(--gray);font-size:12.5px}
+.pager select{padding:4px 8px;border:1px solid var(--border);border-radius:6px}
+.pager .spacer{flex:1}
+.no-data{padding:70px 20px;text-align:center;color:var(--gray)}
+.no-data .big{font-size:42px;margin-bottom:10px;opacity:.6}
+.no-data .sub{font-size:12.5px;margin-top:4px}
+
 </style>
 </head>
 <body>
@@ -326,6 +337,15 @@ table.data tbody tr:hover{background:#f8fafc}
       <button class="rail-btn" data-action="goto-lab" data-view="lab" title="Laboratory"><span class="rail-ico">&#129514;</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-contacts" data-view="contacts" title="Contacts"><span class="rail-ico">&#128101;</span></button>
       <button class="rail-btn" data-action="goto-track" data-view="track" title="Track"><span class="rail-ico">&#128269;</span><span class="rail-badge">NEW</span></button>
+      <div class="rail-divider"></div>
+      <button class="rail-btn" data-action="goto-compliance" data-view="compliance" title="Compliance Records"><span class="rail-ico">&#128220;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-surveys" data-view="surveys" title="Surveys/Assessments"><span class="rail-ico">&#128221;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-shareddocs" data-view="shareddocs" title="Shared Documents"><span class="rail-ico">&#128462;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-orders" data-view="orders" title="Orders"><span class="rail-ico">&#129534;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-products" data-view="products" title="Products/Materials"><span class="rail-ico">&#128085;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-inventory" data-view="inventory" title="Inventory"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-suppliers" data-view="suppliers" title="Suppliers"><span class="rail-ico">&#127986;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-supplierusers" data-view="supplierusers" title="Supplier Users"><span class="rail-ico">&#129485;</span><span class="rail-badge">NEW</span></button>
     </nav>
 
     <!-- Sidebar -->
@@ -334,23 +354,26 @@ table.data tbody tr:hover{background:#f8fafc}
         <div class="sb-title">DIVISION</div>
         <div class="sb-value" id="sbDivision">Levi's</div>
       </div>
-      <div class="sb-section">
-        <div class="sb-title">STATUS</div>
-        <nav id="statusNav" class="sb-nav"></nav>
+      <div id="listFilters">
+        <div class="sb-section">
+          <div class="sb-title">STATUS</div>
+          <nav id="statusNav" class="sb-nav"></nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">DUE DATE</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="dueWeek">This Week</button>
+            <button class="sb-item" data-action="set-filter" data-filter="overdue">Overdue</button>
+          </nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">ISSUES</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="issues">Has Issues</button>
+          </nav>
+        </div>
       </div>
-      <div class="sb-section">
-        <div class="sb-title">DUE DATE</div>
-        <nav class="sb-nav">
-          <button class="sb-item" data-action="set-filter" data-filter="dueWeek">This Week</button>
-          <button class="sb-item" data-action="set-filter" data-filter="overdue">Overdue</button>
-        </nav>
-      </div>
-      <div class="sb-section">
-        <div class="sb-title">ISSUES</div>
-        <nav class="sb-nav">
-          <button class="sb-item" data-action="set-filter" data-filter="issues">Has Issues</button>
-        </nav>
-      </div>
+      <div id="moduleNav" style="display:none"></div>
       <div class="sb-section">
         <nav class="sb-nav">
           <button class="sb-item" data-action="goto-dashboard">📊 Dashboard</button>
@@ -493,7 +516,8 @@ let state = {
   requests: [],
   nextId: 112574,
   wizard: null,
-  detailId: null
+  detailId: null,
+  moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists" }
 };
 
 function loadRequests() {
@@ -513,6 +537,51 @@ function esc(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+
+const COMPLIANCE_RECORDS = [
+  { id: 1, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "102891", productStyle: "ARVIND LTD. - 40506", supplier: "ARVIND LTD." },
+  { id: 2, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111814", productStyle: "RSWM LIMITED - LNJ", supplier: "RSWM LIMITED" },
+  { id: 3, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111696", productStyle: "ARVIND SMART TEX", supplier: "ARVIND SMART TEXTILES" },
+  { id: 4, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111540", productStyle: "BHARAT SILKS - S104", supplier: "Bharat Silks Ltd." },
+  { id: 5, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111327", productStyle: "ARVIND LTD. - 40506", supplier: "ARVIND LTD." },
+  { id: 6, certificateAppl: "-", effectiveDate: "2026/12/11", testRequest: "110982", productStyle: "RSWM LIMITED - LNJ", supplier: "RSWM LIMITED" },
+  { id: 7, certificateAppl: "-", effectiveDate: "2026/12/11", testRequest: "110754", productStyle: "KPR MILL - KPR21", supplier: "KPR Mill Ltd." },
+  { id: 8, certificateAppl: "-", effectiveDate: "2026/12/11", testRequest: "110493", productStyle: "NAVIN FLUORINE - NFH", supplier: "Navin Fluorine Intl." }
+];
+
+const SHARED_DOCS = [
+  { name: "Test-Request-112573.pdf", docId: "-", url: "-", type: "Test Request Form", certificate: "-", approval: "-", validUntil: "2126/12/13", visibility: "Owner Organization" },
+  { name: "19HBD.84073 Fabric Spec.pdf", docId: "19HBD.84073", url: "-", type: "Documentation", certificate: "-", approval: "Approved", validUntil: "2126/12/13", visibility: "Owner Organization" },
+  { name: "Test-Request-112560.pdf", docId: "-", url: "-", type: "Test Request Form", certificate: "-", approval: "-", validUntil: "2126/12/13", visibility: "Owner Organization" },
+  { name: "Product-Certificate-405373.pdf", docId: "PC-405373", url: "https://docs.lsco.com/pc/405373", type: "Product Certificate", certificate: "Oeko-Tex Standard 100", approval: "Approved", validUntil: "2027/06/30", visibility: "Owner Organization" },
+  { name: "Safety-DataSheet-Enzyme-W40.pdf", docId: "SDS-W40", url: "-", type: "Safety Data Sheet", certificate: "-", approval: "Pending", validUntil: "2126/12/13", visibility: "Owner + Supplier Org" },
+  { name: "Style-502-Product-Photo.zip", docId: "-", url: "-", type: "Product Photos", certificate: "-", approval: "-", validUntil: "-", visibility: "Owner Organization" }
+];
+
+const PRODUCT_MATERIALS = [
+  { id: 1, conclusion: "", validUntil: "", status: "Active", type: "Raw Material", supplier: "SAPPHIRE FINISHING MILLS", sku: "F-0146-PPR", name: "Stretch Easy", description: "12.5 oz stretch denim fabric" },
+  { id: 2, conclusion: "Pass", validUntil: "2027/07/14", status: "Active", type: "Raw Material", supplier: "VARDHMAN Textiles", sku: "F-0221-KNK", name: "Soft Touch Knit", description: "Cotton/Spandex 98/2 single jersey" },
+  { id: 3, conclusion: "Fail", validUntil: "", status: "Inactive", type: "Finished Product", supplier: "Vertex Garments", sku: "P-502-REG", name: "502 Regular Fit", description: "Failed colorfastness to washing" }
+];
+
+const SUPPLIER_DIR = [
+  { name: "Cutting Edge Industries Ltd.", partnerStatus: "Subscribed (Guam)", type: "Tier 1 Supplier", status: "Active", score: "85", brandId: "405373", address: "1612 South Saipan, Saipan, Guam", city: "Garapan", state: "-", postal: "96950", country: "Guam" },
+  { name: "MBM Garments Ltd.", partnerStatus: "Subscribed (Bangladesh)", type: "Tier 1 Supplier", status: "Active", score: "92", brandId: "401208", address: "Plot 5, DEPZ, Savar", city: "Dhaka", state: "-", postal: "1349", country: "Bangladesh" },
+  { name: "VARDHMAN Textiles", partnerStatus: "Subscribed (India)", type: "Tier 2 Supplier", status: "Active", score: "78", brandId: "403911", address: "Chandigarh Road", city: "Ludhiana", state: "Punjab", postal: "141003", country: "India" }
+];
+
+const SUPPLIER_USERS = [
+  { fullName: "Anf Rooz", email: "anf.rooz@cuttingedgebd.com", status: "Active", role: "Supplier User", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Bashudev Kundu", email: "bashudev.kundu@cuttingedgebd.com", status: "Active", role: "Supplier User", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Imtiaz Mohammad", email: "lab.wash@cuttingedgebd.com", status: "Active", role: "Supplier Manager", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Mahmudul Hasan Riday", email: "mahmudul.riday@cuttingedgebd.com", status: "Active", role: "Supplier User", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Admin User", email: "admin@lsco.com", status: "Active", role: "Administrator", notified: "Yes", company: "Levi Strauss & Co.", org: "Global Standards" }
+];
+
+const SURVEY_FILTERS = ["All", "Due", "Draft", "Past Due", "Completed"];
+const SHARED_DOC_TYPES = ["All Shared Documents", "Product Certificates", "Documentation", "Product Photos", "Test Methods", "Safety Data Sheet"];
+const PRODUCT_FILTERS = ["All", "Untested Material", "Untested Product", "Failed Material", "Failed Product", "Bill of Materials"];
+const INVENTORY_FILTERS = ["Inventory Lists", "Constituents", "Target List"];
 
 </script>
 <script>
@@ -705,9 +774,18 @@ function render() {
   else if (state.view === "approvals") main.innerHTML = viewApprovals();
   else if (state.view === "contacts") main.innerHTML = viewContacts();
   else if (state.view === "track") main.innerHTML = viewTrack();
+  else if (state.view === "compliance") main.innerHTML = viewCompliance();
+  else if (state.view === "surveys") main.innerHTML = viewSurveys();
+  else if (state.view === "shareddocs") main.innerHTML = viewSharedDocs();
+  else if (state.view === "orders") main.innerHTML = viewOrders();
+  else if (state.view === "products") main.innerHTML = viewProducts();
+  else if (state.view === "inventory") main.innerHTML = viewInventory();
+  else if (state.view === "suppliers") main.innerHTML = viewSuppliers();
+  else if (state.view === "supplierusers") main.innerHTML = viewSupplierUsers();
   else main.innerHTML = viewDashboard();
   renderRail();
-  renderSidebarStatus();
+  renderModuleNav();
+  if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
   document.getElementById("divisionCurrent").textContent = state.division;
   document.getElementById("programCurrent").textContent = state.program;
   document.getElementById("sbDivision").textContent = state.division;
@@ -1148,6 +1226,182 @@ function viewTrack() {
     (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
+function renderModuleNav() {
+  const wrap = document.getElementById("moduleNav");
+  const listWrap = document.getElementById("listFilters");
+  const isModule = ["surveys", "shareddocs", "products", "inventory"].indexOf(state.view) !== -1;
+  listWrap.style.display = isModule ? "none" : "block";
+  if (!isModule) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
+  wrap.style.display = "block";
+  const cfgs = {
+    surveys:    { title: "SURVEY STATUS",   items: SURVEY_FILTERS,      extra: ["Open Issues (0)", "Late Issues (0)"] },
+    shareddocs: { title: "FILTER BY TYPE",  items: SHARED_DOC_TYPES,    extra: [] },
+    products:   { title: "PRODUCTS/MATERIALS", items: PRODUCT_FILTERS,  extra: [] },
+    inventory:  { title: "INVENTORY",       items: INVENTORY_FILTERS,   extra: [] }
+  };
+  const cfg = cfgs[state.view];
+  const cur = state.moduleFilter[state.view];
+  const item = function (label) {
+    const active = cur === label;
+    return '<button class="sb-item' + (active ? " active" : "") + '" data-action="module-filter" data-view="' + state.view + '" data-value="' + esc(label) + '">' + esc(label) + "</button>";
+  };
+  wrap.innerHTML = '<div class="sb-section"><div class="sb-title">' + cfg.title + '</div><nav class="sb-nav">' +
+    cfg.items.map(item).join("") + cfg.extra.map(item).join("") + "</nav></div>";
+}
+
+function pager(total) {
+  return '<div class="pager"><span>Showing 1 - ' + total + " of " + total + "</span><span class=\"spacer\"></span>" +
+    "<span>Rows per page:</span><select><option>10</option><option>25</option><option>50</option></select>" +
+    '<span>Page: 1</span></div>';
+}
+
+function viewCompliance() {
+  const rows = COMPLIANCE_RECORDS.map(function (c) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td class="td-id">#' + c.id + "</td>" +
+      '<td class="td-muted">' + esc(c.certificateAppl) + "</td>" +
+      "<td>" + esc(c.effectiveDate) + "</td>" +
+      '<td class="td-id">' + esc(c.testRequest) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(c.productStyle) + '">' + esc(c.productStyle) + "</span></td>" +
+      "<td>" + esc(c.supplier) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Compliance Records</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Compliance Record">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Certificate Appl.</th><th>Effective Date</th><th>Test Request</th><th>Product Style</th><th>Supplier</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(COMPLIANCE_RECORDS.length) + "</div>";
+}
+
+function viewSurveys() {
+  const f = state.moduleFilter.surveys || "All";
+  return '<div class="page-head"><div><div class="page-title">All Surveys/Assessments</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; Filter: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><select class="search-input" id="surveySelect" style="width:280px"><option value="">Survey Name</option><option>Factory CAP Assessment</option><option>Mill Compliance Survey</option><option>Chemical Management Survey</option></select>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Survey">+ NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128269;</div>No Data Found<div class="sub">No surveys or assessments match the selected division, program and filter.</div></div></div>';
+}
+
+function viewSharedDocs() {
+  const f = state.moduleFilter.shareddocs || "All Shared Documents";
+  const rows = SHARED_DOCS.filter(function (d) { return f === "All Shared Documents" || d.type === (f === "Product Certificates" ? "Product Certificate" : f === "Safety Data Sheet" ? "Safety Data Sheet" : f); });
+  const tableRows = rows.map(function (d) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td>&#128196;</td>' +
+      '<td><span class="cell-clip" style="max-width:220px" title="' + esc(d.name) + '">' + esc(d.name) + "</span></td>" +
+      '<td class="td-muted">' + esc(d.docId) + "</td>" +
+      '<td class="td-muted"><span class="cell-clip" style="max-width:160px">' + esc(d.url) + "</span></td>" +
+      "<td>" + esc(d.type) + "</td>" +
+      '<td class="td-muted">' + esc(d.certificate) + "</td>" +
+      "<td>" + (d.approval === "Approved" ? '<span class="conclusion-pass">Approved</span>' : d.approval === "Pending" ? '<span class="conclusion-fail">Pending</span>' : "-") + "</td>" +
+      '<td class="td-muted">' + esc(d.validUntil) + "</td>" +
+      "<td>" + esc(d.visibility) + "</td>" +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="no-data"><div class="big">&#128193;</div>No Data Found<div class="sub">No documents of this type shared yet.</div></div>';
+  return '<div class="page-head"><div><div class="page-title">All Shared Documents</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; " + rows.length + " file(s)</div></div>" +
+    '<div class="toolbar"><input class="search-input" placeholder="Advanced Search">' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Shared Document">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th></th><th>File Name</th><th>Doc ID</th><th>File URL</th><th>Type</th><th>Certificate</th><th>Approval</th><th>Valid Until</th><th>Visibility</th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewOrders() {
+  return '<div class="page-head"><div><div class="page-title">Orders</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><select class="search-input" style="width:220px"><option value="">PO Number</option><option>PO-45007812</option><option>PO-45007813</option></select>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Order">+ NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128533;</div>No Data Found<div class="sub">No orders match the selected PO number.</div></div></div>';
+}
+
+function viewProducts() {
+  const f = state.moduleFilter.products || "All";
+  const rows = PRODUCT_MATERIALS.filter(function (p) {
+    if (f === "All") return true;
+    if (f === "Untested Material") return p.type === "Raw Material" && !p.conclusion;
+    if (f === "Untested Product") return p.type === "Finished Product" && !p.conclusion;
+    if (f === "Failed Material") return p.type === "Raw Material" && p.conclusion === "Fail";
+    if (f === "Failed Product") return p.type === "Finished Product" && p.conclusion === "Fail";
+    return false;
+  });
+  const tableRows = rows.map(function (p) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td class="td-id">' + p.id + "</td>" +
+      "<td>" + conclusionHtml(p.conclusion || "-") + "</td>" +
+      '<td class="td-muted">' + esc(p.validUntil || "-") + "</td>" +
+      "<td>" + esc(p.status) + "</td>" +
+      "<td>" + esc(p.type) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(p.supplier) + '">' + esc(p.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(p.sku) + "</td>" +
+      "<td>" + esc(p.name) + "</td>" +
+      '<td class="td-muted"><span class="cell-clip" title="' + esc(p.description) + '">' + esc(p.description) + "</span></td>" +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="no-data"><div class="big">&#128085;</div>No Data Found<div class="sub">No products/materials match this filter.</div></div>';
+  return '<div class="page-head"><div><div class="page-title">Products/Materials</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; Filter: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-outline" data-action="new-record" data-what="Settings">&#9881; Settings</button>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Product/Material">+ New</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Latest Conclusion</th><th>Valid Until</th><th>Status</th><th>Type</th><th>Supplier</th><th>Material/Article/SKU #</th><th>Product/Material Name</th><th>Description</th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table>" + pager(rows.length) + "</div>";
+}
+
+function viewInventory() {
+  const f = state.moduleFilter.inventory || "Inventory Lists";
+  return '<div class="page-head"><div><div class="page-title">Inventory</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Section: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Inventory Item">NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128269;</div>No results found. Please refresh.<div class="sub">Inventory lists will appear here once constituents are added.</div></div></div>';
+}
+
+function viewSuppliers() {
+  const rows = SUPPLIER_DIR.map(function (s) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td><b>' + esc(s.name) + "</b></td>" +
+      "<td>" + esc(s.partnerStatus) + "</td>" +
+      "<td>" + esc(s.type) + "</td>" +
+      "<td>" + esc(s.status) + "</td>" +
+      '<td class="td-muted">' + esc(s.score) + "</td>" +
+      '<td class="td-muted">' + esc(s.brandId) + "</td>" +
+      '<td><span class="cell-clip" style="max-width:200px" title="' + esc(s.address) + '">' + esc(s.address) + "</span></td>" +
+      "<td>" + esc(s.city) + "</td>" +
+      '<td class="td-muted">' + esc(s.state) + "</td>" +
+      '<td class="td-muted">' + esc(s.postal) + "</td>" +
+      "<td>" + esc(s.country) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Suppliers</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Supplier">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>NAME</th><th>PARTNER STATUS</th><th>TYPE</th><th>STATUS</th><th>SCORE</th><th>BRAND SUPPLIER ID</th><th>ADDRESS</th><th>CITY</th><th>STATE/PROVINCE</th><th>POSTAL CODE</th><th>COUNTRY</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(SUPPLIER_DIR.length) + "</div>";
+}
+
+function viewSupplierUsers() {
+  const rows = SUPPLIER_USERS.map(function (u) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td><b>' + esc(u.fullName) + "</b></td>" +
+      '<td class="td-muted">' + esc(u.email) + "</td>" +
+      "<td>" + esc(u.status) + "</td>" +
+      "<td>" + esc(u.role) + "</td>" +
+      '<td class="td-muted">' + esc(u.notified) + "</td>" +
+      "<td>" + esc(u.company) + "</td>" +
+      '<td class="td-muted">' + esc(u.org) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Supplier Users</div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Supplier User">+ NEW</button></div></div>' +
+    '<div class="page-sub" style="margin-bottom:12px">Use the Brand, Supplier or Lab grids to export the organizational data, including Users.</div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>Full Name</th><th>Email</th><th>Status</th><th>Role</th><th>Notified?</th><th>Supplier Company</th><th>Organization AU</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(SUPPLIER_USERS.length) + "</div>";
+}
+
 function viewDashboard() {
   const rows = state.requests.filter(function (r) { return r.division === state.division; });
   const total = rows.length;
@@ -1278,6 +1532,19 @@ document.addEventListener("click", function (ev) {
     case "goto-approvals": state.view = "approvals"; render(); break;
     case "goto-contacts": state.view = "contacts"; render(); break;
     case "goto-track": state.view = "track"; render(); break;
+    case "goto-compliance": state.view = "compliance"; render(); break;
+    case "goto-surveys": state.view = "surveys"; render(); break;
+    case "goto-shareddocs": state.view = "shareddocs"; render(); break;
+    case "goto-orders": state.view = "orders"; render(); break;
+    case "goto-products": state.view = "products"; render(); break;
+    case "goto-inventory": state.view = "inventory"; render(); break;
+    case "goto-suppliers": state.view = "suppliers"; render(); break;
+    case "goto-supplierusers": state.view = "supplierusers"; render(); break;
+    case "module-filter":
+      state.moduleFilter[t.getAttribute("data-view")] = t.getAttribute("data-value");
+      render();
+      break;
+    case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;
     case "logout":
       localStorage.removeItem(LS_SESSION_KEY);
       document.getElementById("app").style.display = "none";

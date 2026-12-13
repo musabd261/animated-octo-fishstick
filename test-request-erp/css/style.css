@@ -216,3 +216,14 @@ table.data tbody tr:hover{background:#f8fafc}
   .wizard-steps{width:100%;display:flex;gap:6px;overflow-x:auto}
   .wstep{flex-shrink:0}
 }
+
+/* ---------- Rail divider & module nav ---------- */
+.rail-divider{width:28px;height:1px;background:rgba(255,255,255,.25);margin:6px 0}
+#moduleNav .sb-item{justify-content:flex-start}
+#moduleNav .sb-item.active{background:var(--blue-light);color:var(--blue-dark);font-weight:600}
+.pager{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--border);background:#fafbfc;color:var(--gray);font-size:12.5px}
+.pager select{padding:4px 8px;border:1px solid var(--border);border-radius:6px}
+.pager .spacer{flex:1}
+.no-data{padding:70px 20px;text-align:center;color:var(--gray)}
+.no-data .big{font-size:42px;margin-bottom:10px;opacity:.6}
+.no-data .sub{font-size:12.5px;margin-top:4px}

@@ -106,6 +106,15 @@
       <button class="rail-btn" data-action="goto-lab" data-view="lab" title="Laboratory"><span class="rail-ico">&#129514;</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-contacts" data-view="contacts" title="Contacts"><span class="rail-ico">&#128101;</span></button>
       <button class="rail-btn" data-action="goto-track" data-view="track" title="Track"><span class="rail-ico">&#128269;</span><span class="rail-badge">NEW</span></button>
+      <div class="rail-divider"></div>
+      <button class="rail-btn" data-action="goto-compliance" data-view="compliance" title="Compliance Records"><span class="rail-ico">&#128220;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-surveys" data-view="surveys" title="Surveys/Assessments"><span class="rail-ico">&#128221;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-shareddocs" data-view="shareddocs" title="Shared Documents"><span class="rail-ico">&#128462;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-orders" data-view="orders" title="Orders"><span class="rail-ico">&#129534;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-products" data-view="products" title="Products/Materials"><span class="rail-ico">&#128085;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-inventory" data-view="inventory" title="Inventory"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-suppliers" data-view="suppliers" title="Suppliers"><span class="rail-ico">&#127986;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-supplierusers" data-view="supplierusers" title="Supplier Users"><span class="rail-ico">&#129485;</span><span class="rail-badge">NEW</span></button>
     </nav>
 
     <!-- Sidebar -->
@@ -114,23 +123,26 @@
         <div class="sb-title">DIVISION</div>
         <div class="sb-value" id="sbDivision">Levi's</div>
       </div>
-      <div class="sb-section">
-        <div class="sb-title">STATUS</div>
-        <nav id="statusNav" class="sb-nav"></nav>
+      <div id="listFilters">
+        <div class="sb-section">
+          <div class="sb-title">STATUS</div>
+          <nav id="statusNav" class="sb-nav"></nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">DUE DATE</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="dueWeek">This Week</button>
+            <button class="sb-item" data-action="set-filter" data-filter="overdue">Overdue</button>
+          </nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">ISSUES</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="issues">Has Issues</button>
+          </nav>
+        </div>
       </div>
-      <div class="sb-section">
-        <div class="sb-title">DUE DATE</div>
-        <nav class="sb-nav">
-          <button class="sb-item" data-action="set-filter" data-filter="dueWeek">This Week</button>
-          <button class="sb-item" data-action="set-filter" data-filter="overdue">Overdue</button>
-        </nav>
-      </div>
-      <div class="sb-section">
-        <div class="sb-title">ISSUES</div>
-        <nav class="sb-nav">
-          <button class="sb-item" data-action="set-filter" data-filter="issues">Has Issues</button>
-        </nav>
-      </div>
+      <div id="moduleNav" style="display:none"></div>
       <div class="sb-section">
         <nav class="sb-nav">
           <button class="sb-item" data-action="goto-dashboard">📊 Dashboard</button>

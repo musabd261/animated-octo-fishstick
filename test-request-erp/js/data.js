@@ -122,7 +122,8 @@ let state = {
   requests: [],
   nextId: 112574,
   wizard: null,
-  detailId: null
+  detailId: null,
+  moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists" }
 };
 
 function loadRequests() {
@@ -142,3 +143,48 @@ function esc(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+
+const COMPLIANCE_RECORDS = [
+  { id: 1, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "102891", productStyle: "ARVIND LTD. - 40506", supplier: "ARVIND LTD." },
+  { id: 2, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111814", productStyle: "RSWM LIMITED - LNJ", supplier: "RSWM LIMITED" },
+  { id: 3, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111696", productStyle: "ARVIND SMART TEX", supplier: "ARVIND SMART TEXTILES" },
+  { id: 4, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111540", productStyle: "BHARAT SILKS - S104", supplier: "Bharat Silks Ltd." },
+  { id: 5, certificateAppl: "-", effectiveDate: "2026/12/12", testRequest: "111327", productStyle: "ARVIND LTD. - 40506", supplier: "ARVIND LTD." },
+  { id: 6, certificateAppl: "-", effectiveDate: "2026/12/11", testRequest: "110982", productStyle: "RSWM LIMITED - LNJ", supplier: "RSWM LIMITED" },
+  { id: 7, certificateAppl: "-", effectiveDate: "2026/12/11", testRequest: "110754", productStyle: "KPR MILL - KPR21", supplier: "KPR Mill Ltd." },
+  { id: 8, certificateAppl: "-", effectiveDate: "2026/12/11", testRequest: "110493", productStyle: "NAVIN FLUORINE - NFH", supplier: "Navin Fluorine Intl." }
+];
+
+const SHARED_DOCS = [
+  { name: "Test-Request-112573.pdf", docId: "-", url: "-", type: "Test Request Form", certificate: "-", approval: "-", validUntil: "2126/12/13", visibility: "Owner Organization" },
+  { name: "19HBD.84073 Fabric Spec.pdf", docId: "19HBD.84073", url: "-", type: "Documentation", certificate: "-", approval: "Approved", validUntil: "2126/12/13", visibility: "Owner Organization" },
+  { name: "Test-Request-112560.pdf", docId: "-", url: "-", type: "Test Request Form", certificate: "-", approval: "-", validUntil: "2126/12/13", visibility: "Owner Organization" },
+  { name: "Product-Certificate-405373.pdf", docId: "PC-405373", url: "https://docs.lsco.com/pc/405373", type: "Product Certificate", certificate: "Oeko-Tex Standard 100", approval: "Approved", validUntil: "2027/06/30", visibility: "Owner Organization" },
+  { name: "Safety-DataSheet-Enzyme-W40.pdf", docId: "SDS-W40", url: "-", type: "Safety Data Sheet", certificate: "-", approval: "Pending", validUntil: "2126/12/13", visibility: "Owner + Supplier Org" },
+  { name: "Style-502-Product-Photo.zip", docId: "-", url: "-", type: "Product Photos", certificate: "-", approval: "-", validUntil: "-", visibility: "Owner Organization" }
+];
+
+const PRODUCT_MATERIALS = [
+  { id: 1, conclusion: "", validUntil: "", status: "Active", type: "Raw Material", supplier: "SAPPHIRE FINISHING MILLS", sku: "F-0146-PPR", name: "Stretch Easy", description: "12.5 oz stretch denim fabric" },
+  { id: 2, conclusion: "Pass", validUntil: "2027/07/14", status: "Active", type: "Raw Material", supplier: "VARDHMAN Textiles", sku: "F-0221-KNK", name: "Soft Touch Knit", description: "Cotton/Spandex 98/2 single jersey" },
+  { id: 3, conclusion: "Fail", validUntil: "", status: "Inactive", type: "Finished Product", supplier: "Vertex Garments", sku: "P-502-REG", name: "502 Regular Fit", description: "Failed colorfastness to washing" }
+];
+
+const SUPPLIER_DIR = [
+  { name: "Cutting Edge Industries Ltd.", partnerStatus: "Subscribed (Guam)", type: "Tier 1 Supplier", status: "Active", score: "85", brandId: "405373", address: "1612 South Saipan, Saipan, Guam", city: "Garapan", state: "-", postal: "96950", country: "Guam" },
+  { name: "MBM Garments Ltd.", partnerStatus: "Subscribed (Bangladesh)", type: "Tier 1 Supplier", status: "Active", score: "92", brandId: "401208", address: "Plot 5, DEPZ, Savar", city: "Dhaka", state: "-", postal: "1349", country: "Bangladesh" },
+  { name: "VARDHMAN Textiles", partnerStatus: "Subscribed (India)", type: "Tier 2 Supplier", status: "Active", score: "78", brandId: "403911", address: "Chandigarh Road", city: "Ludhiana", state: "Punjab", postal: "141003", country: "India" }
+];
+
+const SUPPLIER_USERS = [
+  { fullName: "Anf Rooz", email: "anf.rooz@cuttingedgebd.com", status: "Active", role: "Supplier User", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Bashudev Kundu", email: "bashudev.kundu@cuttingedgebd.com", status: "Active", role: "Supplier User", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Imtiaz Mohammad", email: "lab.wash@cuttingedgebd.com", status: "Active", role: "Supplier Manager", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Mahmudul Hasan Riday", email: "mahmudul.riday@cuttingedgebd.com", status: "Active", role: "Supplier User", notified: "No", company: "Cutting Edge Industries Ltd.", org: "-" },
+  { fullName: "Admin User", email: "admin@lsco.com", status: "Active", role: "Administrator", notified: "Yes", company: "Levi Strauss & Co.", org: "Global Standards" }
+];
+
+const SURVEY_FILTERS = ["All", "Due", "Draft", "Past Due", "Completed"];
+const SHARED_DOC_TYPES = ["All Shared Documents", "Product Certificates", "Documentation", "Product Photos", "Test Methods", "Safety Data Sheet"];
+const PRODUCT_FILTERS = ["All", "Untested Material", "Untested Product", "Failed Material", "Failed Product", "Bill of Materials"];
+const INVENTORY_FILTERS = ["Inventory Lists", "Constituents", "Target List"];
