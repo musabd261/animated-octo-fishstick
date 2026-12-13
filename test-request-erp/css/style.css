@@ -60,6 +60,15 @@ a{color:var(--accent)}
 .drop-item:hover{background:var(--blue-light)}
 .avatar-btn{width:34px;height:34px;border-radius:50%;background:var(--accent);border:2px solid rgba(255,255,255,.6);color:#fff;font-weight:700}
 
+/* ---------- Icon rail ---------- */
+.icon-rail{width:56px;background:var(--blue-dark);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px;flex-shrink:0}
+.rail-btn{position:relative;width:44px;height:44px;border:0;background:none;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.rail-btn:hover{background:rgba(255,255,255,.14)}
+.rail-btn.active{background:rgba(255,255,255,.22)}
+.rail-ico{font-size:20px;line-height:1;filter:grayscale(1) brightness(2.2)}
+.rail-btn.active .rail-ico{filter:none}
+.rail-badge{position:absolute;top:1px;right:-2px;background:#e53935;color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:6px;letter-spacing:.4px;line-height:1.4}
+
 /* ---------- Layout ---------- */
 .layout{display:flex;min-height:calc(100vh - var(--topbar-h))}
 .sidebar{width:var(--sidebar-w);background:#fff;border-right:1px solid var(--border);padding:14px 0;flex-shrink:0}

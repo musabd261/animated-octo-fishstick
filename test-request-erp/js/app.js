@@ -181,11 +181,26 @@ function render() {
   if (state.view === "list") main.innerHTML = viewList();
   else if (state.view === "new") main.innerHTML = viewWizard();
   else if (state.view === "detail") main.innerHTML = viewDetail();
+  else if (state.view === "lab") main.innerHTML = viewLab();
+  else if (state.view === "reports") main.innerHTML = viewReports();
+  else if (state.view === "docs") main.innerHTML = viewDocs();
+  else if (state.view === "approvals") main.innerHTML = viewApprovals();
+  else if (state.view === "contacts") main.innerHTML = viewContacts();
+  else if (state.view === "track") main.innerHTML = viewTrack();
   else main.innerHTML = viewDashboard();
+  renderRail();
   renderSidebarStatus();
   document.getElementById("divisionCurrent").textContent = state.division;
   document.getElementById("programCurrent").textContent = state.program;
   document.getElementById("sbDivision").textContent = state.division;
+}
+
+function renderRail() {
+  const group = state.view === "new" || state.view === "detail" ? "list" : state.view;
+  const btns = document.querySelectorAll(".icon-rail .rail-btn");
+  Array.prototype.forEach.call(btns, function (b) {
+    b.classList.toggle("active", b.getAttribute("data-view") === group);
+  });
 }
 
 function chip(status) {
@@ -471,6 +486,150 @@ function viewDetail() {
     }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
 }
 
+function viewLab() {
+  const rows = state.requests.filter(function (r) { return ["Received By Lab", "Testing In Progress", "Reopened"].indexOf(r.status) !== -1; })
+    .sort(function (a, b) { return String(a.reportNeededBy) < String(b.reportNeededBy) ? -1 : 1; });
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + esc(r.division) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.lab) + '">' + esc(r.lab) + "</span></td>" +
+      "<td>" + esc(r.labSite || "-") + "</td>" +
+      '<td class="td-muted">' + esc(r.serviceLevel || "-") + "</td>" +
+      '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">View</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#129514;</div>No samples are currently in the laboratory workflow.</div>';
+  return '<div class="page-head"><div><div class="page-title">Laboratory</div>' +
+    '<div class="page-sub">Samples in the lab workflow &middot; " + rows.length + " in progress</div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="goto-new">+ NEW TEST REQUEST</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Status</th><th>Division</th><th>Testing Lab</th><th>Lab Site</th><th>Service Level</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewReports() {
+  const rows = state.requests.filter(function (r) { return r.status === "Completed"; }).sort(function (a, b) { return b.id - a.id; });
+  const pass = rows.filter(function (r) { return r.conclusion === "Pass"; }).length;
+  const fail = rows.filter(function (r) { return r.conclusion === "Fail"; }).length;
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
+      "<td>" + esc(r.division) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan) + "</span></td>" +
+      "<td>" + esc(r.category) + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Report</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#128196;</div>No completed test reports yet.</div>';
+  return '<div class="page-head"><div><div class="page-title">Reports</div>' +
+    '<div class="page-sub">Completed test reports &middot; <b style="color:var(--green)">' + pass + " Pass</b> &middot; <b style=\"color:var(--red)\">" + fail + " Fail</b></div></div></div>" +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Conclusion</th><th>Valid Until</th><th>Division</th><th>Supplier</th><th>Test Plan</th><th>Category</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewDocs() {
+  const items = [];
+  state.requests.forEach(function (r) {
+    (r.packages || []).forEach(function (p) { items.push({ id: r.id, kind: "Test Package", name: p.name, size: p.size }); });
+    (r.documents || []).forEach(function (p) { items.push({ id: r.id, kind: "Document", name: p.name, size: p.size }); });
+  });
+  const tableRows = items.map(function (p, i) {
+    return "<tr>" +
+      '<td><span class="cell-clip" title="' + esc(p.name) + '">' + esc(p.name) + "</span></td>" +
+      "<td>" + esc(p.kind) + "</td>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + p.id + '">#' + p.id + "</a></td>" +
+      '<td class="td-muted">' + esc(p.size) + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + p.id + '">Open</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#128193;</div>No documents uploaded yet.<br>Attach files in the Documents step of a new request.</div>';
+  return '<div class="page-head"><div><div class="page-title">Documents</div>' +
+    '<div class="page-sub">All test packages and documents &middot; " + items.length + " file(s)</div></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th>File Name</th><th>Type</th><th>Request</th><th>Size</th><th></th></tr></thead><tbody>' +
+    (items.length ? tableRows : '<tr><td colspan="5">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewApprovals() {
+  const drafts = state.requests.filter(function (r) { return r.status === "Draft"; }).sort(function (a, b) { return b.id - a.id; });
+  const submitted = state.requests.filter(function (r) { return r.status === "Submitted"; }).sort(function (a, b) { return b.id - a.id; });
+  const rowHtml = function (r) {
+    return "<tr>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      "<td>" + esc(r.category) + "</td>" +
+      '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Review</button></td>' +
+      "</tr>";
+  };
+  const section = function (title, arr, emptyText) {
+    return '<div class="section-block"><div class="section-title">' + title + '</div><div class="section-desc">' + arr.length + " item(s)</div>" +
+      '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Status</th><th>Supplier</th><th>Category</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+      (arr.length ? arr.map(rowHtml).join("") : '<tr><td colspan="6"><div class="empty-state">' + emptyText + "</div></td></tr>") +
+      "</tbody></table></div></div>";
+  };
+  return '<div class="page-head"><div><div class="page-title">Approvals</div>' +
+    '<div class="page-sub">Requests waiting for your action</div></div></div>' +
+    section("To Submit", drafts, "No drafts waiting for submission.") +
+    section("Awaiting Lab Acceptance", submitted, "No requests pending lab acceptance.");
+}
+
+function viewContacts() {
+  const dirRow = function (name, role, extra) {
+    return "<tr><td><b>" + esc(name) + "</b></td><td>" + esc(role) + '</td><td class="td-muted">' + esc(extra) + "</td></tr>";
+  };
+  const suppliers = SUPPLIERS.map(function (s) {
+    const n = state.requests.filter(function (r) { return r.supplier === s; }).length;
+    return dirRow(s, "Supplier", n + " request(s)");
+  }).join("");
+  const labs = LABS.map(function (l, i) { return dirRow(l, "Testing Lab", LAB_SITES[i % LAB_SITES.length]); }).join("");
+  const team = ASSIGN_TO.map(function (a) { return dirRow(a.split(" - ")[0], a.indexOf(" - ") > -1 ? a.split(" - ")[1] : "Administrator", "LS&Co Global Standards"); }).join("");
+  const block = function (title, desc, rowsHtml) {
+    return '<div class="section-block"><div class="section-title">' + title + '</div><div class="section-desc">' + desc + "</div>" +
+      '<div class="card table-wrap"><table class="data"><thead><tr><th>Name</th><th>Role</th><th>Details</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div></div>";
+  };
+  return '<div class="page-head"><div><div class="page-title">Contacts</div>' +
+    '<div class="page-sub">Suppliers, laboratories and team directory</div></div></div>' +
+    block("Suppliers", "Vendors submitting samples for testing", suppliers) +
+    block("Laboratories", "Accredited testing laboratories", labs) +
+    block("LS&Co Team", "Coordinators and lab liaisons", team);
+}
+
+function viewTrack() {
+  const q = (state.trackQuery || "").trim().toLowerCase();
+  let rows = state.requests.slice();
+  if (q) {
+    rows = rows.filter(function (r) {
+      return [r.id, r.supplier, r.status, r.faCode, r.division, r.testPlan, r.category, r.lab, r.validUntil]
+        .some(function (v) { return String(v).toLowerCase().indexOf(q) !== -1; });
+    });
+  }
+  rows.sort(function (a, b) { return b.id - a.id; });
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + esc(r.division) + "</td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(r.faCode || "-") + "</td>" +
+      '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">View</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#128269;</div>Nothing found. Search across ALL divisions by #, supplier, FA code, lab or status.</div>';
+  return '<div class="page-head"><div><div class="page-title">Track</div>' +
+    '<div class="page-sub">Search every test request across all divisions &middot; " + rows.length + " result(s)</div></div></div>' +
+    '<div style="margin-bottom:14px"><input class="search-input" id="trackBox" style="width:360px" placeholder="Track by request #, supplier, FA code, lab..." value="' + esc(state.trackQuery || "") + '"></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Division</th><th>Status</th><th>Conclusion</th><th>Supplier</th><th>FA Code</th><th>Valid Until</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="8">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
 function viewDashboard() {
   const rows = state.requests.filter(function (r) { return r.division === state.division; });
   const total = rows.length;
@@ -594,6 +753,13 @@ document.addEventListener("click", function (ev) {
     case "goto-new": startWizard(); break;
     case "goto-import": toast("Schedule Import - upload a spreadsheet of requests (demo)", ""); break;
     case "goto-dashboard": state.view = "dashboard"; render(); break;
+    case "goto-list": state.view = "list"; state.specialFilter = null; render(); break;
+    case "goto-lab": state.view = "lab"; render(); break;
+    case "goto-reports": state.view = "reports"; render(); break;
+    case "goto-docs": state.view = "docs"; render(); break;
+    case "goto-approvals": state.view = "approvals"; render(); break;
+    case "goto-contacts": state.view = "contacts"; render(); break;
+    case "goto-track": state.view = "track"; render(); break;
     case "logout":
       localStorage.removeItem(LS_SESSION_KEY);
       document.getElementById("app").style.display = "none";
@@ -707,6 +873,13 @@ document.addEventListener("input", function (ev) {
     const box = document.getElementById("searchBox");
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
+  }
+  if (ev.target.id === "trackBox") {
+    state.trackQuery = ev.target.value;
+    render();
+    const tbox = document.getElementById("trackBox");
+    tbox.focus();
+    tbox.setSelectionRange(tbox.value.length, tbox.value.length);
   }
 });
 
