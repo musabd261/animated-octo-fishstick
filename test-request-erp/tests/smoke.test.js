@@ -35,7 +35,7 @@ state.wizard.data.lab = LABS[0];
 state.wizard.data.labSite = LAB_SITES[0];
 state.wizard.data.reportNeededBy = daysFromNow(10);
 wizardSubmit();
-assert(state.requests[0].status === "Submitted", "submitted request should be in Submitted status");
+assert(state.requests[0].status === "Submitted By Requester", "submitted request should be in Submitted status");
 assert(state.requests[0].id === 112574, "new request id should be 112574");
 assert(JSON.parse(localStorage.getItem(LS_REQ_KEY)).length === 13, "localStorage should persist 13 requests");
 

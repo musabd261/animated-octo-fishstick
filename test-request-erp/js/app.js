@@ -67,6 +67,42 @@ function startWizard() {
       relatedTrfs: "",
       specificTesting: "",
       notes: "",
+      productCode: "",
+      colorName: "",
+      ffcLookCode: "",
+      season: "",
+      endUse: "",
+      poNumber: "",
+      poQty: "",
+      sampleCount: "1",
+      sampleSize: "",
+      manufactureDate: "",
+      fabricFinish: "Regular Finish",
+      dyeingMethod: "Piece Dye (fabric)",
+      dyeType: "Reactive",
+      weaveType: "2/2 RHT",
+      endsWales: "",
+      picksCourses: "",
+      yarnCountWarp: "",
+      yarnCountWeft: "",
+      yarnType: "",
+      nominatedSupplier: "",
+      supplierType: "",
+      supplierTypeRemarks: "",
+      recycledMaterials: "No",
+      recycledRemarks: "",
+      productCategory: "",
+      vendorsSourced: "",
+      vendorsSourcedRemarks: "",
+      cpscCertType: "",
+      sundryDescription: "",
+      sundryRefCode: "",
+      sundryItemLocation: "",
+      awbNumber: "",
+      courier: "",
+      awbDateReceived: "",
+      launderException: "",
+      certificates: [],
       packages: [],
       documents: []
     },
@@ -145,6 +181,11 @@ function buildRequestFromWizard(d, status) {
     relatedTrfs: d.relatedTrfs,
     specificTesting: d.specificTesting,
     notes: d.notes,
+    productCode: d.productCode,
+    colorName: d.colorName,
+    season: d.season,
+    endUse: d.endUse,
+    certificates: d.certificates,
     packages: d.packages,
     documents: d.documents,
     issues: "",
@@ -166,7 +207,7 @@ function wizardSaveDraft() {
 
 function wizardSubmit() {
   if (!wizardValidate(state.wizard.step)) { render(); return; }
-  const req = buildRequestFromWizard(state.wizard.data, "Submitted");
+  const req = buildRequestFromWizard(state.wizard.data, "Submitted By Requester");
   state.requests.unshift(req);
   saveRequests();
   toast("Test Request #" + req.id + " submitted to laboratory", "success");
@@ -330,6 +371,8 @@ function viewWizard() {
         '<div class="field"><label>Garment Vendor</label>' + inp("garmentVendor") + "</div>" +
         '<div class="field"><label>Finish Name/Look Name</label>' + inp("finishName") + "</div>" +
         '<div class="field"><label>Fabric Width (Declared)</label>' + inp("fabricWidth") + "</div>" +
+        '<div class="field"><label>Product Code</label>' + inp("productCode", "e.g. 00DG5-0003") + "</div>" +
+        '<div class="field"><label>Color Name</label>' + inp("colorName", "e.g. HARVEY THRUSH 18-1030") + "</div>" +
         "</div></div>";
     }
     foot = '<div class="left"><button class="btn btn-outline" data-action="wizard-cancel">CANCEL</button></div>' +
@@ -366,7 +409,26 @@ function viewWizard() {
         '<div class="field"><label>Elongation (Declared)</label>' + inp("elongation") + "</div>" +
         "</div>" +
         '<div class="field" style="margin-top:12px"><label>Sample Description</label><textarea rows="3" data-bind="sampleDescription">' + esc(d.sampleDescription) + "</textarea></div>" +
-        "</div>";
+        "</div>" +
+        '<div class="section-block"><div class="section-title">Product &amp; Construction Details</div><div class="form-grid">' +
+        '<div class="field"><label>FFC (5 digit)/Look Code</label>' + inp("ffcLookCode") + "</div>" +
+        '<div class="field"><label>Season</label>' + dropdown("season", SEASONS) + "</div>" +
+        '<div class="field"><label>End Use</label>' + dropdown("endUse", END_USES) + "</div>" +
+        '<div class="field"><label>PO Number</label>' + inp("poNumber") + "</div>" +
+        '<div class="field"><label>PO Quantity</label>' + inp("poQty") + "</div>" +
+        '<div class="field"><label># of samples</label>' + inp("sampleCount", "", "number") + "</div>" +
+        '<div class="field"><label>Size</label>' + inp("sampleSize") + "</div>" +
+        '<div class="field"><label>Manufacture Date</label>' + inp("manufactureDate", "", "date") + "</div>" +
+        '<div class="field"><label>Fabric Finish</label>' + dropdown("fabricFinish", FABRIC_FINISHES) + "</div>" +
+        '<div class="field"><label>Dyeing Method</label>' + dropdown("dyeingMethod", DYE_METHODS) + "</div>" +
+        '<div class="field"><label>Dye Type</label>' + dropdown("dyeType", DYE_TYPES) + "</div>" +
+        '<div class="field"><label>Weave Type</label>' + dropdown("weaveType", WEAVE_TYPES) + "</div>" +
+        '<div class="field"><label>Ends/Wales</label>' + inp("endsWales") + "</div>" +
+        '<div class="field"><label>Picks/Courses</label>' + inp("picksCourses") + "</div>" +
+        '<div class="field"><label>Yarn Count (Size) Warp</label>' + inp("yarnCountWarp") + "</div>" +
+        '<div class="field"><label>Yarn Count (Size) Weft</label>' + inp("yarnCountWeft") + "</div>" +
+        '<div class="field"><label>Yarn Type</label>' + inp("yarnType", "e.g. 100% Linen") + "</div>" +
+        "</div></div>";
     } else if (step === 3) {
       const labTypes = ["Independent/Third-party Lab", "In-house/Internal Lab", "Schedule Later"];
       const descMap = {
@@ -379,7 +441,25 @@ function viewWizard() {
           "<strong>" + esc(t) + "</strong><span>" + esc(descMap[t]) + "</span></div>";
       }).join("");
       const later = d.labType === "Schedule Later";
-      body = '<div class="section-block"><div class="section-title">Laboratory</div>' +
+      body = '<div class="section-block"><div class="section-title">Supplier &amp; Sundry Details</div><div class="form-grid">' +
+        '<div class="field"><label>Nominated Supplier</label>' + inp("nominatedSupplier") + "</div>" +
+        '<div class="field"><label>Supplier Type</label>' + inp("supplierType") + "</div>" +
+        '<div class="field"><label>Supplier Type Remarks</label>' + inp("supplierTypeRemarks") + "</div>" +
+        '<div class="field"><label>Recycled Materials</label>' + sel(["No", "Yes"], d.recycledMaterials || "No") + "</div>" +
+        '<div class="field"><label>Recycled Materials Remarks</label>' + inp("recycledRemarks") + "</div>" +
+        '<div class="field"><label>Product Category/Type</label>' + inp("productCategory") + "</div>" +
+        '<div class="field"><label>Vendors Sourced Sundry/Fabric</label>' + inp("vendorsSourced") + "</div>" +
+        '<div class="field"><label>Vendor Sourced Sundry/Fabric Remarks</label>' + inp("vendorsSourcedRemarks") + "</div>" +
+        '<div class="field"><label>CPSC Certificate Type</label>' + dropdown("cpscCertType", CERT_TYPES) + "</div>" +
+        '<div class="field"><label>Description</label>' + inp("sundryDescription") + "</div>" +
+        '<div class="field"><label>Sundry Reference Code</label>' + inp("sundryRefCode") + "</div>" +
+        '<div class="field"><label>Sundry Item Location</label>' + inp("sundryItemLocation") + "</div>" +
+        '<div class="field"><label>AWB #</label>' + inp("awbNumber") + "</div>" +
+        '<div class="field"><label>Courier</label>' + inp("courier") + "</div>" +
+        '<div class="field"><label>AWB Date Received</label>' + inp("awbDateReceived", "", "date") + "</div>" +
+        '<div class="field"><label>Launder Condition Exception</label>' + inp("launderException") + "</div>" +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Laboratory</div>' +
         '<div class="section-desc">Select the lab type for processing this sample.</div>' +
         '<div class="form-grid two" style="margin-bottom:14px">' + cards + "</div>" +
         '<div class="form-grid">' +
@@ -402,7 +482,20 @@ function viewWizard() {
         '<div class="field"><label>Related TRFs</label>' + inp("relatedTrfs", "e.g. 112488, 112465") + "</div>" +
         '<div class="field"><label>Specific Required Testing</label>' + inp("specificTesting", "e.g. Colorfastness to washing only") + "</div>" +
         "</div>" +
-        '<div class="field" style="margin-top:12px"><label>Notes</label><textarea rows="3" data-bind="notes">' + esc(d.notes) + "</textarea></div>" +
+        '<div class="field" style="margin-top:12px"><label>Notes <span class="chip chip-scheduled" style="margin-left:8px">Max Characters ' + (d.notes || "").length + '/3000</span></label><textarea rows="3" data-bind="notes">' + esc(d.notes) + "</textarea></div>" +
+        "</div>" +
+        '<div class="section-block"><div class="section-title">Certificates</div>' +
+        '<div class="section-desc">Attach existing certificate details for this request.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field"><label>Certificate Type</label>' + dropdown("certType", CERT_TYPES) + "</div>" +
+        '<div class="field"><label>Certificate ID</label>' + inp("certId", "e.g. 19.HBD.84073") + "</div>" +
+        '<div class="field"><label>Certificate Expiration Date</label>' + inp("certExpDate", "", "date") + "</div>" +
+        "</div>" +
+        '<button class="btn btn-primary btn-sm" style="margin-top:4px" data-action="wizard-add-cert">+ Add</button>' +
+        d.certificates.map(function (c, i) {
+          return '<div class="doc-row"><div><div class="doc-name">' + esc(c.type) + " &mdash; " + esc(c.id) + '</div><div class="doc-meta">Expires ' + esc(c.exp) + "</div></div>" +
+            '<button class="btn btn-outline btn-sm" data-action="wizard-rm-cert" data-index="' + i + '">Remove</button></div>';
+        }).join("") +
         "</div>";
     } else {
       const fileRows = function (arr, kind) {
@@ -428,7 +521,7 @@ function viewWizard() {
       '<button class="btn btn-primary" data-action="' + (isLast ? "wizard-submit" : "wizard-next") + '">' + (isLast ? "SUBMIT REQUEST" : "NEXT") + "</button></div>";
   }
 
-  const stepsHtml = WIZARD_STEPS.map(function (s, i) {
+  const stepsHtml = '<div class="sb-title" style="padding:0 12px 6px">RELATED TEST REQUEST</div>' + WIZARD_STEPS.map(function (s, i) {
     return '<button class="wstep ' + (i === step ? "active" : i < step ? "done" : "") + '" data-action="wizard-goto" data-step="' + i + '">' +
       '<span class="num">' + (i < step ? "&#10003;" : i + 1) + "</span> " + s + "</button>";
   }).join("");
@@ -453,10 +546,10 @@ function viewDetail() {
   const item = function (k, v) { return '<div class="summary-item"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v || "-") + "</div></div>"; };
 
   const actions = [];
-  if (r.status === "Draft") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Submitted">Submit to Lab</button>');
-  if (r.status === "Submitted") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Received By Lab">Mark Received By Lab</button>');
-  if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Testing In Progress">Start Testing</button>');
-  if (r.status === "Testing In Progress" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
+  if (r.status === "Draft") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Submitted By Requester">Submit to Lab</button>');
+  if (r.status === "Submitted By Requester") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Received By Lab">Mark Received By Lab</button>');
+  if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">Start Testing</button>');
+  if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
   if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
   actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
 
@@ -499,7 +592,7 @@ function viewDetail() {
 }
 
 function viewLab() {
-  const rows = state.requests.filter(function (r) { return ["Received By Lab", "Testing In Progress", "Reopened"].indexOf(r.status) !== -1; })
+  const rows = state.requests.filter(function (r) { return ["Received By Lab", "Started Testing", "Reopened"].indexOf(r.status) !== -1; })
     .sort(function (a, b) { return String(a.reportNeededBy) < String(b.reportNeededBy) ? -1 : 1; });
   const tableRows = rows.map(function (r) {
     return "<tr>" +
@@ -568,7 +661,7 @@ function viewDocs() {
 
 function viewApprovals() {
   const drafts = state.requests.filter(function (r) { return r.status === "Draft"; }).sort(function (a, b) { return b.id - a.id; });
-  const submitted = state.requests.filter(function (r) { return r.status === "Submitted"; }).sort(function (a, b) { return b.id - a.id; });
+  const submitted = state.requests.filter(function (r) { return r.status === "Submitted By Requester"; }).sort(function (a, b) { return b.id - a.id; });
   const rowHtml = function (r) {
     return "<tr>" +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
@@ -871,7 +964,7 @@ function viewNotifications() {
       (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#9989;</div>No issues in this category.</div></td></tr>') + "</tbody></table></div>";
   } else if (["All Tasks", "Open Tasks", "Closed Tasks"].indexOf(f) !== -1) {
     const open = f !== "Closed Tasks";
-    const rows = state.requests.filter(function (r) { return open ? (r.status === "Draft" || r.status === "Submitted") : (r.status === "Completed"); });
+    const rows = state.requests.filter(function (r) { return open ? (r.status === "Draft" || r.status === "Submitted By Requester") : (r.status === "Completed"); });
     const body = rows.map(function (r) {
       return "<tr>" +
         '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
@@ -970,7 +1063,7 @@ function viewPartnerPlan() {
 function viewDashboard() {
   const rows = state.requests.filter(function (r) { return r.division === state.division; });
   const total = rows.length;
-  const inProgress = rows.filter(function (r) { return ["Submitted", "Received By Lab", "Testing In Progress", "Scheduled"].indexOf(r.status) >= 0; }).length;
+  const inProgress = rows.filter(function (r) { return ["Submitted By Requester", "Received By Lab", "Started Testing", "Scheduled"].indexOf(r.status) >= 0; }).length;
   const completed = rows.filter(function (r) { return r.status === "Completed"; }).length;
   const passed = rows.filter(function (r) { return r.conclusion === "Pass"; }).length;
   const passRate = completed ? Math.round(passed / completed * 100) : 0;
@@ -1199,6 +1292,19 @@ document.addEventListener("click", function (ev) {
     }
     case "wizard-add-package": state.wizard.data.packages.push(fakeFile("packages")); render(); break;
     case "wizard-add-document": state.wizard.data.documents.push(fakeFile("documents")); render(); break;
+    case "wizard-add-cert": {
+      const cd = state.wizard.data;
+      if (!cd.certId) { toast("Enter a Certificate ID first", "error"); break; }
+      cd.certificates.push({ type: cd.certType || "Oeke-Tex", id: cd.certId, exp: cd.certExpDate || "-" });
+      cd.certId = "";
+      cd.certExpDate = "";
+      render();
+      break;
+    }
+    case "wizard-rm-cert":
+      state.wizard.data.certificates.splice(Number(t.getAttribute("data-index")), 1);
+      render();
+      break;
     case "wizard-rm-file": {
       const kind = t.getAttribute("data-kind");
       state.wizard.data[kind].splice(Number(t.getAttribute("data-index")), 1);
@@ -1270,6 +1376,7 @@ document.addEventListener("change", function (ev) {
   const d = state.wizard.data;
   if (key === "includeDataSheet") d[key] = ev.target.value === "Yes";
   else if (key === "fullTestSelect") d.fullTest = ev.target.value === "Yes";
+  else if (key === "certType") d.certType = ev.target.value;
   else d[key] = ev.target.value;
 });
 

@@ -3,7 +3,7 @@
 const LS_REQ_KEY = "tre_requests_v1";
 const LS_SESSION_KEY = "tre_session_v1";
 
-const STATUSES = ["Draft","Scheduled","Submitted","Received By Lab","Testing In Progress","Completed","Reopened","Expiration Alert"];
+const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reopened","Expiration Alert"];
 
 const DIVISIONS = ["Levi's", "Dockers", "Beyond Yoga", "Signature by Levi Strauss", "dENiZEN", "Competitor"];
 const PROGRAMS = ["Global Standards", "Product Integrity", "Sandbox"];
@@ -26,16 +26,16 @@ const SUB_BRANDS = ["Levi's Mainline", "Made & Crafted", "Levi's Vintage Clothin
 const STATUS_META = {
   "Draft":               { cls: "chip-draft",      step: 0 },
   "Scheduled":           { cls: "chip-scheduled",  step: 0 },
-  "Submitted":           { cls: "chip-submitted",  step: 1 },
+  "Submitted By Requester":           { cls: "chip-submitted",  step: 1 },
   "Received By Lab":     { cls: "chip-received",   step: 2 },
-  "Testing In Progress": { cls: "chip-testing",    step: 3 },
+  "Started Testing": { cls: "chip-testing",    step: 3 },
   "Completed":           { cls: "chip-completed",  step: 4 },
   "Reopened":            { cls: "chip-reopened",   step: 3 },
   "Expiration Alert":    { cls: "chip-expiration", step: 4 }
 };
 
 const STATUS_FILTERS = ["All Test Requests"].concat(STATUSES);
-const FLOW = ["Draft", "Submitted", "Received By Lab", "Testing In Progress", "Completed"];
+const FLOW = ["Draft", "Submitted By Requester", "Received By Lab", "Started Testing", "Completed"];
 const WIZARD_STEPS = ["Division", "Program", "Sample", "Laboratory", "Testing", "Documents"];
 
 function daysFromNow(n) {
@@ -97,16 +97,16 @@ function seedRequests() {
   }, o);
 
   return [
-    mk(112573, { status: "Testing In Progress", validUntil: daysFromNow(300), faCode: "FA-8891", createdAt: daysFromNow(-18) }),
+    mk(112573, { status: "Started Testing", validUntil: daysFromNow(300), faCode: "FA-8891", createdAt: daysFromNow(-18) }),
     mk(112560, { status: "Completed", conclusion: "Pass", validUntil: "2027/07/14", supplier: SUPPLIERS[1], category: "Woven Non-Denim", division: "Dockers", testPlan: TEST_PLANS[2], createdAt: daysFromNow(-40) }),
     mk(112548, { status: "Received By Lab", validUntil: daysFromNow(320), supplier: SUPPLIERS[2], createdAt: daysFromNow(-9) }),
-    mk(112531, { status: "Submitted", validUntil: daysFromNow(340), supplier: SUPPLIERS[3], category: "Knits", division: "Beyond Yoga", testPlan: TEST_PLANS[3], createdAt: daysFromNow(-6) }),
+    mk(112531, { status: "Submitted By Requester", validUntil: daysFromNow(340), supplier: SUPPLIERS[3], category: "Knits", division: "Beyond Yoga", testPlan: TEST_PLANS[3], createdAt: daysFromNow(-6) }),
     mk(112524, { status: "Draft", supplier: SUPPLIERS[4], createdAt: daysFromNow(-2) }),
     mk(112510, { status: "Completed", conclusion: "Fail", supplier: SUPPLIERS[5], category: "Woven Non-Denim", division: "dENiZEN", issues: "Colorfastness to washing below spec.", createdAt: daysFromNow(-55) }),
     mk(112498, { status: "Reopened", supplier: SUPPLIERS[5], category: "Woven Non-Denim", division: "dENiZEN", issues: "Failed test - resubmitted sample required.", createdAt: daysFromNow(-30) }),
     mk(112477, { status: "Expiration Alert", conclusion: "Pass", validUntil: daysFromNow(20), issues: "Test validity expiring soon.", createdAt: daysFromNow(-340) }),
     mk(112466, { status: "Scheduled", supplier: SUPPLIERS[6], division: "Dockers", createdAt: daysFromNow(-1) }),
-    mk(112452, { status: "Testing In Progress", validUntil: daysFromNow(280), supplier: SUPPLIERS[1], category: "Bottomweight", testPlan: TEST_PLANS[4], createdAt: daysFromNow(-12) }),
+    mk(112452, { status: "Started Testing", validUntil: daysFromNow(280), supplier: SUPPLIERS[1], category: "Bottomweight", testPlan: TEST_PLANS[4], createdAt: daysFromNow(-12) }),
     mk(112440, { status: "Completed", conclusion: "Pass", validUntil: "2028/01/02", supplier: SUPPLIERS[3], division: "Signature by Levi Strauss", createdAt: daysFromNow(-70) }),
     mk(112431, { status: "Draft", supplier: SUPPLIERS[6], category: "Knits", division: "Beyond Yoga", testPlan: TEST_PLANS[3], createdAt: daysFromNow(0) })
   ];
@@ -205,3 +205,11 @@ const NOTIFICATIONS_SEED = [
 
 const PARTNER_SECTIONS = ["COLLABORATION", "INTEGRATIONS", "PRODUCTIVITY/AUTOMATION", "PRODUCT/MATERIAL AND ORDER MANAGEMENT", "SURVEYS", "CHEMICAL INVENTORY MANAGEMENT (MANAGER ROLE)", "USER MANAGEMENT (MANAGER ROLE)", "DASHBOARD ANALYTICS (MANAGER ROLE)"];
 const PARTNER_PLAN_TABS = ["Partner Plan Overview", "Subscribe", "Manage Subscription", "Invoices", "Business Records"];
+
+const SEASONS = ["2026 H2", "2027 H1", "2027 H2", "2028 H1"];
+const END_USES = ["Bottoms (Long)", "Bottoms (Short)", "Tops", "Outerwear", "Accessories"];
+const FABRIC_FINISHES = ["Regular Finish", "Stone Wash", "Enzyme Wash", "Raw/Rinse"];
+const DYE_METHODS = ["Piece Dye (fabric)", "Yarn Dye", "Garment Dye", "Natural"];
+const DYE_TYPES = ["Reactive", "Indigo", "Sulfur", "Vat"];
+const WEAVE_TYPES = ["2/2 RHT", "3/1 LHT", "Plain", "Twill", "Satin"];
+const CERT_TYPES = ["Oeke-Tex", "REACH", "CPSIA", "GOTS", "BCI"];
