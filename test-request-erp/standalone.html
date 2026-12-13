@@ -235,6 +235,15 @@ table.data tbody tr:hover{background:#f8fafc}
 .no-data .big{font-size:42px;margin-bottom:10px;opacity:.6}
 .no-data .sub{font-size:12.5px;margin-top:4px}
 
+/* ---------- Kebab menu ---------- */
+.kebab-td{position:relative;white-space:nowrap}
+.kebab-btn{border:0;background:none;font-size:18px;line-height:1;color:var(--accent);padding:2px 6px;border-radius:4px;font-weight:700}
+.kebab-btn:hover{background:var(--blue-light)}
+.kebab-menu{position:absolute;top:100%;left:0;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 34px rgba(0,0,0,.25);min-width:230px;z-index:80;padding:4px 0}
+.kebab-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px 14px;font-size:13px;color:var(--text)}
+.kebab-item:hover{background:var(--blue-light)}
+.ki-icon{width:18px;text-align:center;color:var(--gray);flex-shrink:0}
+
 </style>
 </head>
 <body>
@@ -898,11 +907,32 @@ function renderSidebarStatus() {
   }).join("");
 }
 
+function kebabMenu(r) {
+  const items = [
+    ["summary", "&#8505;", "Report Summary"],
+    ["open", "&#128065;", "Open Test Request"],
+    ["newtab", "&#8599;", "Open in New Tab"],
+    ["trf", "&#128196;", "View TRF"],
+    ["lab", "&#8645;", "Laboratory Interface"],
+    ["tech", "&#128196;", "View Technical Report"],
+    ["master", "&#128196;", "View Master Report"],
+    ["issue", "&#9888;", "Create an Issue"],
+    ["retest", "&#8635;", "Create Retest"],
+    ["related", "&#128196;", "Create Related Test Request"],
+    ["cancel", "&#10005;", "Cancel Test Request"],
+    ["hold", "&#9995;", "Put on Hold"]
+  ];
+  return '<div class="kebab-menu">' + items.map(function (it) {
+    return '<button class="kebab-item" data-action="kebab-item" data-opt="' + it[0] + '" data-id="' + r.id + '"><span class="ki-icon">' + it[1] + "</span>" + it[2] + "</button>";
+  }).join("") + "</div>";
+}
+
 function viewList() {
   const rows = filteredRequests();
   const tableRows = rows.map(function (r) {
     return "<tr>" +
       '<td><input type="checkbox"></td>' +
+      '<td class="kebab-td"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">&#8942;</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</td>" +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + chip(r.status) + "</td>" +
       "<td>" + conclusionHtml(r.conclusion) + "</td>" +
@@ -923,9 +953,9 @@ function viewList() {
     '<div class="toolbar"><input class="search-input" id="searchBox" placeholder="Search by #, supplier, category" value="' + esc(state.search) + '">' +
     '<button class="btn btn-outline" data-action="goto-dashboard">Dashboard</button></div></div>' +
     (state.specialFilter ? '<div class="page-sub" style="margin-bottom:10px">Special filter active: <b>' + esc(state.specialFilter) + '</b> &mdash; <a href="#" data-action="clear-special">clear</a></div>' : "") +
-    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Status</th><th>Conclusion</th><th>Valid Until</th>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th></th><th>#</th><th>Status</th><th>Conclusion</th><th>Valid Until</th>' +
     "<th>Test Plan</th><th>Specification</th><th>Category</th><th>Supplier</th><th>Report Due</th><th></th></tr></thead><tbody>" +
-    (rows.length ? tableRows : '<tr><td colspan="11">' + empty + "</td></tr>") + "</tbody></table></div>";
+    (rows.length ? tableRows : '<tr><td colspan="12">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
 function viewWizard() {
@@ -1782,9 +1812,11 @@ document.addEventListener("click", function (ev) {
   const t = ev.target.closest("[data-action]");
   if (!t) {
     document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(ev.target)) m.style.display = "none"; });
+    if (state.kebabId) { state.kebabId = null; render(); }
     return;
   }
   const a = t.getAttribute("data-action");
+  if (a !== "kebab-open" && a !== "kebab-item" && state.kebabId) { state.kebabId = null; render(); }
   if (a !== "toggle-dropdown") {
     document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(t)) m.style.display = "none"; });
   }
@@ -1860,6 +1892,24 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "clear-special": state.specialFilter = null; render(); break;
+    case "kebab-open": {
+      const kid = Number(t.getAttribute("data-id"));
+      state.kebabId = state.kebabId === kid ? null : kid;
+      render();
+      break;
+    }
+    case "kebab-item": {
+      const kopt = t.getAttribute("data-opt");
+      const kid2 = Number(t.getAttribute("data-id"));
+      state.kebabId = null;
+      if (kopt === "summary" || kopt === "open") { state.view = "detail"; state.detailId = kid2; render(); break; }
+      if (kopt === "related") { startWizard(); break; }
+      if (kopt === "cancel") { confirmModal("Cancel Test Request", "Cancel request #" + kid2 + "? This cannot be undone.", "CANCEL", function () { toast("Request #" + kid2 + " cancelled (demo)", ""); render(); }); render(); break; }
+      const labels = { newtab: "Opened in new tab (demo)", trf: "TRF download started (demo)", lab: "Laboratory Interface (demo)", tech: "Technical Report download started (demo)", master: "Master Report download started (demo)", issue: "Issue creation form (demo)", retest: "Retest request created (demo)", hold: "Request #" + kid2 + " put on hold (demo)" };
+      toast(labels[kopt] || "Action (demo)", "");
+      render();
+      break;
+    }
     case "open-detail":
       ev.preventDefault();
       state.detailId = Number(t.getAttribute("data-id"));
