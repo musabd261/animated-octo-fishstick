@@ -195,6 +195,9 @@ function render() {
   else if (state.view === "inventory") main.innerHTML = viewInventory();
   else if (state.view === "suppliers") main.innerHTML = viewSuppliers();
   else if (state.view === "supplierusers") main.innerHTML = viewSupplierUsers();
+  else if (state.view === "testpkg") main.innerHTML = viewTestPackage();
+  else if (state.view === "notifications") main.innerHTML = viewNotifications();
+  else if (state.view === "partnerplan") main.innerHTML = viewPartnerPlan();
   else main.innerHTML = viewDashboard();
   renderRail();
   renderModuleNav();
@@ -642,15 +645,22 @@ function viewTrack() {
 function renderModuleNav() {
   const wrap = document.getElementById("moduleNav");
   const listWrap = document.getElementById("listFilters");
-  const isModule = ["surveys", "shareddocs", "products", "inventory"].indexOf(state.view) !== -1;
+  const isModule = ["surveys", "shareddocs", "products", "inventory", "testpkg", "notifications", "partnerplan"].indexOf(state.view) !== -1;
   listWrap.style.display = isModule ? "none" : "block";
   if (!isModule) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
   wrap.style.display = "block";
   const cfgs = {
-    surveys:    { title: "SURVEY STATUS",   items: SURVEY_FILTERS,      extra: ["Open Issues (0)", "Late Issues (0)"] },
-    shareddocs: { title: "FILTER BY TYPE",  items: SHARED_DOC_TYPES,    extra: [] },
-    products:   { title: "PRODUCTS/MATERIALS", items: PRODUCT_FILTERS,  extra: [] },
-    inventory:  { title: "INVENTORY",       items: INVENTORY_FILTERS,   extra: [] }
+    surveys:    { sections: [{ title: "SURVEY STATUS", items: SURVEY_FILTERS.concat(["Open Issues (0)", "Late Issues (0)"]) }] },
+    shareddocs: { sections: [{ title: "FILTER BY TYPE", items: SHARED_DOC_TYPES }] },
+    products:   { sections: [{ title: "PRODUCTS/MATERIALS", items: PRODUCT_FILTERS }] },
+    inventory:  { sections: [{ title: "INVENTORY", items: INVENTORY_FILTERS }] },
+    testpkg:    { sections: [{ title: "SEARCH TYPE", items: ["Test Package", "Parameter / Test Group"] }] },
+    notifications: { sections: [
+      { title: "ISSUES", items: ["All Issues", "Needs Attention", "No Action Needed", "Closed Issues"] },
+      { title: "NOTIFICATIONS AND MESSAGES", items: ["All", "Unread", "Read"] },
+      { title: "TASKS", items: ["All Tasks", "Open Tasks", "Closed Tasks"] }
+    ] },
+    partnerplan: { sections: [{ title: "PARTNER PLAN", items: PARTNER_PLAN_TABS }] }
   };
   const cfg = cfgs[state.view];
   const cur = state.moduleFilter[state.view];
@@ -658,8 +668,24 @@ function renderModuleNav() {
     const active = cur === label;
     return '<button class="sb-item' + (active ? " active" : "") + '" data-action="module-filter" data-view="' + state.view + '" data-value="' + esc(label) + '">' + esc(label) + "</button>";
   };
-  wrap.innerHTML = '<div class="sb-section"><div class="sb-title">' + cfg.title + '</div><nav class="sb-nav">' +
-    cfg.items.map(item).join("") + cfg.extra.map(item).join("") + "</nav></div>";
+  wrap.innerHTML = cfg.sections.map(function (sec) {
+    return '<div class="sb-section"><div class="sb-title">' + sec.title + '</div><nav class="sb-nav">' +
+      sec.items.map(item).join("") + "</nav></div>";
+  }).join("");
+  if (state.view === "testpkg") {
+    const opt = function (arr) { return arr.map(function (o) { return '<option>' + esc(o) + "</option>"; }).join(""); };
+    wrap.innerHTML += '<div class="sb-section"><div class="sb-title">TEST PLAN</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff"><option>LS&Co Performance and RSL</option><option>LS&Co Fiber Analysis</option><option>LS&Co Colorfastness Package</option></select>' +
+      '<div class="sb-title" style="margin-top:10px">TEST SPECIFICATION</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff">' + opt(SPECIFICATIONS) + "</select>" +
+      '<div class="sb-title" style="margin-top:10px">TYPE</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff"><option>Any</option><option>Physical</option><option>Chemical</option></select>' +
+      '<div class="sb-title" style="margin-top:10px">TESTING CATEGORY</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff">' + opt(CATEGORIES) + "</select>" +
+      '<label class="sb-item" style="cursor:pointer"><input type="checkbox"> Exact Match</label>' +
+      '<button class="btn btn-primary btn-sm" style="margin-top:8px" data-action="search-testpkg">SEARCH TEST PACKAGES</button>' +
+      '<button class="btn btn-outline btn-sm" style="margin-top:6px" data-action="goto-list">CLOSE</button></div>';
+  }
 }
 
 function pager(total) {
@@ -815,6 +841,132 @@ function viewSupplierUsers() {
     rows + "</tbody></table>" + pager(SUPPLIER_USERS.length) + "</div>";
 }
 
+function viewTestPackage() {
+  const isParam = state.moduleFilter.testpkg === "Parameter / Test Group";
+  const searched = state.testPkgSearched;
+  const result = searched
+    ? '<div class="card"><div class="no-data"><div class="big">&#128533;</div>No Data Found<div class="sub">No ' + (isParam ? "parameter/test group" : "test package") + " matches the selected criteria.</div></div></div>"
+    : '<div class="card"><div class="no-data"><div class="big">&#128230;</div>Search for Test Packages<div class="sub">Select the criteria on the left and press SEARCH TEST PACKAGES.</div></div></div>';
+  return '<div class="page-head"><div><div class="page-title">Test Package</div>' +
+    '<div class="page-sub">Search the test package library &middot; Search Type: <b>' + esc(state.moduleFilter.testpkg) + "</b></div></div>" +
+    '<div class="toolbar"><input class="search-input" placeholder="Search..."></div></div>' +
+    result;
+}
+
+function viewNotifications() {
+  const f = state.moduleFilter.notifications || "All";
+  let content = "";
+  if (["All Issues", "Needs Attention", "No Action Needed", "Closed Issues"].indexOf(f) !== -1) {
+    const rows = state.requests.filter(function (r) { return (r.issues || "").trim() !== ""; });
+    const body = rows.map(function (r) {
+      return "<tr>" +
+        '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+        "<td>" + chip(r.status) + "</td>" +
+        '<td><span class="cell-clip" style="max-width:320px" title="' + esc(r.issues) + '">' + esc(r.issues) + "</span></td>" +
+        '<td class="td-muted">' + esc(r.supplier) + "</td>" +
+        '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Open</button></td>' +
+        "</tr>";
+    }).join("");
+    content = '<div class="card table-wrap"><table class="data"><thead><tr><th>Request</th><th>Status</th><th>Issue</th><th>Supplier</th><th></th></tr></thead><tbody>' +
+      (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#9989;</div>No issues in this category.</div></td></tr>') + "</tbody></table></div>";
+  } else if (["All Tasks", "Open Tasks", "Closed Tasks"].indexOf(f) !== -1) {
+    const open = f !== "Closed Tasks";
+    const rows = state.requests.filter(function (r) { return open ? (r.status === "Draft" || r.status === "Submitted") : (r.status === "Completed"); });
+    const body = rows.map(function (r) {
+      return "<tr>" +
+        '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+        "<td>" + chip(r.status) + "</td>" +
+        '<td><span class="cell-clip">' + esc(r.testPlan) + "</span></td>" +
+        '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+        '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Open</button></td>' +
+        "</tr>";
+    }).join("");
+    content = '<div class="card table-wrap"><table class="data"><thead><tr><th>Request</th><th>Status</th><th>Test Plan</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+      (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#9989;</div>No tasks in this category.</div></td></tr>') + "</tbody></table></div>";
+  } else {
+    const rows = NOTIFICATIONS_SEED.filter(function (n) { return f === "All" || (f === "Unread" ? !n.read : n.read); });
+    const body = rows.map(function (n) {
+      return '<tr' + (n.read ? '' : ' style="font-weight:600;background:#f5f9ff"') + ">" +
+        "<td>" + (n.read ? "&#128338;" : "&#128276; <b>New</b>") + "</td>" +
+        "<td>" + esc(n.kind) + "</td>" +
+        '<td><span class="cell-clip" style="max-width:260px" title="' + esc(n.subject) + '">' + esc(n.subject) + "</span></td>" +
+        '<td class="td-muted"><span class="cell-clip" style="max-width:280px">' + esc(n.body) + "</span></td>" +
+        '<td class="td-muted">' + esc(n.date) + "</td>" +
+        "</tr>";
+    }).join("");
+    content = '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>Type</th><th>Subject</th><th>Body</th><th>Date</th></tr></thead><tbody>' +
+      (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#128276;</div>No notifications in this category.</div></td></tr>') + "</tbody></table></div>";
+  }
+  return '<div class="page-head"><div><div class="page-title">Notifications and Messages</div>' +
+    '<div class="page-sub">Category: <b>' + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Message">+ NEW</button></div></div>' +
+    '<div class="page-sub" style="margin-bottom:12px"><b>&#8505;</b> Notifications are auto-deleted after 30 days from create date.</div>' +
+    content;
+}
+
+function viewPartnerPlan() {
+  const tab = state.moduleFilter.partnerplan || "Partner Plan Overview";
+  let body = "";
+  if (tab === "Partner Plan Overview") {
+    const rows = PARTNER_SECTIONS.map(function (s) {
+      return '<div class="doc-row" data-action="partner-toggle"><div class="doc-name">&#9662; ' + esc(s) + '</div><div class="doc-meta">Included in plan</div></div>';
+    }).join("");
+    body = '<div class="page-head"><div><div class="page-title">Advanced Automation - Partner Plan Overview</div>' +
+      '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>Not Applicable</b></div></div></div>" +
+      '<div class="section-block"><div class="section-title">Partner Plan</div><div class="section-desc">Everything included in your Green Arrow Labs partner plan.</div>' + rows + "</div>" +
+      '<button class="btn btn-success" data-action="partner-tab" data-value="Subscribe">CONTINUE TO SUBSCRIBE &#8594;</button>' +
+      '<div class="page-sub" style="margin-top:22px">&copy; 2026 GREEN ARROW LABS</div>';
+  } else if (tab === "Subscribe") {
+    body = '<div class="page-head"><div><div class="page-title">Subscribe</div>' +
+      '<div class="page-sub">Choose a partner plan</div></div></div>' +
+      '<div class="section-block"><div class="section-title">Submitter with In-House Lab</div>' +
+      '<div class="section-desc">Full test request workflow with in-house lab processing.</div>' +
+      '<div class="page-title" style="font-size:26px">$2,400.00 <span style="font-size:12px;color:var(--gray)">/ year</span></div>' +
+      '<div style="margin-top:14px"><button class="btn btn-success" data-action="partner-subscribe">SUBSCRIBE NOW &#8594;</button></div></div>' +
+      '<div class="page-sub">&copy; 2026 GREEN ARROW LABS</div>';
+  } else if (tab === "Manage Subscription") {
+    body = '<div class="page-head"><div><div class="page-title">Manage Subscription</div>' +
+      '<div class="page-sub">Current plan: <b>Submitter with In-House Lab</b> &middot; Term: 12/19/2026 - 12/18/2027</div></div></div>' +
+      '<div class="section-block"><div class="section-title">Subscription</div><div class="section-desc">Status: <b style="color:var(--orange)">Awaiting wire, due December 24, 2026</b></div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-outline" data-action="partner-tab" data-value="Invoices">VIEW INVOICES</button>' +
+      '<button class="btn btn-danger" data-action="partner-cancel">CANCEL SUBSCRIPTION</button></div></div>' +
+      '<div class="page-sub">&copy; 2026 GREEN ARROW LABS</div>';
+  } else if (tab === "Invoices") {
+    const selCount = Object.keys(state.invoiceSel).filter(function (k) { return state.invoiceSel[k]; }).length;
+    const rows = INVOICES.map(function (inv, i) {
+      return "<tr>" +
+        '<td><input type="checkbox" data-invoice="' + i + '"' + (state.invoiceSel[i] ? " checked" : "") + "></td>" +
+        '<td class="td-id">' + esc(inv.no) + "</td>" +
+        "<td>" + esc(inv.date) + "</td>" +
+        "<td>" + esc(inv.type) + "</td>" +
+        "<td>" + esc(inv.plan) + "</td>" +
+        '<td class="td-muted">' + esc(inv.term) + "</td>" +
+        "<td>" + esc(inv.amount) + "</td>" +
+        '<td>' + (inv.status === "Paid" ? '<span class="conclusion-pass">Paid</span>' : inv.status.indexOf("Void") === 0 ? '<span class="conclusion-na">' + esc(inv.status) + "</span>" : esc(inv.status)) + "</td>" +
+        '<td class="td-muted">' + esc(inv.prev) + "</td>" +
+        "</tr>";
+    }).join("");
+    body = '<div class="page-head"><div><div class="page-title">Invoices</div></div>' +
+      '<div class="toolbar"><input class="search-input" placeholder="Search invoices...">' +
+      '<button class="btn btn-outline" data-action="inv-select-all">SELECT ALL</button>' +
+      '<button class="btn btn-outline" data-action="inv-download">DOWNLOAD SELECTED (' + selCount + ")</button></div></div>" +
+      '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>INVOICE #</th><th>INVOICE DATE</th><th>TYPE</th><th>PLAN</th><th>TERM</th><th>AMOUNT</th><th>STATUS</th><th>PREVIOUS INVOICE</th></tr></thead><tbody>' +
+      rows + "</tbody></table></div>" +
+      '<div class="page-sub" style="margin-top:16px">&copy; 2026 GREEN ARROW LABS</div>';
+  } else {
+    body = '<div class="page-head"><div><div class="page-title">Business Records - Green Arrow Labs, Inc</div></div></div>' +
+      '<div class="section-block"><div class="section-title">Corporate Records</div>' +
+      '<div class="section-desc">W-9, Certificate of Insurance and banking forms are available on request.</div>' +
+      '<div class="doc-row"><div class="doc-name">&#128196; W-9 Form (2026)</div><div class="doc-meta">PDF</div></div>' +
+      '<div class="doc-row"><div class="doc-name">&#128196; Certificate of Insurance</div><div class="doc-meta">PDF</div></div>' +
+      '<div class="doc-row"><div class="doc-name">&#128196; Wire Transfer Instructions</div><div class="doc-meta">PDF</div></div>' +
+      "</div>" +
+      '<div class="page-sub">Requests for completing corporate/accounting forms or records not included above may be submitted to partnerplan@greenarrowlabs.com. Additional charges may apply.</div>' +
+      '<div class="page-sub" style="margin-top:12px">&copy; 2026 GREEN ARROW LABS</div>';
+  }
+  return body;
+}
+
 function viewDashboard() {
   const rows = state.requests.filter(function (r) { return r.division === state.division; });
   const total = rows.length;
@@ -953,11 +1105,33 @@ document.addEventListener("click", function (ev) {
     case "goto-inventory": state.view = "inventory"; render(); break;
     case "goto-suppliers": state.view = "suppliers"; render(); break;
     case "goto-supplierusers": state.view = "supplierusers"; render(); break;
+    case "goto-testpkg": state.view = "testpkg"; render(); break;
+    case "goto-notifications": state.view = "notifications"; render(); break;
+    case "goto-partnerplan": state.view = "partnerplan"; render(); break;
     case "module-filter":
       state.moduleFilter[t.getAttribute("data-view")] = t.getAttribute("data-value");
       render();
       break;
     case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;
+    case "search-testpkg": state.testPkgSearched = true; render(); break;
+    case "partner-toggle": break;
+    case "partner-tab":
+      state.moduleFilter.partnerplan = t.getAttribute("data-value");
+      render();
+      break;
+    case "partner-subscribe": toast("Subscription checkout - demo only, no payment is processed", "success"); break;
+    case "partner-cancel": toast("Subscription cancellation - demo only", ""); break;
+    case "inv-select-all": {
+      const all = INVOICES.every(function (inv, i) { return state.invoiceSel[i]; });
+      INVOICES.forEach(function (inv, i) { state.invoiceSel[i] = !all; });
+      render();
+      break;
+    }
+    case "inv-download": {
+      const n = Object.keys(state.invoiceSel).filter(function (k) { return state.invoiceSel[k]; }).length;
+      toast(n ? "Downloading " + n + " invoice(s) (demo)" : "Select at least one invoice first", n ? "success" : "");
+      break;
+    }
     case "logout":
       localStorage.removeItem(LS_SESSION_KEY);
       document.getElementById("app").style.display = "none";
@@ -1082,6 +1256,14 @@ document.addEventListener("input", function (ev) {
 });
 
 document.addEventListener("change", function (ev) {
+  if (ev.target.matches && ev.target.matches('#main input[type="checkbox"][data-invoice]')) {
+    state.invoiceSel[ev.target.getAttribute("data-invoice")] = ev.target.checked;
+    const n = Object.keys(state.invoiceSel).filter(function (k) { return state.invoiceSel[k]; }).length;
+    const btn = document.getElementById("main");
+    const dl = Array.prototype.filter.call(btn.querySelectorAll("button"), function (b) { return b.getAttribute("data-action") === "inv-download"; })[0];
+    if (dl) dl.textContent = "DOWNLOAD SELECTED (" + n + ")";
+    return;
+  }
   if (!state.wizard || state.view !== "new") return;
   if (!ev.target.matches || !ev.target.matches("#main [data-bind]")) return;
   const key = ev.target.getAttribute("data-bind");

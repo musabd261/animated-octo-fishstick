@@ -123,7 +123,8 @@ let state = {
   nextId: 112574,
   wizard: null,
   detailId: null,
-  moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists" }
+  moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists", testpkg: "Test Package", notifications: "All", partnerplan: "Partner Plan Overview" },
+  invoiceSel: {}
 };
 
 function loadRequests() {
@@ -188,3 +189,19 @@ const SURVEY_FILTERS = ["All", "Due", "Draft", "Past Due", "Completed"];
 const SHARED_DOC_TYPES = ["All Shared Documents", "Product Certificates", "Documentation", "Product Photos", "Test Methods", "Safety Data Sheet"];
 const PRODUCT_FILTERS = ["All", "Untested Material", "Untested Product", "Failed Material", "Failed Product", "Bill of Materials"];
 const INVENTORY_FILTERS = ["Inventory Lists", "Constituents", "Target List"];
+
+const INVOICES = [
+  { no: "SUP00017779-0003", date: "December 10, 2026", type: "Renewal", plan: "Submitter with In-House Lab", term: "12/19/2026 - 12/18/2027", amount: "$2,400.00", status: "Awaiting wire, due December 24, 2026", prev: "-" },
+  { no: "SUP00017779-0002", date: "December 6, 2026", type: "Renewal", plan: "Submitter with In-House Lab", term: "12/19/2026 - 12/18/2027", amount: "$2,400.00", status: "Void on December 10, 2026", prev: "-" },
+  { no: "SUP00017779-0001", date: "November 15, 2026", type: "Initial", plan: "Submitter with In-House Lab", term: "12/19/2025 - 12/18/2026", amount: "$2,400.00", status: "Paid", prev: "-" }
+];
+
+const NOTIFICATIONS_SEED = [
+  { id: 1, kind: "Notification", subject: "Report ready for request #112560", body: "SGS Bangladesh Ltd. uploaded the final report.", date: "2026/12/12", read: false },
+  { id: 2, kind: "Message", subject: "Lab question on #112548", body: "Bureau Veritas asks for the approved swatch.", date: "2026/12/11", read: false },
+  { id: 3, kind: "Notification", subject: "Expiration alert on #112477", body: "Test validity expires in 20 days.", date: "2026/12/10", read: true },
+  { id: 4, kind: "Message", subject: "Sample received for #112531", body: "Intertek confirmed sample receipt.", date: "2026/12/09", read: true }
+];
+
+const PARTNER_SECTIONS = ["COLLABORATION", "INTEGRATIONS", "PRODUCTIVITY/AUTOMATION", "PRODUCT/MATERIAL AND ORDER MANAGEMENT", "SURVEYS", "CHEMICAL INVENTORY MANAGEMENT (MANAGER ROLE)", "USER MANAGEMENT (MANAGER ROLE)", "DASHBOARD ANALYTICS (MANAGER ROLE)"];
+const PARTNER_PLAN_TABS = ["Partner Plan Overview", "Subscribe", "Manage Subscription", "Invoices", "Business Records"];
