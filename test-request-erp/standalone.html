@@ -44,6 +44,9 @@ a{color:var(--accent)}
 .login-card input:focus{outline:2px solid var(--blue-light);border-color:var(--accent)}
 .login-error{color:var(--red);font-size:12.5px;margin-top:8px}
 .login-hint{margin-top:16px;text-align:center;color:var(--gray);font-size:12.5px;background:var(--gray-light);border-radius:6px;padding:8px}
+.login-features{list-style:none;margin-top:16px;border-top:1px solid var(--gray-light);padding-top:12px;text-align:left;font-size:12.5px;color:var(--gray)}
+.login-features li{padding:3px 0}
+.login-features li::before{content:"✔";color:var(--green);margin-right:8px;font-weight:700}
 .btn-block{width:100%;margin-top:16px}
 
 /* ---------- Topbar ---------- */
@@ -224,15 +227,21 @@ table.data tbody tr:hover{background:#f8fafc}
       <h1>Test Request <span>ERP</span></h1>
       <p>Global Standards · Laboratory Testing Management</p>
     </div>
+    <ul class="login-features">
+      <li>সকল ডিভিশনের টেস্ট রিকোয়েস্ট ম্যানেজমেন্ট</li>
+      <li>৬-ধাপের নতুন রিকোয়েস্ট ফর্ম (Laboratory &amp; Testing)</li>
+      <li>স্ট্যাটাস ট্র্যাকিং ও ল্যাব ওয়ার্কফ্লো</li>
+      <li>ড্যাশবোর্ড ও Pass Rate রিপোর্ট</li>
+    </ul>
     <form id="loginForm">
       <label>Username</label>
       <input type="text" id="loginUser" placeholder="admin" value="admin" required>
       <label>Password</label>
       <input type="password" id="loginPass" placeholder="••••••••" value="admin123" required>
       <div id="loginError" class="login-error" style="display:none">Wrong username or password!</div>
-      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      <button type="submit" class="btn btn-primary btn-block">লগইন করুন</button>
     </form>
-    <div class="login-hint">Demo login: <b>admin</b> / <b>admin123</b></div>
+    <div class="login-hint">ডেমো লগইন: <b>admin</b> / <b>admin123</b></div>
   </div>
 </div>
 
