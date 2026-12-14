@@ -605,15 +605,37 @@ function viewDetail() {
         item("Fabric 3HL Wt.", r.fabric3hlWt) + item("Fabric Width", r.fabricWidth) + item("Finish Name/Look", r.finishName) +
         item("Elongation (Declared)", r.elongation) + item("Modulus (Declared)", r.modulus) + item("Garment Vendor", r.garmentVendor) +
         "</div></div>",
-      "TEST SETUP": '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
-        item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
-        item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
-        item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
-        "</div></div>" +
-        '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
-        item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
-        "</div>" +
-        (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>",
+      "TEST SETUP": (function () {
+        const sel = r.testSel || [];
+        const comp = r.testSetupComp || TEST_PKG_COMPONENTS[0];
+        const rows = TEST_GROUPS.map(function (g) {
+          const on = sel.indexOf(g.name) !== -1;
+          return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
+            '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
+            ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
+            "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+        }).join("");
+        const compItems = TEST_PKG_COMPONENTS.map(function (c, i) {
+          return '<button class="drop-item" data-action="set-testsetup-component" data-value="' + esc(c) + '">' + (i + 1) + " - " + esc(c) + "</button>";
+        }).join("");
+        return '<div class="section-block"><div class="ts-head"><div>' +
+          '<div class="page-title" style="font-size:17px">Test Package #1</div>' +
+          '<div class="page-sub">' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
+          '<div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
+          (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
+          '<div class="drop-menu" id="testsetupCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div></div>" +
+          '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+          rows + "</tbody></table></div></div>" +
+          '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
+          item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
+          item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
+          item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
+          "</div></div>" +
+          '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
+          item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
+          "</div>" +
+          (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>";
+      })(),
       "TEST SELECTION": (function () {
         const sel = r.testSel || [];
         const rows = TEST_GROUPS.map(function (g) {
@@ -1385,6 +1407,15 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
+    case "set-testsetup-component": {
+      const req = getReq(state.detailId);
+      if (req) {
+        req.testSetupComp = t.getAttribute("data-value");
+        saveRequests();
+      }
+      render();
+      break;
+    }
     case "partner-toggle": break;
     case "partner-tab":
       state.moduleFilter.partnerplan = t.getAttribute("data-value");

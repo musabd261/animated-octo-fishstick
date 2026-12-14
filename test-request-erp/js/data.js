@@ -490,7 +490,7 @@ const TEST_GROUPS = [
   { name: "Azo-amines and Arylamine salts", params: 28, method: "EN ISO 14362-1:2017 and p-Aminoazobenzene: EN ISO 14362-3:2017; For Leather Only, EN ISO 17234-1:2020 and p-Aminoazobenzene: EN ISO 17234-2:2011" },
   { name: "Beltloop Attachment Strength", params: 20, method: "LS&Co. 11" },
   { name: "Bisphenols", params: 9, method: "Extraction using 1 g sample/20 ml THF, sonication for 60 minutes at 60 \u00b0C; analysis with LC/MS; For Leather, EN ISO 11936:2023" },
-  { name: "CF Cracking", params: 2, method: "AATCC 8" },
+  { name: "CF Crocking", params: 2, method: "AATCC 8" },
   { name: "CF Dry Cleaning", params: 2, method: "AATCC 158 or Commercial Dry Clean" },
   { name: "CF Home Laundering", params: 4, method: "LS&Co. 23A, Appendix 12" },
   { name: "CF Laundering", params: 1, method: "AATCC 61-2A" },

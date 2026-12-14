@@ -256,3 +256,7 @@ table.data tbody tr:hover{background:#f8fafc}
 .dtab{border:0;background:none;padding:10px 16px;font-size:12.5px;font-weight:600;letter-spacing:.5px;color:var(--gray);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px}
 .dtab:hover{color:var(--blue-dark)}
 .dtab.active{color:var(--blue-dark);border-bottom-color:var(--blue)}
+
+/* Test Setup package header */
+.ts-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.ts-head .page-sub{margin-top:2px;max-width:640px}
