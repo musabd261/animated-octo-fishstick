@@ -5,7 +5,7 @@ const LS_SESSION_KEY = "tre_session_v1";
 
 const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reopened","Expiration Alert"];
 
-const DIVISIONS = ["Levi's", "Dockers", "Beyond Yoga", "Signature by Levi Strauss", "dENiZEN", "Competitor"];
+const DIVISIONS = ["Levi's", "Dockers", "Beyond Yoga", "Signature by Levi Strauss", "dENiZEN", "Competitor", "G-Star Raw"];
 const PROGRAMS = ["Global Standards", "Product Integrity", "Sandbox"];
 const SUPPLIERS = ["MBM Garments Ltd.", "VARDHMAN Textiles", "BHASKAR Industries", "Arvind Mills", "Noman Group", "Vertex Garments", "Ha-Meem Group"];
 const LABS = ["SGS Bangladesh Ltd.", "Intertek Testing Services", "Bureau Veritas", "TUV SUD South Asia", "In-house Lab - Chittagong"];
@@ -108,7 +108,9 @@ function seedRequests() {
     mk(112466, { status: "Scheduled", supplier: SUPPLIERS[6], division: "Dockers", createdAt: daysFromNow(-1) }),
     mk(112452, { status: "Started Testing", validUntil: daysFromNow(280), supplier: SUPPLIERS[1], category: "Bottomweight", testPlan: TEST_PLANS[4], createdAt: daysFromNow(-12) }),
     mk(112440, { status: "Completed", conclusion: "Pass", validUntil: "2028/01/02", supplier: SUPPLIERS[3], division: "Signature by Levi Strauss", createdAt: daysFromNow(-70) }),
-    mk(112431, { status: "Draft", supplier: SUPPLIERS[6], category: "Knits", division: "Beyond Yoga", testPlan: TEST_PLANS[3], createdAt: daysFromNow(0) })
+    mk(112431, { status: "Draft", supplier: SUPPLIERS[6], category: "Knits", division: "Beyond Yoga", testPlan: TEST_PLANS[3], createdAt: daysFromNow(0) }),
+    mk(112427, { status: "Started Testing", supplier: SUPPLIERS[4], category: "Denim", division: "G-Star Raw", testPlan: TEST_PLANS[0], createdAt: daysFromNow(-4) }),
+    mk(112412, { status: "Completed", conclusion: "Pass", validUntil: daysFromNow(300), supplier: SUPPLIERS[5], category: "Woven Non-Denim", division: "G-Star Raw", testPlan: TEST_PLANS[4], createdAt: daysFromNow(-33) })
   ];
 }
 
@@ -123,7 +125,7 @@ let state = {
   nextId: 112574,
   wizard: null,
   detailId: null,
-  moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists", testpkg: "Test Package", notifications: "All", partnerplan: "Partner Plan Overview" },
+  moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists", testpkg: "Test Package", notifications: "All", partnerplan: "Partner Plan Overview", protocols: null },
   invoiceSel: {},
   sidebarOpen: true
 };
@@ -214,3 +216,266 @@ const DYE_METHODS = ["Piece Dye (fabric)", "Yarn Dye", "Garment Dye", "Natural"]
 const DYE_TYPES = ["Reactive", "Indigo", "Sulfur", "Vat"];
 const WEAVE_TYPES = ["2/2 RHT", "3/1 LHT", "Plain", "Twill", "Satin"];
 const CERT_TYPES = ["Oeke-Tex", "REACH", "CPSIA", "GOTS", "BCI"];
+
+/* G-Star Testing Parameters Manual - April 2024, Version 4.2 (ISO Standard). */
+const GSTAR_PROTOCOLS = [
+  {
+    id: "2.1",
+    name: "2.1 Non Denim Woven - Fabric Test Parameters",
+    standard: "ISO Standard",
+    source: "G-Star Testing Parameters Manual - April 2024, Version 4.2 (pages 8-10)",
+    sections: [
+      {
+        title: "PHYSICAL PROPERTIES",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Weight", "EN 12127", "max deviation 5%"], m: true, s: false },
+          { c: ["Material composition", "ISO 1833 and AATCC20/20A", "Regulation (EU) No 1007/2011 & Textile and Wool Act (USA)"], m: true, s: false },
+          { c: ["Tear strength (Elmendorf)", "ISO 13937-1", "GSM < 80: 0.6 daN\n80 - 150: 0.8 daN\n150 - 250: 1.2 daN\n> 250: 1.5 daN"], m: false, s: true },
+          { c: ["Tensile strength", "ISO 13934-2", "GSM < 80: 10 daN\n80 - 150: 14 daN\n150 - 250: 18 daN\n> 250: 23 daN"], m: true, s: false },
+          { c: ["Seam slippage (6 mm)", "EN 13936-1", "GSM < 80: 6 daN\n80 - 150: 8 daN\n150 - 250: 10 daN\n> 250: 12 daN"], m: true, s: false },
+          { c: ["Pilling (Martindale)", "ISO 12945-2", "2.000 rev.\nAfter 125 revolutions 3-4\nAfter 500 revolutions 3-4\nAfter 1000 revolutions 3-4\nAfter 2000 revolutions 3-4"], m: true, s: false },
+          { c: ["Pilling (Martindale) - Raised surface", "ISO 12945-2", "1.000 rev.\nAfter 125 revolutions 3-4\nAfter 500 revolutions 3\nAfter 1000 revolutions 2-3"], m: true, s: false },
+          { c: ["Abrasion / Pile retention (Martindale)", "ISO 12947-2 - Specimen breakdown", "Revolutions tops: 10.000\nRevolutions bottoms: 20.000"], m: true, s: false },
+          { c: ["Skew/bow", "BS-2819", "5%"], m: false, s: true }
+        ],
+        note: "GSM: Grams per Square Meter"
+      },
+      {
+        title: "DIMENSIONAL STABILITY",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["To wash for Rigid fabrics", "ISO 5077 + ISO 6330", "+/- 3%"], m: true, s: false },
+          { c: ["To wash for Stretch fabrics", "ISO 5077 + ISO 6330", "+/- 2% variability compare to average FTDS"], m: true, s: false },
+          { c: ["To dry clean", "ISO 3175-1 to 4", "+/- 2%"], m: false, s: true },
+          { c: ["Recovery of stretch (Mandatory on stretch fabrics)", "EN ISO 14704-1", "Load 3 daN, 5 cycles elongation. Recovery time: 30 minutes, recovery 95%. Check for the maximum stretch level the elongation % result"], m: false, s: true }
+        ]
+      },
+      {
+        title: "COLOUR FASTNESS",
+        headers: ["Test", "Test Method", "Pigment, indigo, sulphur, neon colours, special treated items - Colour change", "Pigment, indigo, sulphur, neon colours, special treated items - Colour staining", "All remaining - Colour change", "All remaining - Colour staining"],
+        rows: [
+          { c: ["To rubbing dry", "ISO 105-X12", "-", "3 / 4", "-", "4"], m: true, s: false },
+          { c: ["To rubbing wet", "ISO 105-X12", "-", "2 / 3", "-", "3"], m: true, s: false },
+          { c: ["To light", "ISO 105-B02", "3", "-", "4", "-"], m: true, s: false },
+          { c: ["To chlorinated water (a)", "ISO 105-E03", "3 / 4", "3 / 4", "4", "4"], m: false, s: true },
+          { c: ["To sea water (a)", "ISO 105-E02", "3 / 4", "3 / 4", "4", "4"], m: false, s: true },
+          { c: ["To washing", "ISO 105-C06", "3 / 4", "3 / 4", "4", "4"], m: true, s: false },
+          { c: ["To dry cleaning (b)", "ISO 105-D01", "3 / 4", "3 / 4", "4", "4"], m: false, s: true },
+          { c: ["To water", "ISO 105-E01", "3 / 4", "3 / 4", "4", "4"], m: true, s: false },
+          { c: ["To perspiration (acid / alkaline) (c)", "ISO 105-E04", "3 / 4", "3 / 4", "4", "4"], m: false, s: true }
+        ],
+        note: "(a) Applicable for fabrics/products which come in contact with sea or pool water\n(b) Applicable for fabrics which stated to be dry cleaned\n(c) Mandatory for all fabrics, all colours with direct skin contact"
+      },
+      {
+        title: "OTHERS",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Flammability (d)", "16 CFR 1610", "Class 1"], m: false, s: true },
+          { c: ["pH value", "ISO 3071", "Skin contact: 4.0 - 7.5\nNo skin contact: 4.0 - 9.0"], m: false, s: true },
+          { c: ["Appearance after wash", "EN ISO 15487", "No visible major changes as requirement"], m: false, s: true },
+          { c: ["Electrostatic loading (Anti-static)", "DIN 54345-1", "< 10^8 Ohm"], m: false, s: true },
+          { c: ["Fibre Shedding of \"Long Pile\" Fabrics (Tape method) - for all faux fur fabrics", "CPSD-SL-31071-MTHD Version: 3", "Grade 4"], m: false, s: true }
+        ],
+        note: "(d) Specific for all fabrics, except: 1. Plain surface fabrics, regardless of fibre content, weighing 2.6 ounces (>=88 GSM) per square yard or more. 2. All fabrics (both plain surface and raised-fibre surface) regardless of weight, made entirely from any of the following fibres or entirely from a combination of the following fibres: acrylic, modacrylic, nylon, olefin (polyethylene, polypropylene), polyester and wool."
+      },
+      {
+        title: "OTHERS PART 2",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Spray test before treatment - as sample / before wash (water-repellent fabrics)", "ISO 4920", "4 (90)"], m: false, s: true },
+          { c: ["Spray test after treatment after wash - 5x times home wash (water-repellent fabrics)", "ISO 4920", "3 (80)"], m: false, s: true },
+          { c: ["Breathability of the fabric (only for fabrics that are marked as breathable)", "ASTM E96 (Inverted Cup method)", "> 3000-4500 GSM/24Hours"], m: false, s: true },
+          { c: ["Water Vapour permeance (Waterproof fabrics)", "ISO 811 - Hydrostatic pressure test", "3000mm before wash\n2000mm after 1 wash"], m: false, s: true }
+        ]
+      }
+    ]
+  },
+  {
+    id: "2.3",
+    name: "2.3 Non Denim Woven - Product Test Parameters",
+    standard: "ISO Standard",
+    source: "G-Star Testing Parameters Manual - April 2024, Version 4.2 (pages 15-17)",
+    sections: [
+      {
+        title: "PHYSICAL PROPERTIES",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Weight", "EN 12127", "Max deviation 5%"], m: true, s: false },
+          { c: ["Material composition", "ISO 1833 and AATCC20/20A", "Regulation (EU) No 1007/2011 & Textile and Wool Act (USA)"], m: false, s: true },
+          { c: ["Tear strength (Elmendorf)", "ISO 13937-1", "GSM < 80: 0.6 daN\n80 - 150: 0.8 daN\n150 - 250: 1.0 daN\n> 250: 1.4 daN"], m: true, s: false },
+          { c: ["Tensile strength", "ISO 13934-2", "GSM < 80: 10 daN\n80 - 150: 12 daN\n150 - 250: 15 daN\n> 250: 18 daN"], m: true, s: false },
+          { c: ["Seam slippage (6 mm)", "EN 13936-1", "Tight fit - GSM < 80: 6 daN\n80 - 150: 8 daN\n150 - 250: 10 daN\n> 250: 12 daN\nLoose fit - GSM < 80: 6 daN\n80 - 150: 8 daN\n150 - 250: 8 daN\n> 250: 10 daN"], m: true, s: false },
+          { c: ["Pilling (Martindale)", "ISO 12945-2", "2.000 rev.\nAfter 125 revolutions 3-4\nAfter 500 revolutions 3-4\nAfter 1000 revolutions 3-4\nAfter 2000 revolutions 3-4"], m: false, s: true },
+          { c: ["Pilling (Martindale) - Raised surface", "ISO 12945-2", "1.000 rev.\nAfter 125 revolutions 3-4\nAfter 500 revolutions 3\nAfter 1000 revolutions 3"], m: true, s: false },
+          { c: ["Abrasion (Martindale)", "ISO 12947-2 - Specimen breakdown", "Revolutions tops: 10.000\nRevolutions bottoms: 20.000"], m: true, s: false },
+          { c: ["Pile retention (Martindale) > 2 mm pile (only when applicable)", "ISO 12947-2", "Revolutions tops: 10.000\nRevolutions bottoms: 20.000"], m: false, s: true },
+          { c: ["Spirality", "ISO 16322-3", "5%"], m: true, s: false },
+          { c: ["Snagging (mandatory for all filament yarns & open structures)", "ASTM D3939 - Mace method", "3"], m: false, s: true }
+        ],
+        note: "GSM: Grams per Square Meter"
+      },
+      {
+        title: "DIMENSIONAL STABILITY",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["To wash", "ISO 5077 + ISO 6330", "+/- 3%"], m: true, s: false },
+          { c: ["To dry clean (a)", "ISO 3175-1 to 4", "+/- 2%"], m: false, s: true },
+          { c: ["Recovery of stretch (Mandatory on stretch fabrics)", "EN ISO 14704-1", "Load 3 daN, 5 cycles elongation. Recovery time: 30 minutes, recovery 95%. Check for the maximum stretch level the elongation % result"], m: false, s: true }
+        ]
+      },
+      {
+        title: "COLOUR FASTNESS",
+        headers: ["Test", "Test Method", "Pigment, indigo, sulphur, neon colours, special treated items, over dye & garment dye - Colour change", "Pigment, indigo, sulphur, neon colours, special treated items, over dye & garment dye - Colour staining", "Reactive / disperse - Colour change", "Reactive / disperse - Colour staining"],
+        rows: [
+          { c: ["To rubbing dry", "ISO 105-X12", "-", "3 / 4", "-", "4"], m: true, s: false },
+          { c: ["To rubbing wet", "ISO 105-X12", "-", "2 / 3", "-", "3"], m: true, s: false },
+          { c: ["To light", "ISO 105-B02", "3", "-", "4", "-"], m: true, s: false },
+          { c: ["To ozone", "ISO 105-G03", "3", "-", "4", "-"], m: false, s: true },
+          { c: ["To chlorinated water (a)", "ISO 105-E03", "3 / 4", "3 / 4", "4", "4"], m: false, s: true },
+          { c: ["To sea water (a)", "ISO 105-E02", "3 / 4", "3 / 4", "4", "4"], m: false, s: true },
+          { c: ["To washing", "ISO 105-C06", "3 / 4", "3 / 4", "4", "4"], m: true, s: false },
+          { c: ["To dry cleaning (b)", "ISO 105-D01", "3 / 4", "3 / 4", "4", "4"], m: false, s: true },
+          { c: ["To water", "ISO 105-E01", "3 / 4", "3 / 4", "4", "4"], m: true, s: false },
+          { c: ["To perspiration (acid / alkaline) (c)", "ISO 105-E04", "3 / 4", "3 / 4", "4", "4"], m: false, s: true }
+        ],
+        note: "X* required only on garment dye / OD styles / light colours\n(a) Applicable for fabrics/products which come in contact with sea or pool water\n(b) Applicable for fabrics which stated to be dry cleaned\n(c) Mandatory for all fabrics, all colours with direct skin contact"
+      },
+      {
+        title: "OTHERS",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Flammability (a)", "16 CFR 1610", "Class 1"], m: false, s: true },
+          { c: ["pH value (b)", "ISO 3071", "Skin contact: 4.0 - 7.5\nNo skin contact: 4.0 - 9.0"], m: false, s: true },
+          { c: ["Attachment strength - Snaps, rivets, jeans buttons, eyelets", "EN71", "Size > 6 mm: 90 N\nSize < 6 mm: 50 N"], m: true, s: false },
+          { c: ["Appearance after wash (for all washable products)", "EN ISO 15487", "Review after first and fifth wash (follow C&C label). No visible major changes as requirement"], m: true, s: false },
+          { c: ["Electrostatic loading (Anti-static)", "DIN 54345-1", "< 10^8 Ohm"], m: false, s: true },
+          { c: ["Fiber Shedding of \"Long Pile\" Fabrics (Tape method) (for all faux fur fabrics)", "CPSD-SL-31071-MTHD Version: 3", "Grade 4"], m: false, s: true },
+          { c: ["Spray test before treatment - as sample / before wash (water-repellent fabrics)", "ISO 4920", "4 (90)"], m: false, s: true },
+          { c: ["Spray test after treatment after wash - 5x times home wash (water-repellent fabrics)", "ISO 4920", "3 (80)"], m: false, s: true },
+          { c: ["Breathability of the fabric (for all products marked as breathable)", "ASTM E96 (Inverted Cup method)", "> 3000-4500 GSM/24Hours"], m: false, s: true },
+          { c: ["Resistance to water penetration (Waterproof fabrics)", "ISO 811 - Hydrostatic pressure test", "3000mm before wash\n2000mm after 1 wash"], m: false, s: true }
+        ],
+        note: "(a) Specific for all fabrics, except: 1. Plain surface fabrics, regardless of fibre content, weighing 2.6 ounces (>=88 GSM) per square yard or more. 2. All fabrics (both plain surface and raised-fibre surface) regardless of weight, made entirely from any of the following fibres or entirely from a combination of the following fibres: acrylic, modacrylic, nylon, olefin (polyethylene, polypropylene), polyester and wool.\n(b) Mandatory for all fabrics"
+      }
+    ]
+  },
+  {
+    id: "3.1",
+    name: "3.1 Denim - Fabric Test Parameters",
+    standard: "ISO Standard",
+    source: "G-Star Testing Parameters Manual - April 2024, Version 4.2 (pages 18-19)",
+    sections: [
+      {
+        title: "PHYSICAL PROPERTIES",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Weight", "EN 12127", "Max deviation 5%"], m: true, s: false },
+          { c: ["Material composition", "ISO 1833 and AATCC20/20A", "Regulation (EU) No 1007/2011 & Textile and Wool Act (USA)"], m: true, s: false },
+          { c: ["Tear strength (Elmendorf)", "ISO 13937-1", "GSM < 150: 1.2 daN\n150 - 200: 1.5 daN\n200 - 270: 2 daN\n> 270: 3 daN\nOZ/Y < 4.5 / < 6 / 6 - 8 / > 8"], m: true, s: false },
+          { c: ["Tensile strength", "ISO 13934-2", "OZ/Y < 4.5: 20 daN\n< 6: 23 daN\n6 - 8: 25 daN\n> 8: 30 daN"], m: true, s: false },
+          { c: ["Seam slippage (3 mm)", "EN 13936-1", "OZ/Y < 4.5: 10 daN\n< 6: 12 daN\n6 - 8: 16 daN\n> 8: 18 daN"], m: true, s: false },
+          { c: ["Pilling (Martindale)", "ISO 12945-2", "2.000 rev.\nAfter 125 revolutions 3-4\nAfter 500 revolutions 3-4\nAfter 1000 revolutions 3-4\nAfter 2000 revolutions 3-4"], m: true, s: false },
+          { c: ["Abrasion (Martindale) - Raw Denim", "ISO 12947-2 - Specimen breakdown", "Revolutions tops: 10.000\nRevolutions bottoms: 20.000"], m: true, s: false },
+          { c: ["Skew/bow", "BS-2819", "5%"], m: false, s: true }
+        ]
+      },
+      {
+        title: "DIMENSIONAL STABILITY",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["To wash for Rigid fabrics", "ISO 5077 + ISO 6330", "+/- 3%"], m: true, s: false },
+          { c: ["To wash for Stretch fabrics", "ISO 5077 + ISO 6330", "Check and inform results with G-Star fabric coordinator before proceeding"], m: true, s: false },
+          { c: ["To dry clean", "ISO 3175-1 to 4", "+/- 2%"], m: false, s: true },
+          { c: ["Recovery of stretch (Mandatory on stretch fabric)", "ISO 14704-1", "Load 3 daN, 5 cycles elongation. Recovery time: 30 minutes, recovery 95%. Check for the maximum stretch level the elongation % result"], m: true, s: false }
+        ]
+      },
+      {
+        title: "COLOUR FASTNESS",
+        headers: ["Test", "Test Method", "Raw denim - Colour change", "Raw denim - Colour staining", "Treated / coloured denim - Colour change", "Treated / coloured denim - Colour staining"],
+        rows: [
+          { c: ["To rubbing dry", "ISO 105-X12", "-", "3", "-", "3 / 4"], m: true, s: false },
+          { c: ["To rubbing wet", "ISO 105-X12", "-", "-", "-", "2 / 3"], m: true, s: false },
+          { c: ["To light", "ISO 105-B02", "3", "-", "3", "-"], m: true, s: false },
+          { c: ["To washing", "ISO 105-C06", "3", "3", "3 / 4", "3 / 4"], m: true, s: false },
+          { c: ["To dry cleaning (a)", "ISO 105-D01", "3 / 4", "3 / 4", "3 / 4", "3 / 4"], m: false, s: true },
+          { c: ["To water", "ISO 105-E01", "3", "3", "3 / 4", "3 / 4"], m: true, s: false },
+          { c: ["To perspiration (acid / alkaline) (b)", "ISO 105-E04", "3", "3", "3 / 4", "3 / 4"], m: false, s: true }
+        ],
+        note: "(a) Applicable for fabrics which stated to be dry cleaned\n(b) Mandatory for all fabrics, all colours with direct skin contact"
+      },
+      {
+        title: "OTHERS",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Flammability (c)", "16 CFR 1610", "Class 1"], m: false, s: true },
+          { c: ["pH value", "ISO 3071", "Skin contact: 4.0 - 7.5\nNo skin contact: 4.0 - 9.0"], m: false, s: true },
+          { c: ["Appearance after wash", "EN ISO 15487", "No visible major changes as requirement"], m: false, s: true }
+        ],
+        note: "(c) Specific for all fabrics, except: 1. Plain surface fabrics, regardless of fibre content, weighing 2.6 ounces (>=88 GSM) per square yard or more. 2. All fabrics (both plain surface and raised-fibre surface) regardless of weight, made entirely from any of the following fibres or entirely from a combination of the following fibres: acrylic, modacrylic, nylon, olefin (polyethylene, polypropylene), polyester and wool."
+      }
+    ]
+  },
+  {
+    id: "3.3",
+    name: "3.3 Denim - Product Test Parameters",
+    standard: "ISO Standard",
+    source: "G-Star Testing Parameters Manual - April 2024, Version 4.2 (pages 23-24)",
+    sections: [
+      {
+        title: "PHYSICAL PROPERTIES",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Weight", "EN 12127", "Max deviation 5%"], m: true, s: false },
+          { c: ["Material composition", "ISO 1833 and AATCC20/20A", "Regulation (EU) No 1007/2011 & Textile and Wool Act (USA)"], m: true, s: false },
+          { c: ["Tear strength (Elmendorf)", "ISO 13937-1", "GSM < 200: 1.8 daN\n200 - 270: 2.0 daN\n> 270: 2.4 daN\nOZ/Y < 6 / 6 - 8 / > 8"], m: true, s: false },
+          { c: ["Tensile strength", "ISO 13934-2", "OZ/Y < 6: 15 daN\n6 - 8: 20 daN\n> 8: 25 daN"], m: true, s: false },
+          { c: ["Seam slippage (3 mm)", "EN 13936-1", "Tight fit - OZ/Y < 6: 10 daN\n6 - 8: 12 daN\n> 8: 15 daN\nLoose fit - OZ/Y < 6: 10 daN\n6 - 8: 12 daN\n> 8: 15 daN"], m: true, s: false },
+          { c: ["Pilling (Martindale)", "ISO 12945-2", "2.000 rev.\nAfter 125 revolutions 3-4\nAfter 500 revolutions 3-4\nAfter 1000 revolutions 3-4\nAfter 2000 revolutions 3-4"], m: true, s: false },
+          { c: ["Abrasion (Martindale)", "ISO 12947-2 - Specimen breakdown", "Revolutions tops: 10.000 (-5%)\nRevolutions bottoms: 20.000 (-5%)"], m: true, s: false },
+          { c: ["Abrasion (Martindale) - Raw Denim", "ISO 12947-2 - Specimen breakdown", "Revolutions tops: 10.000 (-5%)\nRevolutions bottoms: 20.000 (-5%)"], m: true, s: false },
+          { c: ["Spirality", "ISO 16322-3", "5%"], m: true, s: false }
+        ]
+      },
+      {
+        title: "DIMENSIONAL STABILITY",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["To wash", "ISO 5077 + ISO 6330", "+/- 3%"], m: true, s: false },
+          { c: ["To dry clean (only for fabrics which stated to be dry cleaned)", "ISO 3175-1 to 4", "+/- 2%"], m: false, s: true },
+          { c: ["Recovery of stretch (Mandatory on stretch fabric)", "EN ISO 14704-1", "Load 3 daN, 5 cycles elongation. Recovery time: 30 minutes, recovery 95%. Check for the maximum stretch level the elongation % result"], m: false, s: true }
+        ],
+        note: "** We suggest testing on Hip, thigh and knee for stretch test"
+      },
+      {
+        title: "COLOUR FASTNESS",
+        headers: ["Test", "Test Method", "Raw denim - Colour change", "Raw denim - Colour staining", "Treated / coloured denim - Colour change", "Treated / coloured denim - Colour staining"],
+        rows: [
+          { c: ["To rubbing dry", "ISO 105-X12", "-", "3", "-", "3 / 4"], m: true, s: false },
+          { c: ["To rubbing wet", "ISO 105-X12", "-", "2", "-", "2 / 3"], m: true, s: false },
+          { c: ["To light", "ISO 105-B02", "3", "-", "3", "-"], m: true, s: false },
+          { c: ["To ozone", "ISO 105-G03", "3", "-", "3", "-"], m: false, s: true },
+          { c: ["To washing", "ISO 105-C06", "3", "3", "3 / 4", "3 / 4"], m: true, s: false },
+          { c: ["To dry cleaning", "ISO 105-D01", "3 / 4", "3 / 4", "3 / 4", "3 / 4"], m: false, s: true },
+          { c: ["To water", "ISO 105-E01", "3", "3", "3 / 4", "3 / 4"], m: true, s: false },
+          { c: ["To perspiration (acid / alkaline) (a)", "ISO 105-E04", "3", "3", "3 / 4", "3 / 4"], m: false, s: true }
+        ],
+        note: "X* required only on garment dye / OD styles / light colours\n(a) Mandatory for all fabrics"
+      },
+      {
+        title: "OTHERS",
+        headers: ["Test", "Test Method", "Requirement"],
+        rows: [
+          { c: ["Tensile force - grab method on beltloops", "DIN EN ISO 13934-2", ">= 150N"], m: true, s: false },
+          { c: ["Flammability (b)", "16 CFR 1610", "Class 1"], m: false, s: true },
+          { c: ["pH value (a)", "ISO 3071", "Skin contact: 4.0 - 7.5\nNo skin contact: 4.0 - 9.0"], m: false, s: true },
+          { c: ["Attachment strength - Snaps, rivets, jeans buttons, eyelets", "EN71", "Size > 6 mm: 90 N\nSize < 6 mm: 50 N"], m: true, s: false },
+          { c: ["Appearance after wash (for washable products)", "EN ISO 15487", "Review after first and fifth wash (follow C&C label). No visible major changes as requirement (exception raw denim colour change 3)"], m: true, s: false }
+        ],
+        note: "(a) Mandatory for all fabrics\n(b) Specific for all fabrics, except: 1. Plain surface fabrics, regardless of fibre content, weighing 2.6 ounces (>=88 GSM) per square yard or more. 2. All fabrics (both plain surface and raised-fibre surface) regardless of weight, made entirely from any of the following fibres or entirely from a combination of the following fibres: acrylic, modacrylic, nylon, olefin (polyethylene, polypropylene), polyester and wool."
+      }
+    ]
+  }
+];
+
+const GSTAR_PROTOCOL_NAMES = GSTAR_PROTOCOLS.map(function (p) { return p.name; });

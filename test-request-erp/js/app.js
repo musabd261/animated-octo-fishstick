@@ -239,6 +239,7 @@ function render() {
   else if (state.view === "testpkg") main.innerHTML = viewTestPackage();
   else if (state.view === "notifications") main.innerHTML = viewNotifications();
   else if (state.view === "partnerplan") main.innerHTML = viewPartnerPlan();
+  else if (state.view === "protocols") main.innerHTML = viewProtocols();
   else main.innerHTML = viewDashboard();
   renderRail();
   renderModuleNav();
@@ -771,7 +772,7 @@ function viewTrack() {
 function renderModuleNav() {
   const wrap = document.getElementById("moduleNav");
   const listWrap = document.getElementById("listFilters");
-  const isModule = ["surveys", "shareddocs", "products", "inventory", "testpkg", "notifications", "partnerplan"].indexOf(state.view) !== -1;
+  const isModule = ["surveys", "shareddocs", "products", "inventory", "testpkg", "notifications", "partnerplan", "protocols"].indexOf(state.view) !== -1;
   listWrap.style.display = isModule ? "none" : "block";
   if (!isModule) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
   wrap.style.display = "block";
@@ -786,10 +787,11 @@ function renderModuleNav() {
       { title: "NOTIFICATIONS AND MESSAGES", items: ["All", "Unread", "Read"] },
       { title: "TASKS", items: ["All Tasks", "Open Tasks", "Closed Tasks"] }
     ] },
-    partnerplan: { sections: [{ title: "PARTNER PLAN", items: PARTNER_PLAN_TABS }] }
+    partnerplan: { sections: [{ title: "PARTNER PLAN", items: PARTNER_PLAN_TABS }] },
+    protocols: { sections: [{ title: "G-STAR PROTOCOLS", items: GSTAR_PROTOCOL_NAMES }] }
   };
   const cfg = cfgs[state.view];
-  const cur = state.moduleFilter[state.view];
+  const cur = state.moduleFilter[state.view] || (state.view === "protocols" ? GSTAR_PROTOCOL_NAMES[0] : "");
   const item = function (label) {
     const active = cur === label;
     return '<button class="sb-item' + (active ? " active" : "") + '" data-action="module-filter" data-view="' + state.view + '" data-value="' + esc(label) + '">' + esc(label) + "</button>";
@@ -965,6 +967,31 @@ function viewSupplierUsers() {
     '<div class="page-sub" style="margin-bottom:12px">Use the Brand, Supplier or Lab grids to export the organizational data, including Users.</div>' +
     '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>Full Name</th><th>Email</th><th>Status</th><th>Role</th><th>Notified?</th><th>Supplier Company</th><th>Organization AU</th></tr></thead><tbody>' +
     rows + "</tbody></table>" + pager(SUPPLIER_USERS.length) + "</div>";
+}
+
+function viewProtocols() {
+  const sel = state.moduleFilter.protocols || GSTAR_PROTOCOL_NAMES[0];
+  const proto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0] || GSTAR_PROTOCOLS[0];
+  const tabs = GSTAR_PROTOCOLS.map(function (p) {
+    const active = p === proto;
+    return '<button class="proto-tab' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
+      '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.split(" - ")[0].replace(/^[\d.]+\s*/, "")) + "</button>";
+  }).join("");
+  const secs = proto.sections.map(function (sec) {
+    const head = sec.headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") +
+      '<th class="th-ms">Mandatory</th><th class="th-ms">Specific</th>';
+    const body = sec.rows.map(function (r) {
+      const cells = r.c.map(function (cell) { return "<td>" + esc(cell).replace(/\n/g, "<br>") + "</td>"; }).join("");
+      return "<tr>" + cells + '<td class="td-ms">' + (r.m ? "&#10004;" : "") + "</td>" +
+        '<td class="td-ms">' + (r.s ? "&#10004;" : "") + "</td></tr>";
+    }).join("");
+    const note = sec.note ? '<div class="proto-note">' + esc(sec.note).replace(/\n/g, "<br>") + "</div>" : "";
+    return '<div class="card table-wrap proto-card"><div class="proto-sec">' + esc(sec.title) + "</div>" +
+      '<table class="data proto-table"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table>" + note + "</div>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">G-Star Protocols</div>' +
+    '<div class="page-sub">' + esc(proto.name) + " (" + esc(proto.standard) + ") &middot; " + esc(proto.source) + "</div></div></div>" +
+    '<div class="proto-tabs">' + tabs + "</div>" + secs;
 }
 
 function viewTestPackage() {
@@ -1237,6 +1264,7 @@ document.addEventListener("click", function (ev) {
     case "goto-testpkg": state.view = "testpkg"; render(); break;
     case "goto-notifications": state.view = "notifications"; render(); break;
     case "goto-partnerplan": state.view = "partnerplan"; render(); break;
+    case "goto-protocols": state.view = "protocols"; render(); break;
     case "module-filter":
       state.moduleFilter[t.getAttribute("data-view")] = t.getAttribute("data-value");
       render();

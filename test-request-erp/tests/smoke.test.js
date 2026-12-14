@@ -20,7 +20,21 @@ const code = fs.readFileSync(path.join(__dirname, "..", "js", "data.js"), "utf8"
   fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8") + "\n" +
   `
 loadRequests();
-assert(state.requests.length === 12, "seed should load 12 requests, got " + state.requests.length);
+assert(state.requests.length === 14, "seed should load 14 requests, got " + state.requests.length);
+assert(DIVISIONS.includes("G-Star Raw"), "divisions should include G-Star Raw");
+assert(GSTAR_PROTOCOLS.length === 4, "should load 4 G-Star protocols");
+GSTAR_PROTOCOLS.forEach(p => {
+  assert(p.sections.length >= 4, "protocol " + p.id + " should have at least 4 sections");
+  p.sections.forEach(s => {
+    assert(s.rows.length > 0, "protocol " + p.id + " section " + s.title + " should have rows");
+    s.rows.forEach(r => assert(r.c.length === s.headers.length, "row cells must match headers in " + p.id + " " + s.title));
+  });
+});
+assert(viewProtocols().includes("G-Star Protocols"), "protocol view should render");
+state.moduleFilter.protocols = GSTAR_PROTOCOL_NAMES[3];
+assert(viewProtocols().includes("3.3 Denim - Product Test Parameters"), "protocol tabs should switch to 3.3");
+assert(viewProtocols().includes("Tensile force - grab method on beltloops"), "3.3 protocol should list beltloop tensile test");
+state.moduleFilter.protocols = GSTAR_PROTOCOL_NAMES[0];
 
 const list = viewList();
 assert(list.includes("#112573"), "list should show request #112573");
@@ -37,7 +51,7 @@ state.wizard.data.reportNeededBy = daysFromNow(10);
 wizardSubmit();
 assert(state.requests[0].status === "Submitted By Requester", "submitted request should be in Submitted status");
 assert(state.requests[0].id === 112574, "new request id should be 112574");
-assert(JSON.parse(localStorage.getItem(LS_REQ_KEY)).length === 13, "localStorage should persist 13 requests");
+assert(JSON.parse(localStorage.getItem(LS_REQ_KEY)).length === 15, "localStorage should persist 15 requests");
 
 state.detailId = 112574;
 assert(viewDetail().includes("Test Request #112574"), "detail view should render request #112574");
@@ -50,6 +64,11 @@ assert(getReq(112574).history.length > 0, "advance should append history");
 state.filter = "Completed";
 assert(filteredRequests().every(r => r.status === "Completed"), "status filter should only return Completed");
 
+state.division = "G-Star Raw";
+state.filter = "All Test Requests";
+state.specialFilter = null;
+state.search = "";
+assert(filteredRequests().length === 2, "G-Star Raw division should show 2 seeded requests");
 state.division = "Dockers";
 renderSidebarStatus();
 state.specialFilter = "issues";
