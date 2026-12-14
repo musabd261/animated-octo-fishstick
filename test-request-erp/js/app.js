@@ -582,7 +582,7 @@ function viewDetail() {
 
   const labPhase = ["Received By Lab", "Started Testing", "Completed", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
   if (labPhase) {
-    const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "RESULTS", "REPORTS"];
+    const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST SELECTION", "RESULTS", "REPORTS"];
     if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "REQUEST";
     const files = (r.packages || []).concat(r.documents || []).map(function (f) {
       return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
@@ -614,6 +614,25 @@ function viewDetail() {
         item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
         "</div>" +
         (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>",
+      "TEST SELECTION": (function () {
+        const sel = r.testSel || [];
+        const rows = TEST_GROUPS.map(function (g) {
+          const on = sel.indexOf(g.name) !== -1;
+          return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
+            '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
+            ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
+            "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+        }).join("");
+        const totalParams = TEST_GROUPS.filter(function (g) { return sel.indexOf(g.name) !== -1; })
+          .reduce(function (s, g) { return s + g.params; }, 0);
+        return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0]) + "</div>" +
+          '<div style="display:flex;gap:8px;margin:10px 0">' +
+          '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
+          '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="0">Clear All</button>' +
+          '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + TEST_GROUPS.length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
+          '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+          rows + "</tbody></table></div></div>";
+      })(),
       "RESULTS": '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
         item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
         "</div>" +
@@ -1344,6 +1363,27 @@ document.addEventListener("click", function (ev) {
     case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;
     case "search-testpkg": state.testPkgSearched = true; render(); break;
     case "detail-tab": state.detailTab = t.getAttribute("data-value"); render(); break;
+    case "toggle-testsel": {
+      const req = getReq(state.detailId);
+      if (req) {
+        const name = t.getAttribute("data-name");
+        req.testSel = req.testSel || [];
+        const i = req.testSel.indexOf(name);
+        if (i === -1) req.testSel.push(name); else req.testSel.splice(i, 1);
+        saveRequests();
+      }
+      render();
+      break;
+    }
+    case "testsel-all": {
+      const req = getReq(state.detailId);
+      if (req) {
+        req.testSel = t.getAttribute("data-on") === "1" ? TEST_GROUPS.map(function (g) { return g.name; }) : [];
+        saveRequests();
+      }
+      render();
+      break;
+    }
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
     case "partner-toggle": break;
     case "partner-tab":

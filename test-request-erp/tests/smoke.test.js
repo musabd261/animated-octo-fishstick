@@ -104,7 +104,15 @@ state.detailTab = "CONTACT";
 dv = viewDetail();
 assert(dv.includes("Lab Contact"), "CONTACT tab renders lab contact");
 
+state.detailTab = "TEST SELECTION";
+dv = viewDetail();
+assert(dv.includes("Test Selection &mdash; Bettany WB"), "TEST SELECTION tab renders with component");
+assert(dv.includes("Select All") && dv.includes("Clear All"), "select/clear buttons present");
+assert((dv.match(/toggle-testsel/g) || []).length === 45, "45 test group checkboxes");
+assert(dv.includes("Selected: <b>0</b> of 45"), "selection count starts at 0");
+
 console.log("All smoke tests passed (" + state.requests.length + " requests).");
+
 
 
 `;
