@@ -691,6 +691,8 @@ function viewDetail() {
         const rows = g.params.map(function (pa, i) {
           const key = g.name + "::" + i;
           const saved = pr[key] || {};
+          const conc = saved.conclusion || concludeFromLimit(pa.limit, saved.result) || "None";
+          const concStyle = conc === "Pass" ? " style=\"font-weight:700;color:var(--green)\"" : conc === "Fail" ? " style=\"font-weight:700;color:var(--red)\"" : "";
           return "<tr>" +
             "<td><b>" + esc(pa.p) + "</b></td>" +
             '<td class="td-muted">' + esc(pa.ref || "N/A") + "</td>" +
@@ -699,9 +701,9 @@ function viewDetail() {
             '<td class="td-muted">' + esc(pa.rl || "N/A") + "</td>" +
             '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
             '<td style="text-align:center"><button class="clip-btn' + (saved.labNote ? " has" : "") + '" data-action="param-labnote" data-pk="' + esc(key) + '" title="Lab Notes">&#128206;</button></td>' +
-            '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" data-limit="' + esc(pa.limit || "") + '" value="' + esc(saved.result || "") + '"></td>' +
-            '<td><select data-pk="' + esc(key) + '" data-f="conclusion">' +
-              ["None", "Pass", "Fail"].map(function (c) { return '<option' + ((saved.conclusion || "None") === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" data-limit="' + esc(pa.limit || "") + '" value="' + esc(saved.result || "") + '" oninput="treResultChanged(this)" onchange="treResultChanged(this)"></td>' +
+            '<td><select data-pk="' + esc(key) + '" data-f="conclusion"' + concStyle + '>' +
+              ["None", "Pass", "Fail"].map(function (c) { return '<option' + (conc === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
             "</select></td>" +
             "</tr>";
         }).join("");
@@ -1455,17 +1457,29 @@ function fakeFile(kind) {
 
 function parseLimitRange(limit) {
   const m = String(limit || "").match(/-?\d+(?:\.\d+)?/g);
-  if (!m || m.length < 2) return null;
-  const a = parseFloat(m[0]), b = parseFloat(m[1]);
-  return isNaN(a) || isNaN(b) ? null : (a <= b ? [a, b] : [b, a]);
+  if (!m || !m.length) return null;
+  if (m.length >= 2) {
+    const a = parseFloat(m[0]), b = parseFloat(m[1]);
+    return isNaN(a) || isNaN(b) ? null : { min: Math.min(a, b), max: Math.max(a, b) };
+  }
+  const t = parseFloat(m[0]);
+  return isNaN(t) ? null : { min: t, max: null };
+}
+function concludeFromLimit(limit, value) {
+  const range = parseLimitRange(limit);
+  if (!range || String(value).trim() === "") return null;
+  const v = parseFloat(String(value).replace(",", "."));
+  if (isNaN(v)) return null;
+  if (range.max === null) return v >= range.min ? "Pass" : "Fail";
+  return v >= range.min && v <= range.max ? "Pass" : "Fail";
+}
+function treResultChanged(el) {
+  try { persistEntryField(el); } catch (e) { /* keep typing working even if persistence fails */ }
 }
 function autoConclusion(el) {
   if (!el.getAttribute || el.getAttribute("data-f") !== "result") return;
-  const range = parseLimitRange(el.getAttribute("data-limit"));
-  if (!range || String(el.value).trim() === "") return;
-  const v = parseFloat(String(el.value).replace(",", "."));
-  if (isNaN(v)) return;
-  const conc = v >= range[0] && v <= range[1] ? "Pass" : "Fail";
+  const conc = concludeFromLimit(el.getAttribute("data-limit"), el.value);
+  if (!conc) return;
   const row = el.closest ? el.closest("tr") : null;
   const sel = row ? row.querySelector('select[data-f="conclusion"]') : null;
   if (sel) {

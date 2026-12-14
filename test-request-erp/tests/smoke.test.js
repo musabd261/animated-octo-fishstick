@@ -145,8 +145,11 @@ assert(dv.includes("TestPackages") && dv.includes("Method1: "), "RESULTS entry b
 assert(dv.indexOf("Parameter Notes") < dv.indexOf("Lab Notes") && dv.indexOf("Lab Notes") < dv.indexOf("<th>Result</th>"), "RESULTS column order matches screenshot");
 assert(dv.includes("clip-btn"), "RESULTS Lab Notes paperclip column");
 assert(dv.includes("data-limit="), "RESULT input carries limit for auto Pass/Fail");
-assert(JSON.stringify(parseLimitRange("4.0 | 7.5 pH unit")) === "[4,7.5]", "parseLimitRange parses range limits");
-assert(parseLimitRange("N/A") === null && parseLimitRange("") === null, "parseLimitRange ignores non-range limits");
+assert(JSON.stringify(parseLimitRange("4.0 | 7.5 pH unit")) === '{"min":4,"max":7.5}', "parseLimitRange parses range limits");
+assert(JSON.stringify(parseLimitRange("3.5 Rating")) === '{"min":3.5,"max":null}', "parseLimitRange treats single-value limit as threshold");
+assert(parseLimitRange("N/A") === null && parseLimitRange("") === null, "parseLimitRange ignores non-numeric limits");
+assert(concludeFromLimit("4.0 | 7.5 pH unit", "6.0") === "Pass" && concludeFromLimit("4.0 | 7.5 pH unit", "9.5") === "Fail", "concludeFromLimit range Pass/Fail");
+assert(concludeFromLimit("3.5 Rating", "4") === "Pass" && concludeFromLimit("3.5 Rating", "3") === "Fail", "concludeFromLimit threshold Pass/Fail");
 assert(dv.includes("Save Results"), "Save Results button present");
 assert(dv.includes("Reference ID"), "entry table has Reference ID column");
 assert(dv.includes("CF Washing"), "selected test names listed in RESULTS");
