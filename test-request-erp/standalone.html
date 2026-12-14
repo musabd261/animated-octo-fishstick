@@ -2389,6 +2389,21 @@ document.addEventListener("submit", function (ev) {
 });
 
 (function boot() {
+  const menu = document.getElementById("divisionMenu");
+  if (menu && menu.querySelectorAll) {
+    const current = Array.prototype.map.call(menu.querySelectorAll(".drop-item"), function (b) { return b.getAttribute("data-value"); });
+    const missing = DIVISIONS.filter(function (d) { return current.indexOf(d) === -1; });
+    if (missing.length) {
+      missing.forEach(function (d) {
+        const b = document.createElement("button");
+        b.className = "drop-item";
+        b.setAttribute("data-action", "set-division");
+        b.setAttribute("data-value", d);
+        b.textContent = d;
+        menu.appendChild(b);
+      });
+    }
+  }
   loadRequests();
   if (localStorage.getItem(LS_SESSION_KEY) === "admin") {
     document.getElementById("loginScreen").style.display = "none";
