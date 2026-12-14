@@ -2289,7 +2289,9 @@ function viewDetail() {
             '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">' +
             '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
-            "</div>" + entryBlocks + "</div>"
+            "</div>" + entryBlocks +
+            '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>"
           : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">No Test Selection Saved</div>' +
             '<div class="doc-meta">Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>. Only saved tests will be tested and reported.</div></div>') +
         '<div class="section-block"><div class="section-title">History</div>' +
@@ -2925,6 +2927,19 @@ function fakeFile(kind) {
   return { name: pool[Math.floor(Math.random() * pool.length)], size: (Math.random() * 3 + 0.2).toFixed(1) + " MB" };
 }
 
+function persistEntryField(el) {
+  if (!el.getAttribute || !el.getAttribute("data-pk")) return;
+  const req = getReq(state.detailId);
+  if (!req) return;
+  const key = el.getAttribute("data-pk");
+  req.paramResults = req.paramResults || {};
+  req.paramResults[key] = req.paramResults[key] || {};
+  req.paramResults[key][el.getAttribute("data-f")] = el.value;
+  saveRequests();
+}
+document.addEventListener("input", function (ev) { persistEntryField(ev.target); });
+document.addEventListener("change", function (ev) { persistEntryField(ev.target); });
+
 document.addEventListener("click", function (ev) {
   const t = ev.target.closest("[data-action]");
   if (!t) {
@@ -3016,7 +3031,9 @@ document.addEventListener("click", function (ev) {
         saveRequests();
         toast("Test results saved for " + (req.testSel || []).length + " test group(s).", "success");
       }
+      const sy = window.scrollY;
       render();
+      window.scrollTo(0, sy);
       break;
     }
     case "testsel-save": {
@@ -3029,7 +3046,9 @@ document.addEventListener("click", function (ev) {
         saveRequests();
         toast("Test selection saved - only the selected " + sel.length + " test group(s) will be tested and reported.", "success");
       }
+      const sy2 = window.scrollY;
       render();
+      window.scrollTo(0, sy2);
       break;
     }
     case "set-testsetup-component": {
