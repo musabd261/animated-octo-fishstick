@@ -127,6 +127,7 @@ let state = {
   detailId: null,
   moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists", testpkg: "Test Package", notifications: "All", partnerplan: "Partner Plan Overview", protocols: null },
   invoiceSel: {},
+  testPkgComponent: null,
   sidebarOpen: true
 };
 
@@ -479,3 +480,53 @@ const GSTAR_PROTOCOLS = [
 ];
 
 const GSTAR_PROTOCOL_NAMES = GSTAR_PROTOCOLS.map(function (p) { return p.name; });
+
+const TEST_PKG_COMPONENTS = ["Bettany WB"];
+
+const TEST_GROUPS = [
+  { name: "Acidic and Alkaline Substances", params: 2, method: "ISO 3071" },
+  { name: "Alkylphenol (AP) and Alkylphenol Ethoxylates (APEOs), including all isomers", params: 8, method: "AP: EN ISO 21084:2019; APEO: EN ISO 18254-1:2016 with determination of APEO using LC/MS or LC/MS/MS; Down materials (China only): GB/T 23322-2018" },
+  { name: "Azo-amines and Arylamine salts", params: 28, method: "EN ISO 14362-1:2017 and p-Aminoazobenzene: EN ISO 14362-3:2017; For Leather Only, EN ISO 17234-1:2020 and p-Aminoazobenzene: EN ISO 17234-2:2011" },
+  { name: "Beltloop Attachment Strength", params: 20, method: "LS&Co. 11" },
+  { name: "Bisphenols", params: 9, method: "Extraction using 1 g sample/20 ml THF, sonication for 60 minutes at 60 \u00b0C; analysis with LC/MS; For Leather, EN ISO 11936:2023" },
+  { name: "CF Cracking", params: 2, method: "AATCC 8" },
+  { name: "CF Dry Cleaning", params: 2, method: "AATCC 158 or Commercial Dry Clean" },
+  { name: "CF Home Laundering", params: 4, method: "LS&Co. 23A, Appendix 12" },
+  { name: "CF Laundering", params: 1, method: "AATCC 61-2A" },
+  { name: "CF Light", params: 2, method: "AATCC 16 (Option 3), 20 AFU" },
+  { name: "CF Ozone", params: 1, method: "LS&Co. 37" },
+  { name: "CF Perspiration - Acid & Alkaline", params: 42, method: "ISO 105-E04" },
+  { name: "CF Rubbing", params: 10, method: "ISO 105-X12" },
+  { name: "CF Washing", params: 42, method: "ISO 105-C10 A(1)" },
+  { name: "CF Water", params: 21, method: "ISO 105-E01" },
+  { name: "Chlorinated Paraffins", params: 2, method: "Leather: ISO 18219-1:2021 (SCCP), ISO 18219-2:2021 (MCCP); ISO 22818:2021 (SCCP + MCCP)" },
+  { name: "Chlorophenols", params: 10, method: "EN 17134-2:2023" },
+  { name: "Diisocyanates", params: 12, method: "Analysis of free isocyanates: Solvent extraction / HPLC; Analysis of releasable (blocked) isocyanates: Solvent extraction / GC-MS with injector block temperature at 300\u00b0C, confirmation at 180\u00b0C" },
+  { name: "Dimensional Stability - Dry Clean", params: 54, method: "AATCC 158 or Commercial Dry Clean; LS&Co. 23A; Leather Garments: Professional Leather Clean" },
+  { name: "Dimensional Stability - Laundering", params: 54, method: "LS&Co. 23A Appendix 12" },
+  { name: "Fabric Weight", params: 1, method: "LS&Co. 21" },
+  { name: "Fiber Content", params: 23, method: "AATCC 20/20A" },
+  { name: "Flammability (CPSC), Fabric Exemption (plain surface)", params: 1, method: "16 CFR 1610" },
+  { name: "Flammability (CPSC), Fiber Content Exemption", params: 1, method: "16 CFR 1610" },
+  { name: "Flammability (CPSC & LS&Co.)", params: 44, method: "16 CFR 1610" },
+  { name: "Flammability (LS&Co.)", params: 44, method: "16 CFR 1610" },
+  { name: "Formaldehyde", params: 2, method: "LS&Co. 51: JIS L 1041-B or ISO 14184-1; Leather: ISO 17226-1" },
+  { name: "Garment Appearance after Cleaning", params: 108, method: "LS&Co. 23A, Appendix 12" },
+  { name: "Growth", params: 3, method: "ASTM D3107 (modified)" },
+  { name: "Heavy Metals, Extractable", params: 12, method: "EN ISO 16711-2:2016" },
+  { name: "Heavy Metals, Total", params: 2, method: "All materials except leather, EN 16711-1:2016; Leather, EN ISO 17072-2:2022" },
+  { name: "Launder Condition", params: 1, method: "Lab Reported" },
+  { name: "Odor", params: 1, method: "GB 18401 Section 6.7" },
+  { name: "Organic Fluorine", params: 1, method: "EN 14582:2016 or ASTM D7539:2023 or EN 17813:2023" },
+  { name: "Organotins", params: 18, method: "ISO 16719:2025 or EN ISO 22744-1:2020" },
+  { name: "Per- and Polyfluoroalkyl Substances (PFAS)", params: 76, method: "Extraction with an organic solvent, GC-MS and LC-MS. Based on EN ISO 23702-1:2023 (leather) or EN 17681-1:2025 (textile) or EN ISO 23702-1:2023 using THF extraction followed by methanol precipitation (polymer)" },
+  { name: "Phthalates", params: 27, method: "CPSC-CH-C1001-09.4 GC-MS; confirmation by using HPLC-MS" },
+  { name: "Pilling", params: 4, method: "BS EN ISO 12945-1 (18,000 Cycles)" },
+  { name: "Print/Embellishment Durability", params: 3, method: "LS&Co. 23, Appendix 12" },
+  { name: "Seam Slippage", params: 12, method: "ASTM D1683" },
+  { name: "Seam Strength", params: 29, method: "ASTM D1683" },
+  { name: "Seam Twist", params: 12, method: "LS&Co. 23, Appendix 12" },
+  { name: "Stretch", params: 3, method: "ASTM D3107 (modified)" },
+  { name: "Tear Strength", params: 10, method: "ASTM D1424 (modified)" },
+  { name: "Tensile Strength", params: 10, method: "ASTM D5034 (modified)" }
+];

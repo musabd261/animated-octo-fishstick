@@ -74,7 +74,18 @@ renderSidebarStatus();
 state.specialFilter = "issues";
 assert(filteredRequests().every(r => (r.issues || "").trim() !== ""), "issues filter should only return requests with issues");
 
+state.testPkgSearched = true;
+const tp = viewTestPackage();
+assert(tp.includes("Bettany WB"), "test package view should show component Bettany WB");
+assert(tp.includes("CF Washing</b> (42)"), "CF Washing (42) should render");
+assert(tp.includes("Per- and Polyfluoroalkyl Substances (PFAS)</b> (76)"), "PFAS (76) should render");
+assert(tp.includes("Tensile Strength</b> (10)"), "Tensile Strength (10) should render");
+assert(tp.includes("ASTM D3107 (modified)"), "Stretch method should render");
+assert(TEST_GROUPS.length === 45, "should have 45 test groups, got " + TEST_GROUPS.length);
+TEST_GROUPS.forEach(g => assert(g.name && g.method && g.params > 0, "test group fields complete: " + g.name));
+
 console.log("All smoke tests passed (" + state.requests.length + " requests).");
+
 `;
 
 function assert(cond, msg) {

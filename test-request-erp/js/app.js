@@ -997,12 +997,24 @@ function viewProtocols() {
 function viewTestPackage() {
   const isParam = state.moduleFilter.testpkg === "Parameter / Test Group";
   const searched = state.testPkgSearched;
-  const result = searched
-    ? '<div class="card"><div class="no-data"><div class="big">&#128533;</div>No Data Found<div class="sub">No ' + (isParam ? "parameter/test group" : "test package") + " matches the selected criteria.</div></div></div>"
-    : '<div class="card"><div class="no-data"><div class="big">&#128230;</div>Search for Test Packages<div class="sub">Select the criteria on the left and press SEARCH TEST PACKAGES.</div></div></div>';
+  const comp = state.testPkgComponent || TEST_PKG_COMPONENTS[0];
+  let result;
+  if (!searched) {
+    result = '<div class="card"><div class="no-data"><div class="big">&#128230;</div>Search for Test Packages<div class="sub">Select the criteria on the left and press SEARCH TEST PACKAGES.</div></div></div>';
+  } else {
+    const body = TEST_GROUPS.map(function (g) {
+      return "<tr><td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+    }).join("");
+    result = '<div class="card table-wrap"><table class="data"><thead><tr><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' + body + "</tbody></table></div>";
+  }
+  const compItems = TEST_PKG_COMPONENTS.map(function (c, i) {
+    return '<button class="drop-item" data-action="set-testpkg-component" data-value="' + esc(c) + '">' + (i + 1) + " - " + esc(c) + "</button>";
+  }).join("");
   return '<div class="page-head"><div><div class="page-title">Test Package</div>' +
     '<div class="page-sub">Search the test package library &middot; Search Type: <b>' + esc(state.moduleFilter.testpkg) + "</b></div></div>" +
-    '<div class="toolbar"><input class="search-input" placeholder="Search..."></div></div>' +
+    '<div class="toolbar"><div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testpkgCompMenu"><span class="drop-label">Components</span><strong>' +
+    (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
+    '<div class="drop-menu" id="testpkgCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div></div></div>" +
     result;
 }
 
@@ -1271,6 +1283,7 @@ document.addEventListener("click", function (ev) {
       break;
     case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;
     case "search-testpkg": state.testPkgSearched = true; render(); break;
+    case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
     case "partner-toggle": break;
     case "partner-tab":
       state.moduleFilter.partnerplan = t.getAttribute("data-value");
