@@ -260,3 +260,8 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Setup package header */
 .ts-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .ts-head .page-sub{margin-top:2px;max-width:640px}
+
+/* Test entry (RESULTS tab) */
+.entry-table td{white-space:normal}
+.entry-table input[type="text"]{width:120px;padding:4px 6px;font-size:12.5px;border:1px solid var(--border);border-radius:4px}
+.entry-table select{padding:4px 6px;font-size:12.5px;border:1px solid var(--border);border-radius:4px;background:#fff}

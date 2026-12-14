@@ -268,6 +268,11 @@ table.data tbody tr:hover{background:#f8fafc}
 .ts-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .ts-head .page-sub{margin-top:2px;max-width:640px}
 
+/* Test entry (RESULTS tab) */
+.entry-table td{white-space:normal}
+.entry-table input[type="text"]{width:120px;padding:4px 6px;font-size:12.5px;border:1px solid var(--border);border-radius:4px}
+.entry-table select{padding:4px 6px;font-size:12.5px;border:1px solid var(--border);border-radius:4px;background:#fff}
+
 </style>
 </head>
 <body>
@@ -969,6 +974,613 @@ const TEST_GROUPS = [
 
 </script>
 <script>
+/* Test Request ERP — Levi's test package parameters (Test Group → Parameter rows). */
+
+const TEST_PARAMS = {
+  "Launder Condition": [
+    { p: "Launder Condition", ref: "180-1", cond: "manual", limit: "-", rl: "N/A" },
+  ],
+  "Beltloop Attachment Strength": [
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets01", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets02", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets03", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets04", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets05", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets06", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets07", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets08", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets09", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Bottoms/Jackets10", ref: "8-1", cond: ">=", limit: "15 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops01", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops02", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops03", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops04", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops05", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops06", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops07", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops08", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops09", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+    { p: "Beltloop Attachment Strength - Tops10", ref: "8-1", cond: ">=", limit: "10 kg", rl: "N/A" },
+  ],
+  "CF Crocking": [
+    { p: "Crocking, Dry", ref: "15-1", cond: ">=", limit: "4 Grey Scale Rating", rl: "N/A" },
+    { p: "Crocking, Wet", ref: "15-2", cond: ">=", limit: "2 Grey Scale Rating", rl: "N/A" },
+  ],
+  "CF Dry Cleaning": [
+    { p: "Dry Cleaning, Change", ref: "16-1", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Dry Cleaning, Change - Linings", ref: "16-1", cond: ">=", limit: "4 Grey Scale Rating", rl: "N/A" },
+  ],
+  "CF Home Laundering": [
+    { p: "Home Laundering, Change", ref: "17-1", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Home Laundering, Change - Light Colors", ref: "17-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Home Laundering, Change - Linings", ref: "17-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Home Laundering, Cross-Staining", ref: "17-4", cond: ">=", limit: "4.5 Grey Scale Rating", rl: "N/A" },
+  ],
+  "CF Laundering": [
+    { p: "Laundering, Change", ref: "19-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+  ],
+  "CF Light": [
+    { p: "Light, Change", ref: "20-1", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Light, Change - Light Colors", ref: "20-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+  ],
+  "CF Ozone": [
+    { p: "Ozone, Change", ref: "21-1", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+  ],
+  "CF Perspiration - Acid & Alkaline": [
+    { p: "Perspiration - Acid, Change", ref: "22-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Acetate", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Cotton", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Nylon", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Polyester", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Acrylic", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Wool", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linen", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Silk", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Viscose", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Cross-Staining", ref: "22-3", cond: ">=", limit: "4.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Change - Linings", ref: "22-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Acetate", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Cotton", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Nylon", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Polyester", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Acrylic", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Wool", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Linen", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Silk", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Acid, Staining - Linings - Viscose", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Change", ref: "22-4", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Acetate", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Cotton", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Nylon", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Polyester", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Acrylic", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Wool", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linen", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Silk", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Viscose", ref: "22-5", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Cross-Staining", ref: "22-6", cond: ">=", limit: "4.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Change - Linings", ref: "22-4", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Acetate", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Cotton", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Nylon", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Polyester", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Acrylic", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Wool", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Linen", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Silk", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Perspiration - Alkaline, Staining - Linings - Viscose", ref: "22-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+  ],
+  "CF Rubbing": [
+    { p: "Rubbing, Dry Warp", ref: "23-1", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Dry Warp - Linings", ref: "23-1", cond: ">=", limit: "4 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Dry Warp - Linings (Dark Colors)", ref: "23-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Wet Warp- Linings", ref: "23-2", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Wet Warp- Linings (Dark Colors)", ref: "23-2", cond: ">=", limit: "2 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Dry Weft", ref: "23-3", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Dry Weft - Linings", ref: "23-3", cond: ">=", limit: "4 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Dry Weft - Linings (Dark Colors)", ref: "23-3", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Wet Weft - Linings", ref: "23-4", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Rubbing, Wet Weft - Linings (Dark Colors)", ref: "23-4", cond: ">=", limit: "2 Grey Scale Rating", rl: "N/A" },
+  ],
+  "CF Washing": [
+    { p: "Washing, Change - Linings", ref: "26-1", cond: ">=", limit: "4 Grey Scale Rating", rl: "N/A" },
+    { p: "Washing, Change - Linings (dyed or printed using pigment/sulphur/indigo)", ref: "26-1", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Washing, Change - Linings (Light Colors)", ref: "26-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Acetate", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Cotton", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Nylon", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Polyester", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Acrylic", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Wool", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Linen", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Silk", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings - Viscose", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Acetate", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Cotton", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Nylon", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Polyester", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Acrylic", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Wool", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Linen", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Silk", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Linings (dyed or printed using pigment/sulphur/indigo) - Viscose", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Change - Trims", ref: "26-1", cond: ">=", limit: "4 Grey Scale Rating", rl: "N/A" },
+    { p: "Washing, Change - Trims (dyed or printed using pigment/sulphur/indigo)", ref: "26-1", cond: ">=", limit: "3.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Washing, Change - Trims (Light Colors)", ref: "26-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Acetate", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Cotton", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Nylon", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Polyester", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Acrylic", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Wool", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Linen", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Silk", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims - Viscose", ref: "26-2", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Cotton", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Nylon", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Polyester", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Acrylic", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Wool", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Linen", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Silk", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Washing, Staining - Trims (dyed or printed using pigment/sulphur/indigo) - Viscose", ref: "26-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+  ],
+  "CF Water": [
+    { p: "Water, Change", ref: "27-1", cond: ">=", limit: "3 Grey Scale Rating", rl: "N/A" },
+    { p: "Water, Staining - Acetate", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Cotton", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Nylon", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Polyester", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Acrylic", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Wool", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linen", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Silk", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Viscose", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Cross-Staining", ref: "27-3", cond: ">=", limit: "4.5 Grey Scale Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Acetate", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Cotton", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Nylon", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Polyester", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Acrylic", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Wool", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Linen", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Silk", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+    { p: "Water, Staining - Linings - Viscose", ref: "27-2", cond: ">=", limit: "3 Rating", rl: "N/A" },
+  ],
+  "Dimensional Stability - Dry Clean": [
+    { p: "Dimensional Stability - Dry Clean, Width (Lining)", ref: "34-1", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Length (Lining)", ref: "34-2", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Armhole Original", ref: "34-3", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Armhole After Cleaning", ref: "34-4", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Armhole 1DC", ref: "34-5", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Armhole Other DC", ref: "34-8", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Back Length Original", ref: "34-9", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Back Length After Cleaning", ref: "34-10", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Back Length 1DC", ref: "34-11", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Back Length Other DC", ref: "34-14", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Bottom Hem Original", ref: "34-15", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Bottom Hem After Cleaning", ref: "34-16", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Bottom Hem 1DC", ref: "34-17", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Bottom Hem Other DC", ref: "34-20", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Chest Original", ref: "34-21", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Chest After Cleaning", ref: "34-22", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Chest 1DC", ref: "34-23", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Chest Other DC", ref: "34-26", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Collar/Neck Opening Original", ref: "34-27", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Collar/Neck Opening After Cleaning", ref: "34-28", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Collar/Neck Opening 1DC", ref: "34-29", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Collar/Neck Opening Other DC", ref: "34-32", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Front Length Original", ref: "34-33", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Front Length After Cleaning", ref: "34-34", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Front Length 1DC", ref: "34-35", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Front Length Other DC", ref: "34-38", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Hip Seat Original", ref: "34-39", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Hip Seat After Cleaning", ref: "34-40", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Hip Seat 1DC", ref: "34-41", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Hip Seat Other DC", ref: "34-44", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Inseam 1DC", ref: "34-47", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Inseam Other DC", ref: "34-50", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Knee Original", ref: "34-51", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Knee After Cleaning", ref: "34-52", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Knee 1DC", ref: "34-53", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Knee Other DC", ref: "34-56", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sideseam Original", ref: "34-57", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sideseam After Cleaning", ref: "34-58", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sideseam 1DC", ref: "34-59", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sideseam Other DC", ref: "34-62", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sleeve Original", ref: "34-63", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sleeve After Cleaning", ref: "34-64", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sleeve 1DC", ref: "34-65", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Sleeve Other DC", ref: "34-68", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Thigh Original", ref: "34-69", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Thigh After Cleaning", ref: "34-70", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Thigh 1DC", ref: "34-71", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Thigh Other DC", ref: "34-74", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Waist Original", ref: "34-75", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Dry Clean, Waist After Cleaning", ref: "34-76", cond: "manual", limit: "-", rl: "N/A" },
+  ],
+  "Dimensional Stability - Laundering": [
+    { p: "Dimensional Stability - Laundering, Width (Lining)", ref: "35-1", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Length (Lining)", ref: "35-2", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Armhole Original", ref: "35-3", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Armhole After Wash", ref: "35-4", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Armhole 3HL", ref: "35-5", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Armhole Other HL", ref: "35-10", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Back Length Original", ref: "35-11", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Back Length After Wash", ref: "35-12", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Back Length 3HL", ref: "35-13", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Back Length Other HL", ref: "35-18", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Bottom Hem Original", ref: "35-19", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Bottom Hem After Wash", ref: "35-20", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Bottom Hem 3HL", ref: "35-21", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Bottom Hem Other HL", ref: "35-26", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Chest Original", ref: "35-27", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Collar/Neck Opening After Wash", ref: "35-36", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Collar/Neck Opening 3HL", ref: "35-37", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Collar/Neck Opening Other HL", ref: "35-42", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Front Length Original", ref: "35-43", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Front Length After Wash", ref: "35-44", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Front Length 3HL", ref: "35-45", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Front Length Other HL", ref: "35-50", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Hip Seat Original", ref: "35-51", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Hip Seat After Wash", ref: "35-52", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Hip Seat 3HL", ref: "35-53", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Hip Seat Other HL", ref: "35-58", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Inseam Original", ref: "35-59", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Inseam After Wash", ref: "35-60", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Inseam 3HL", ref: "35-61", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Inseam Other HL", ref: "35-66", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Knee Original", ref: "35-67", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Knee After Wash", ref: "35-68", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Knee 3HL", ref: "35-69", cond: ">= | <=", limit: "-3.00 | 0.00 %", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Knee Other HL", ref: "35-74", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Dimensional Stability - Laundering, Sideseam Original", ref: "35-75", cond: "manual", limit: "-", rl: "N/A" },
+  ],
+  "Fabric Weight": [
+    { p: "Fabric Weight - As Received", ref: "50-3", cond: "manual", limit: "-", rl: "N/A" },
+  ],
+  "Fiber Content": [
+    { p: "Fiber Content (Type), Single Fiber", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Single Fiber", ref: "", cond: "=", limit: "0 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 1", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 1", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 2", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 2", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 3", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 3", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 4", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 4", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 5", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 5", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 6", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 6", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 7", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 7", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 8", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 8", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 9", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 9", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content (Type), Blended Fiber 10", ref: "", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Fiber Content (%Deviation), Blended Fiber 10", ref: "", cond: ">= | <=", limit: "-3 | 3 %", rl: "N/A" },
+    { p: "Fiber Content, Exclusive of Decoration", ref: "", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+  ],
+  "Flammability (CPSC), Fabric Exemption (plain surface)": [
+    { p: "Flammability, Plain Surface Fabric Exemption", ref: "S02-22-1", cond: "=", limit: "Pass N/A", rl: "N/A" },
+  ],
+  "Flammability (CPSC), Fiber Content Exemption": [
+    { p: "Flammability, Fiber Content Exemption", ref: "S02-17-1", cond: "=", limit: "Pass N/A", rl: "N/A" },
+  ],
+  "Garment Appearance after Cleaning": [
+    { p: "Garment Appearance - Laundering, Buttons - AR", ref: "50-1", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Buttons - 3HL", ref: "50-2", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Buttons - 5HL", ref: "50-3", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Buttons - 10HL", ref: "50-4", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Buttons - 20HL", ref: "50-5", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Buttons - 30HL", ref: "50-6", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Buttons - Other", ref: "50-7", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Buttons - AR", ref: "50-8", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Buttons - 1DC", ref: "50-9", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Buttons - 3DC", ref: "50-10", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Buttons - 10DC", ref: "50-11", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Buttons - Other", ref: "50-12", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Embellishments - AR", ref: "50-1", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Embellishments - 3HL", ref: "50-2", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Embellishments - 5HL", ref: "50-3", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Embellishments - 10HL", ref: "50-4", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Embellishments - 20HL", ref: "50-5", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Embellishments - 30HL", ref: "50-6", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Laundering, Embellishments - Other", ref: "50-7", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Embellishments - AR", ref: "50-8", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Embellishments - 1DC", ref: "50-9", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Embellishments - 3DC", ref: "50-10", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Garment Appearance - Dry Clean, Embellishments - 10DC", ref: "50-11", cond: "manual", limit: "-", rl: "N/A" },
+  ],
+  "Growth": [
+    { p: "10-20% Stretch", ref: "59-1", cond: "<=", limit: "4 %", rl: "N/A" },
+    { p: "20.1-34.9% Stretch", ref: "59-2", cond: "<=", limit: "6 %", rl: "N/A" },
+    { p: ">=35% Stretch", ref: "59-3", cond: "<=", limit: "8 %", rl: "N/A" },
+  ],
+  "Odor": [
+    { p: "Odor", ref: "N/A", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+  ],
+  "Pilling": [
+    { p: "Pilling, Back", ref: "70-2", cond: ">=", limit: "2 Rating", rl: "N/A" },
+    { p: "Pilling, Face", ref: "70-1", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Pilling, Linings", ref: "70-3", cond: ">=", limit: "3.5 Rating", rl: "N/A" },
+    { p: "Pilling, Linings - Flannel/Flannel-like Fabrics", ref: "70-3", cond: ">=", limit: "3 Rating", rl: "N/A" },
+  ],
+  "Print/Embellishment Durability": [
+    { p: "Appearance Change", ref: "01-2", cond: "=", limit: "Pass Pass/Fail", rl: "N/A" },
+    { p: "Color Change, Embroidery/Embellishment", ref: "01-1", cond: ">=", limit: "4 Grey Scale", rl: "N/A" },
+    { p: "Color Change, Print", ref: "01-1", cond: ">=", limit: "3.5 Grey Scale", rl: "N/A" },
+  ],
+  "Seam Slippage": [
+    { p: "Seam Slippage - Garment - Armhole", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Cuff", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Inseam", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Outseam", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Placket", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Seat Seam", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Waistband", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Lining", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Lining Armhole", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Lining Outseam", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Lining Pocket", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+    { p: "Seam Slippage - Garment - Lining Sleeve", ref: "", cond: ">=", limit: "7 kg", rl: "N/A" },
+  ],
+  "Seam Strength": [
+    { p: "Seam Strength - Bottoms/Jackets - Armhole", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Back Yoke", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Center Back", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Cuff", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Elbow", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Front Zip", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Inseam", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Outseam", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Placket", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Seat Seam", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Shell (Leather)", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Bottoms/Jackets - Waistband", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Armhole", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Back Yoke", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Center Back", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Cuff", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Elbow", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Front Zip", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Inseam", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Outseam", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Placket", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Seat Seam", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Shell (Leather)", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Tops - Waistband", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Lining", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Lining Armhole", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Lining Outseam", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Lining Pocket", ref: "", cond: ">=", limit: "", rl: "N/A" },
+    { p: "Seam Strength - Lining Sleeve", ref: "", cond: ">=", limit: "", rl: "N/A" },
+  ],
+  "Seam Twist": [
+    { p: "Seam Twist - Bottoms (skirt) - 1DC", ref: "91-1", cond: ">= | <=", limit: "-0.75 | 0.75 Inches", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (skirt) - 3HL", ref: "91-4", cond: ">= | <=", limit: "-0.75 | 0.75 Inches", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (skirt) - Other", ref: "91-9", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (right leg) - 1DC", ref: "91-1", cond: ">= | <=", limit: "-0.75 | 0.75 Inches", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (right leg) - 3HL", ref: "91-4", cond: ">= | <=", limit: "-0.75 | 0.75 Inches", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (right leg) - Other", ref: "91-9", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (left leg) - 1DC", ref: "91-1", cond: ">= | <=", limit: "-0.75 | 0.75 Inches", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (left leg) - 3HL", ref: "91-4", cond: ">= | <=", limit: "-0.75 | 0.75 Inches", rl: "N/A" },
+    { p: "Seam Twist - Bottoms (left leg) - Other", ref: "91-9", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Seam Twist - Tops - 1DC", ref: "91-1", cond: ">= | <=", limit: "-5.0 | 5.0 %", rl: "N/A" },
+    { p: "Seam Twist - Tops - 3HL", ref: "91-4", cond: ">= | <=", limit: "-5.0 | 5.0 %", rl: "N/A" },
+    { p: "Seam Twist - Tops - Other", ref: "91-9", cond: "manual", limit: "-", rl: "N/A" },
+  ],
+  "Stretch": [
+    { p: "Stretch 1", ref: "125-1", cond: ">= | <=", limit: "10.0 | 20.0 %", rl: "N/A" },
+    { p: "Stretch 2", ref: "125-1", cond: ">= | <=", limit: "20.1 | 34.9 %", rl: "N/A" },
+    { p: "Stretch 3", ref: "125-1", cond: ">= | <=", limit: "35.0 | 100.0 %", rl: "N/A" },
+  ],
+  "Tear Strength": [
+    { p: "Tear Strength, Warp", ref: "142-1", cond: ">=", limit: "3000 g", rl: "N/A" },
+    { p: "Tear Strength, Weft", ref: "142-2", cond: ">=", limit: "2500 g", rl: "N/A" },
+    { p: "Tear Strength, Warp (individual) (back pocket area)01", ref: "142-1", cond: ">=", limit: "3000 g", rl: "N/A" },
+    { p: "Tear Strength, Warp (individual) (back pocket area)02", ref: "142-1", cond: ">=", limit: "3000 g", rl: "N/A" },
+    { p: "Tear Strength, Weft (individual) (back pocket area)01", ref: "142-2", cond: ">=", limit: "2500 g", rl: "N/A" },
+    { p: "Tear Strength, Weft (individual) (back pocket area)02", ref: "142-2", cond: ">=", limit: "2500 g", rl: "N/A" },
+    { p: "Tear Strength, Warp (individual) (crotch area)01", ref: "142-1", cond: ">=", limit: "3000 g", rl: "N/A" },
+    { p: "Tear Strength, Warp (individual) (crotch area)02", ref: "142-1", cond: ">=", limit: "3000 g", rl: "N/A" },
+    { p: "Tear Strength, Weft (individual) (crotch area)01", ref: "142-2", cond: ">=", limit: "2500 g", rl: "N/A" },
+  ],
+  "Tensile Strength": [
+    { p: "Tensile Strength, Warp", ref: "143-1", cond: ">=", limit: "50 kg", rl: "N/A" },
+    { p: "Tensile Strength, Weft", ref: "143-2", cond: ">=", limit: "30 kg", rl: "N/A" },
+    { p: "Tensile Strength, Warp (individual) (back pocket area)01", ref: "143-1", cond: ">=", limit: "50 kg", rl: "N/A" },
+    { p: "Tensile Strength, Warp (individual) (back pocket area)02", ref: "143-1", cond: ">=", limit: "50 kg", rl: "N/A" },
+    { p: "Tensile Strength, Weft (individual) (back pocket area)01", ref: "143-2", cond: ">=", limit: "30 kg", rl: "N/A" },
+    { p: "Tensile Strength, Weft (individual) (back pocket area)02", ref: "143-2", cond: ">=", limit: "30 kg", rl: "N/A" },
+    { p: "Tensile Strength, Warp (individual) (crotch area)01", ref: "143-1", cond: ">=", limit: "50 kg", rl: "N/A" },
+    { p: "Tensile Strength, Warp (individual) (crotch area)02", ref: "143-1", cond: ">=", limit: "50 kg", rl: "N/A" },
+    { p: "Tensile Strength, Weft (individual) (crotch area)01", ref: "143-2", cond: ">=", limit: "30 kg", rl: "N/A" },
+    { p: "Tensile Strength, Weft (individual) (crotch area)02", ref: "143-2", cond: ">=", limit: "30 kg", rl: "N/A" },
+  ],
+  "Acidic and Alkaline Substances": [
+    { p: "pH", ref: "N/A", cond: ">= | <=", limit: "4.0 | 7.5 pH unit", rl: "N/A" },
+    { p: "pH, Sulpher Dyed Fabrics", ref: "N/A", cond: ">= | <=", limit: "5.0 | 7.5 pH unit", rl: "N/A" },
+  ],
+  "Alkylphenol (AP) and Alkylphenol Ethoxylates (APEOs), including all isomers": [
+    { p: "Nonylphenol (NP), Mixed isomers", ref: "Various", cond: "manual", limit: "-", rl: "3" },
+    { p: "Octylphenol (OP), Mixed isomers", ref: "Various", cond: "manual", limit: "-", rl: "3" },
+    { p: "NP+OP", ref: "Various", cond: "<=", limit: "5 ppm", rl: "3" },
+    { p: "NP+OP (Down Garments GB/T 14272-2021)", ref: "Various", cond: "<=", limit: "10 ppm", rl: "3" },
+    { p: "Nonylphenol ethoxylates (NPEOs)", ref: "Various", cond: "manual", limit: "-", rl: "20" },
+    { p: "Octylphenol ethoxylates (OPEOs)", ref: "Various", cond: "manual", limit: "-", rl: "20" },
+    { p: "NPEO+OPEO", ref: "Various", cond: "<=", limit: "50 ppm", rl: "20" },
+    { p: "NPEO+OPEO (Down Garments GB/T 14272-2021)", ref: "Various", cond: "<=", limit: "100 ppm", rl: "20" },
+  ],
+  "Azo-amines and Arylamine salts": [
+    { p: "2,4,5-Trimethylaniline", ref: "137-17-7", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2,4,5-trimethylaniline hydrochloride", ref: "21436-97-5", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2,4-Diaminoanisole", ref: "615-05-4", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2,4-Toluenediamine", ref: "95-80-7", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2,4-Xylidine", ref: "95-68-1", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2,6-Xylidine", ref: "87-62-7", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2-Amino-4-nitrotoluene", ref: "99-55-8", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2-Methoxyaniline / o-Anisidine", ref: "90-04-0", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2-Naphthylamine", ref: "91-59-8", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "2-naphthylammoniumacetate", ref: "553-00-4", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "3,3-Dimethyl-4,4-diaminodiphenylmethane", ref: "838-88-0", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "3,3'-Dichlorobenzidine", ref: "91-94-1", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "3,3'-Dimethoxybenzidine", ref: "119-90-4", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "3,3'-Dimethylbenzidine", ref: "119-93-7", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4,4'-Diaminodiphenylmethane", ref: "101-77-9", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4,4'-Methylene-bis-(2-chloroaniline)", ref: "101-14-4", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4,4'-Oxydianiline", ref: "101-80-4", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4,4'-Thiodianiline", ref: "139-65-1", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4-Aminoazobenzene (pAAB)", ref: "60-09-3", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4-Aminodiphenyl", ref: "92-67-1", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4-Chloro-o-Toluidine", ref: "95-69-2", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4-chloro-o-toluidinium chloride", ref: "3165-93-3", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "4-methoxy-m-phenylene diammonium sulphate", ref: "39156-41-7", cond: "<=", limit: "20 ppm", rl: "5" },
+    { p: "Benzidine", ref: "92-87-5", cond: "<=", limit: "20 ppm", rl: "5" },
+  ],
+  "Bisphenols": [
+    { p: "Bisphenol A (BPA)", ref: "80-05-7", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Bisphenol AF (BPAF)", ref: "1478-61-1", cond: "<=", limit: "10 ppm", rl: "0.1" },
+    { p: "Bisphenol AP (BPAP)", ref: "1571-75-1", cond: "<=", limit: "10 ppm", rl: "0.1" },
+    { p: "Bisphenol B (BPB)", ref: "77-40-7", cond: "<=", limit: "10 ppm", rl: "0.1" },
+    { p: "Bisphenol E (BPE)", ref: "2081-08-5", cond: "<=", limit: "10 ppm", rl: "0.1" },
+    { p: "Bisphenol F (BPF)", ref: "620-92-8", cond: "<=", limit: "10 ppm", rl: "0.1" },
+    { p: "Bisphenol P (BPP)", ref: "2167-51-3", cond: "<=", limit: "10 ppm", rl: "0.1" },
+    { p: "Bisphenol S (BPS)", ref: "80-09-1", cond: "<=", limit: "10 ppm", rl: "0.1" },
+    { p: "Bisphenol Z (BPZ)", ref: "843-55-0", cond: "<=", limit: "10 ppm", rl: "0.1" },
+  ],
+  "Chlorinated Paraffins": [
+    { p: "Medium-chain Chlorinated Paraffins (MCCPs) (C14-C17)", ref: "85535-85-9", cond: "<=", limit: "1000 ppm", rl: "100" },
+    { p: "Short-chain Chlorinated Paraffins (SCCPs) (C10-C13)", ref: "85535-84-8", cond: "<=", limit: "1000 ppm", rl: "30" },
+  ],
+  "Chlorophenols": [
+    { p: "2,3,4,5-Tetrachlorophenol (TeCP)", ref: "4901-51-3", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "2,3,4,6-Tetrachlorophenol (TeCP)", ref: "58-90-2", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "2,3,4-Trichlorophenol (TriCP)", ref: "15950-66-0", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "2,3,5,6-Tetrachlorophenol (TeCP)", ref: "935-95-5", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "2,3,5-Trichlorophenol (TriCP)", ref: "933-78-8", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "2,3,6-Trichlorophenol (TriCP)", ref: "933-75-5", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "2,4,5-Trichlorophenol (TriCP)", ref: "95-95-4", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "2,4,6-Trichlorophenol (TriCP)", ref: "88-06-2", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "3,4,5-Trichlorophenol (TriCP)", ref: "609-19-8", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+    { p: "Pentachlorophenol (PCP) and its salts and esters", ref: "87-86-5", cond: "<=", limit: "0.5 ppm", rl: "0.5" },
+  ],
+  "Diisocyanates": [
+    { p: "Diphenylmethane diisocyanate (MDI), Free", ref: "Various", cond: "<=", limit: "1 ppm", rl: "N/A" },
+    { p: "Hexamethylene diisocyanate (HDI), Free", ref: "822-06-0", cond: "<=", limit: "1 ppm", rl: "N/A" },
+    { p: "Isophorone diisocyanate (IPDI), Free", ref: "4098-71-9", cond: "<=", limit: "1 ppm", rl: "N/A" },
+    { p: "Tetramethylxylene diisocyanate (TMXDI), Free", ref: "2778-42-9", cond: "<=", limit: "1 ppm", rl: "N/A" },
+    { p: "Toluene diisocyanate (TDI), Free", ref: "584-84-9 & 91-08-7", cond: "<=", limit: "1 ppm", rl: "N/A" },
+    { p: "Naphthylene-1,5, di-isocyanate (1,5-NDI), Free", ref: "3173-72-6", cond: "<=", limit: "1 ppm", rl: "N/A" },
+    { p: "Diphenylmethane diisocyanate (MDI), Blocked", ref: "Various", cond: "<=", limit: "50 ppm", rl: "N/A" },
+    { p: "Hexamethylene diisocyanate (HDI), Blocked", ref: "822-06-0", cond: "<=", limit: "50 ppm", rl: "N/A" },
+    { p: "Isophorone diisocyanate (IPDI), Blocked", ref: "4098-71-9", cond: "<=", limit: "100 ppm", rl: "N/A" },
+    { p: "Tetramethylxylene diisocyanate (TMXDI), Blocked", ref: "2778-42-9", cond: "<=", limit: "100 ppm", rl: "N/A" },
+    { p: "Toluene diisocyanate (TDI), Blocked", ref: "584-84-9 & 91-08-7", cond: "<=", limit: "15 ppm", rl: "N/A" },
+    { p: "Naphthylene-1,5, di-isocyanate (1,5-NDI), Blocked", ref: "3173-72-6", cond: "<=", limit: "15 ppm", rl: "N/A" },
+  ],
+  "Formaldehyde": [
+    { p: "Formaldehyde, Qualitative", ref: "50-00-0", cond: "manual", limit: "-", rl: "N/A" },
+    { p: "Formaldehyde, Quantitative", ref: "50-00-0", cond: "<=", limit: "65 ppm", rl: "16" },
+  ],
+  "Heavy Metals, Extractable": [
+    { p: "Antimony (Sb), Extractable", ref: "7440-36-0", cond: "<=", limit: "30 ppm", rl: "3" },
+    { p: "Arsenic (As), Extractable", ref: "7440-38-2", cond: "<=", limit: "0.2 ppm", rl: "0.1" },
+    { p: "Barium (Ba), Extractable", ref: "7440-39-3", cond: "<=", limit: "1000 ppm", rl: "100" },
+    { p: "Cadmium (Cd), Extractable", ref: "7440-43-9", cond: "<=", limit: "0.1 ppm", rl: "0.05" },
+    { p: "Chromium (Cr), Extractable", ref: "7440-47-3", cond: "<=", limit: "2.0 ppm", rl: "0.5" },
+    { p: "Chromium (VI), Extractable", ref: "18540-29-9", cond: "<=", limit: "1 ppm", rl: "0.5" },
+    { p: "Cobalt (Co), Extractable", ref: "7440-48-4", cond: "<=", limit: "4.0 ppm", rl: "0.5" },
+    { p: "Copper (Cu), Extractable", ref: "7440-50-8", cond: "<=", limit: "50 ppm", rl: "5" },
+    { p: "Lead (Pb), Extractable", ref: "7439-92-1", cond: "<=", limit: "1.0 ppm", rl: "0.2" },
+    { p: "Mercury (Hg), Extractable", ref: "7439-97-6", cond: "<=", limit: "0.02 ppm", rl: "0.02" },
+    { p: "Nickel (Ni), Extractable", ref: "7440-02-0", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Selenium (Se), Extractable", ref: "7782-49-2", cond: "<=", limit: "500 ppm", rl: "50" },
+  ],
+  "Heavy Metals, Total": [
+    { p: "Cadmium (Cd), Total", ref: "7440-43-9", cond: "<=", limit: "40 ppm", rl: "5" },
+    { p: "Lead (Pb), Total", ref: "7439-92-1", cond: "<=", limit: "90 ppm", rl: "10" },
+  ],
+  "Organotins": [
+    { p: "Dibutyltin (DBT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Dimethyltin (DMT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Dioctyltin (DOT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Diphenyltin (DPhT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Dipropyltin (DPT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Monobutyltin (MBT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Monomethyltin (MMT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Monooctyltin (MOT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Monophenyltin (MPhT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Tetrabutyltin (TeBT)", ref: "1461-25-2", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Tetraethyltin (TeET)", ref: "597-64-8", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Tetraoctyltin (TeOT)", ref: "3590-84-9", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Tributyltin (TBT)", ref: "Various", cond: "<=", limit: "0.5 ppm", rl: "0.1" },
+    { p: "Tricyclohexyltin (TCyHT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Trimethyltin (TMT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Trioctyltin (TOT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+    { p: "Triphenyltin (TPhT)", ref: "Various", cond: "<=", limit: "0.5 ppm", rl: "0.1" },
+    { p: "Tripropyltin (TPT)", ref: "Various", cond: "<=", limit: "1 ppm", rl: "0.1" },
+  ],
+  "Per- and Polyfluoroalkyl Substances (PFAS)": [
+    { p: "All PFAS as measured by total organic fluorine.", ref: "Various", cond: "<=", limit: "50 ppm", rl: "50" },
+    { p: "Perfluorooctanesulfonic acid (PFOS)", ref: "1763-23-1", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctanesulfonic acid, potassium salt (PFOS-K)", ref: "2795-39-3", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctanesulfonic acid, lithium salt (PFOS-Li)", ref: "29457-72-5", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctanesulfonic acid, ammonium salt (PFOS-NH4)", ref: "29081-56-9", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctane sulfonate diethanolamine salt (PFOS-NH(OH)2)", ref: "70225-14-0", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctanesulfonic acid, tetraethylammonium salt (PFOS- N(C2H 5)4)", ref: "56773-42-3", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctanesulfonic acid (PFOS) and its salts, Total", ref: "Various", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "N-Ethylperfluoro-1-octanesulfonamide (N-Et-FOSA)", ref: "4151-50-2", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "N-Methylperfluoro-1-octanesulfonamide (N-Me-FOSA)", ref: "31506-32-8", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "2-(N-Ethylperfluoro-1-octanesulfonamido)-ethanol (N-Et-FOSE)", ref: "1691-99-2", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "2-(N-Methylperfluoro-1-octanesulfonamido)-ethanol (N-Me-FOSE)", ref: "24448-09-7", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "Perfluoro-1-octanesulfonyl fluoride (POSF)", ref: "307-35-7", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "Perfluorooctane sulfonamide (PFOSA)", ref: "754-91-6", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "Didecyldimethyl ammonium perfluorooctane sulfonate", ref: "251099-16-8", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "PFOS and Related Substances, Total", ref: "Various", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "Perfluorooctanoic acid (PFOA)", ref: "335-67-1", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Sodium perfluorooctanoate (PFOA-Na)", ref: "335-95-5", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Potassium perfluorooctanoate (PFOA-K)", ref: "2395-00-8", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Silver perfluorooctanoate (PFOA-Ag)", ref: "335-93-3", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctanoyl fluoride (PFOA-F)", ref: "335-66-0", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Ammonium pentadecafluorooctanoate (APFO)", ref: "3825-26-1", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "Perfluorooctanoic Acid (PFOA) and its salts, Total", ref: "Various", cond: "<=", limit: "25 ppb", rl: "25" },
+    { p: "1H,1H,2H,2H-Perfluorodecanesulfonic acid (8:2 FTS)", ref: "39108-34-4", cond: "<=", limit: "1000 ppb", rl: "1000" },
+    { p: "Methyl perfluorooctanoate (Me-PFOA)", ref: "376-27-2", cond: "<=", limit: "1000 ppb", rl: "1000" },
+  ],
+  "Phthalates": [
+    { p: "Di-iso-nonylphthalate (DINP)", ref: "28553-12-0", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Di-n-octylphthalate (DNOP)", ref: "117-84-0", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Di(2-ethylhexyl)-phthalate (DEHP)", ref: "117-81-7", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Diisodecylphthalate (DIDP)", ref: "26761-40-0", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Butylbenzylphthalate (BBP)", ref: "85-68-7", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Dibutylphthalate (DBP)", ref: "84-74-2", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Diisobutylphthalate (DIBP)", ref: "84-69-5", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Di-n-hexylphthalate (DnHP)", ref: "84-75-3", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Diethylphthalate (DEP)", ref: "84-66-2", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Dimethylphthalate (DMP)", ref: "131-11-3", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Di-n-pentyl phthalate (DPENP)", ref: "131-18-0", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Dicyclohexyl phthalate (DCHP)", ref: "84-61-7", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "1,2-Benzenedicarboxylic acid, di-C6-8-branched alkyl esters, C7-rich", ref: "71888-89-6", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Bis(2-methoxyethyl) phthalate", ref: "117-82-8", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Diisopentyl phthalate (DIPP)", ref: "605-50-5", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Dipropyl phthalate (DPRP)", ref: "131-16-8", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Diisooctyl phthalate (DIOP)", ref: "27554-26-3", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "1,2-Benzenedicarboxylic acid, dihexyl ester, branched and linear", ref: "68515-50-4", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "Diisohexyl phthalate (DIHxP)", ref: "71850-09-4", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "1,2-Benzenedicarboxylic acid, di-C7-11-branched and linear alkyl esters (DHNUP)", ref: "68515-42-4", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "1,2-Benzenedicarboxylic acid Dipentyl ester, branched and linear", ref: "84777-06-0", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "1,2-Benzenedicarboxylic acid, di-C6-10-alkyl esters or mixed decyl and hexyl and octyl diesters with ≥ 0.3% of dihexyl phthalate; 1,2-Benzenedicarboxylic acid, mixed decyl and hexyl and octyl diesters", ref: "68648-93-1", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "1,2-Benzenedicarboxylic acid, di-C6-10-alkyl esters", ref: "68515-51-5", cond: "<=", limit: "500 ppm", rl: "50" },
+    { p: "n-Pentyl-isopentylphthalate (nPIPP)", ref: "776297-69-9", cond: "<=", limit: "500 ppm", rl: "50" },
+  ],
+};
+
+</script>
+<script>
 /* Test Request ERP — rendering and interaction logic. */
 
 function filteredRequests() {
@@ -1637,24 +2249,54 @@ function viewDetail() {
         '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
         rows + "</tbody></table></div></div>";
     })(),
-    "RESULTS": '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
-      item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
-      "</div>" +
-      (r.status === "Completed"
-        ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
-        : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
-      "</div>" +
-      (selSaved && selTests.length
-        ? '<div class="section-block"><div class="section-title">Selected Tests for Testing &amp; Reporting (' + selTests.length + " test groups &middot; " + selParams + " parameters)" + '</div>' +
-          '<div class="table-wrap"><table class="data"><thead><tr><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
-          selTableRows + "</tbody></table></div>" +
-          '<div class="doc-meta" style="margin-top:8px">Only these saved tests will be tested and included in the report.</div></div>'
-        : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">No Test Selection Saved</div>' +
-          '<div class="doc-meta">Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>. Only saved tests will be tested and reported.</div></div>') +
-      '<div class="section-block"><div class="section-title">History</div>' +
-      ((r.history || []).map(function (h) {
-        return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
-      }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>",
+    "RESULTS": (function () {
+      const pr = r.paramResults || {};
+      const groupsForEntry = selTests.map(function (name) {
+        const g = TEST_GROUPS.filter(function (x) { return x.name === name; })[0] || { method: "" };
+        const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "manual", limit: "-", rl: "N/A" }];
+        return { name: name, method: g.method, params: params };
+      });
+      const entryBlocks = groupsForEntry.map(function (g) {
+        const rows = g.params.map(function (pa, i) {
+          const key = g.name + "::" + i;
+          const saved = pr[key] || {};
+          return "<tr>" +
+            "<td>" + esc(pa.p) + "</td>" +
+            '<td class="td-muted">' + esc(pa.ref) + "</td>" +
+            '<td class="td-muted">' + esc(pa.cond) + "</td>" +
+            '<td class="td-muted">' + esc(pa.limit) + "</td>" +
+            '<td class="td-muted">' + esc(pa.rl) + "</td>" +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" value="' + esc(saved.result || "") + '"></td>' +
+            '<td><select data-pk="' + esc(key) + '" data-f="conclusion">' +
+              ["None", "Pass", "Fail"].map(function (c) { return '<option' + ((saved.conclusion || "None") === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
+            "</select></td>" +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
+            "</tr>";
+        }).join("");
+        return '<div class="section-block"><div class="section-title">' + esc(g.name) + " &mdash; " + esc(g.method) + " (" + g.params.length + " parameters)</div>" +
+          '<div class="table-wrap"><table class="data entry-table"><thead><tr><th>Parameter</th><th>Reference ID</th><th>Condition</th><th>Limit</th><th>RL</th><th>Result</th><th>Conclusion</th><th>Parameter Notes</th></tr></thead><tbody>' +
+          rows + "</tbody></table></div></div>";
+      }).join("");
+      return '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
+        item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
+        "</div>" +
+        (r.status === "Completed"
+          ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
+          : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
+        "</div>" +
+        (selSaved && selTests.length
+          ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Entry &mdash; enter results per parameter</div>' +
+            '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">' +
+            '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
+            "</div>" + entryBlocks + "</div>"
+          : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">No Test Selection Saved</div>' +
+            '<div class="doc-meta">Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>. Only saved tests will be tested and reported.</div></div>') +
+        '<div class="section-block"><div class="section-title">History</div>' +
+        ((r.history || []).map(function (h) {
+          return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
+        }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
+    })(),
     "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
       (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
       '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div>" +
@@ -2359,6 +3001,24 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
+    case "save-results": {
+      const req = getReq(state.detailId);
+      if (req) {
+        const pr = {};
+        const els = document.querySelectorAll("#main [data-pk]");
+        for (let i = 0; i < els.length; i++) {
+          const key = els[i].getAttribute("data-pk");
+          pr[key] = pr[key] || {};
+          pr[key][els[i].getAttribute("data-f")] = els[i].value;
+        }
+        req.paramResults = pr;
+        req.resultsSavedAt = new Date().toLocaleString();
+        saveRequests();
+        toast("Test results saved for " + (req.testSel || []).length + " test group(s).", "success");
+      }
+      render();
+      break;
+    }
     case "testsel-save": {
       const req = getReq(state.detailId);
       if (req) {

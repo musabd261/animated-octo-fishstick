@@ -666,24 +666,54 @@ function viewDetail() {
         '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
         rows + "</tbody></table></div></div>";
     })(),
-    "RESULTS": '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
-      item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
-      "</div>" +
-      (r.status === "Completed"
-        ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
-        : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
-      "</div>" +
-      (selSaved && selTests.length
-        ? '<div class="section-block"><div class="section-title">Selected Tests for Testing &amp; Reporting (' + selTests.length + " test groups &middot; " + selParams + " parameters)" + '</div>' +
-          '<div class="table-wrap"><table class="data"><thead><tr><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
-          selTableRows + "</tbody></table></div>" +
-          '<div class="doc-meta" style="margin-top:8px">Only these saved tests will be tested and included in the report.</div></div>'
-        : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">No Test Selection Saved</div>' +
-          '<div class="doc-meta">Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>. Only saved tests will be tested and reported.</div></div>') +
-      '<div class="section-block"><div class="section-title">History</div>' +
-      ((r.history || []).map(function (h) {
-        return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
-      }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>",
+    "RESULTS": (function () {
+      const pr = r.paramResults || {};
+      const groupsForEntry = selTests.map(function (name) {
+        const g = TEST_GROUPS.filter(function (x) { return x.name === name; })[0] || { method: "" };
+        const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "manual", limit: "-", rl: "N/A" }];
+        return { name: name, method: g.method, params: params };
+      });
+      const entryBlocks = groupsForEntry.map(function (g) {
+        const rows = g.params.map(function (pa, i) {
+          const key = g.name + "::" + i;
+          const saved = pr[key] || {};
+          return "<tr>" +
+            "<td>" + esc(pa.p) + "</td>" +
+            '<td class="td-muted">' + esc(pa.ref) + "</td>" +
+            '<td class="td-muted">' + esc(pa.cond) + "</td>" +
+            '<td class="td-muted">' + esc(pa.limit) + "</td>" +
+            '<td class="td-muted">' + esc(pa.rl) + "</td>" +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" value="' + esc(saved.result || "") + '"></td>' +
+            '<td><select data-pk="' + esc(key) + '" data-f="conclusion">' +
+              ["None", "Pass", "Fail"].map(function (c) { return '<option' + ((saved.conclusion || "None") === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
+            "</select></td>" +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
+            "</tr>";
+        }).join("");
+        return '<div class="section-block"><div class="section-title">' + esc(g.name) + " &mdash; " + esc(g.method) + " (" + g.params.length + " parameters)</div>" +
+          '<div class="table-wrap"><table class="data entry-table"><thead><tr><th>Parameter</th><th>Reference ID</th><th>Condition</th><th>Limit</th><th>RL</th><th>Result</th><th>Conclusion</th><th>Parameter Notes</th></tr></thead><tbody>' +
+          rows + "</tbody></table></div></div>";
+      }).join("");
+      return '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
+        item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
+        "</div>" +
+        (r.status === "Completed"
+          ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
+          : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
+        "</div>" +
+        (selSaved && selTests.length
+          ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Entry &mdash; enter results per parameter</div>' +
+            '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">' +
+            '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
+            "</div>" + entryBlocks + "</div>"
+          : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">No Test Selection Saved</div>' +
+            '<div class="doc-meta">Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>. Only saved tests will be tested and reported.</div></div>') +
+        '<div class="section-block"><div class="section-title">History</div>' +
+        ((r.history || []).map(function (h) {
+          return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
+        }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
+    })(),
     "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
       (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
       '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div>" +
@@ -1388,6 +1418,24 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
+    case "save-results": {
+      const req = getReq(state.detailId);
+      if (req) {
+        const pr = {};
+        const els = document.querySelectorAll("#main [data-pk]");
+        for (let i = 0; i < els.length; i++) {
+          const key = els[i].getAttribute("data-pk");
+          pr[key] = pr[key] || {};
+          pr[key][els[i].getAttribute("data-f")] = els[i].value;
+        }
+        req.paramResults = pr;
+        req.resultsSavedAt = new Date().toLocaleString();
+        saveRequests();
+        toast("Test results saved for " + (req.testSel || []).length + " test group(s).", "success");
+      }
+      render();
+      break;
+    }
     case "testsel-save": {
       const req = getReq(state.detailId);
       if (req) {
