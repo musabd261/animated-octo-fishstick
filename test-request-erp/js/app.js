@@ -579,13 +579,73 @@ function viewDetail() {
   if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">Start Testing</button>');
   if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
   if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
-  const kebabHtml = '<span class="kebab-td" style="position:relative"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">\u22ee</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</span>";
-  actions.push(kebabHtml);
-  actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
+
+  const labPhase = ["Received By Lab", "Started Testing", "Completed", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
+  if (labPhase) {
+    const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "RESULTS", "REPORTS"];
+    if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "REQUEST";
+    const files = (r.packages || []).concat(r.documents || []).map(function (f) {
+      return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
+    }).join("");
+    const sections = {
+      "CONTACT": '<div class="section-block"><div class="section-title">Contacts</div><div class="summary-grid">' +
+        item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Garment Vendor", r.garmentVendor) +
+        item("Testing Lab", r.lab) + item("Lab Site", r.labSite) + item("Lab Contact", r.labContact) +
+        item("Lab Type", r.labType) + item("Service Level", r.serviceLevel) + "</div></div>",
+      "REQUEST": '<div class="section-block"><div class="section-title">Request Summary</div><div class="summary-grid">' +
+        item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Report Category", r.reportCategory) +
+        item("Sub-Brand", r.subBrand) + item("FA Code", r.faCode) + item("Market", r.market) +
+        item("Market Remarks", r.marketRemarks) + item("Test Type", r.testType) + item("Test Nature", r.testNature) +
+        item("Consumer Group", r.consumerGroup) + item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) +
+        "</div></div>" +
+        (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : ""),
+      "SAMPLE": '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
+        item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
+        item("Fabric Type", r.fabricType) + item("Fiber Content", r.fiberContent) + item("Fabric Purch. Wt.", r.fabricPurchWt) +
+        item("Fabric 3HL Wt.", r.fabric3hlWt) + item("Fabric Width", r.fabricWidth) + item("Finish Name/Look", r.finishName) +
+        item("Elongation (Declared)", r.elongation) + item("Modulus (Declared)", r.modulus) + item("Garment Vendor", r.garmentVendor) +
+        "</div></div>",
+      "TEST SETUP": '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
+        item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
+        item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
+        item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
+        item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
+        "</div>" +
+        (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>",
+      "RESULTS": '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
+        item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
+        "</div>" +
+        (r.status === "Completed"
+          ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
+          : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
+        "</div>" +
+        '<div class="section-block"><div class="section-title">History</div>' +
+        ((r.history || []).map(function (h) {
+          return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
+        }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>",
+      "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
+        (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
+        '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div></div>"
+    };
+    const tabBar = '<div class="detail-tabs">' + tabs.map(function (t) {
+      return '<button class="dtab' + (state.detailTab === t ? " active" : "") + '" data-action="detail-tab" data-value="' + t + '">' + t + "</button>";
+    }).join("") + "</div>";
+    return '<div class="detail-head"><div>' +
+      '<div class="page-title">Test Request #' + r.id + " " + chip(r.status) + "</div>" +
+      '<div class="page-sub">Division: <b>' + esc(r.division) + "</b> &middot; Program: <b>" + esc(r.program) + "</b> &middot; Created: " + esc(r.createdAt) + "</div>" +
+      timeline(r.status) + "</div>" +
+      '<div class="toolbar">' + actions.join("") + "</div></div>" +
+      tabBar + sections[state.detailTab];
+  }
 
   const files = (r.packages || []).concat(r.documents || []).map(function (f) {
     return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
   }).join("");
+  const kebabHtml = '<span class="kebab-td" style="position:relative"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">\u22ee</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</span>";
+  actions.push(kebabHtml);
+  actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
 
   return '<div class="detail-head"><div>' +
     '<div class="page-title">Test Request #' + r.id + " " + chip(r.status) + "</div>" +
@@ -1283,6 +1343,7 @@ document.addEventListener("click", function (ev) {
       break;
     case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;
     case "search-testpkg": state.testPkgSearched = true; render(); break;
+    case "detail-tab": state.detailTab = t.getAttribute("data-value"); render(); break;
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
     case "partner-toggle": break;
     case "partner-tab":

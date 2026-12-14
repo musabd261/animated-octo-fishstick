@@ -84,7 +84,28 @@ assert(tp.includes("ASTM D3107 (modified)"), "Stretch method should render");
 assert(TEST_GROUPS.length === 45, "should have 45 test groups, got " + TEST_GROUPS.length);
 TEST_GROUPS.forEach(g => assert(g.name && g.method && g.params > 0, "test group fields complete: " + g.name));
 
+state.detailId = 112574;
+advance(112574, "Received By Lab");
+state.detailTab = null;
+let dv = viewDetail();
+assert(dv.includes("detail-tabs"), "lab-phase detail should render tabs");
+["CONTACT","REQUEST","SAMPLE","TEST SETUP","RESULTS","REPORTS"].forEach(t => assert(dv.includes(">" + t + "</button>"), "tab " + t + " present"));
+assert(dv.includes("Request Summary"), "default tab REQUEST shows summary");
+state.detailTab = "TEST SETUP";
+dv = viewDetail();
+assert(dv.includes("Test Plan &amp; Laboratory"), "TEST SETUP tab shows test plan");
+state.detailTab = "RESULTS";
+dv = viewDetail();
+assert(dv.includes("Results will be recorded once testing is completed"), "RESULTS tab shows pending note");
+state.detailTab = "REPORTS";
+dv = viewDetail();
+assert(dv.includes("Reports &amp; Attachments"), "REPORTS tab renders");
+state.detailTab = "CONTACT";
+dv = viewDetail();
+assert(dv.includes("Lab Contact"), "CONTACT tab renders lab contact");
+
 console.log("All smoke tests passed (" + state.requests.length + " requests).");
+
 
 `;
 

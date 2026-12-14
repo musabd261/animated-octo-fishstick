@@ -127,6 +127,7 @@ let state = {
   detailId: null,
   moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists", testpkg: "Test Package", notifications: "All", partnerplan: "Partner Plan Overview", protocols: null },
   invoiceSel: {},
+  detailTab: null,
   testPkgComponent: null,
   sidebarOpen: true
 };
