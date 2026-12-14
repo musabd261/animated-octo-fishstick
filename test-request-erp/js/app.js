@@ -1323,49 +1323,136 @@ function truncStr(s, n) { s = asciiOnly(s); return s.length > n ? s.slice(0, n -
 function buildReportPdf(req) {
   const pr = req.paramResults || {};
   const selTests = (req.testSelSaved ? (req.testSel || []) : []);
-  const pages = [];
-  let cur = [], y = 790;
-  function newPage() { pages.push(cur.join("\n")); cur = []; y = 790; }
-  function cell(x, size, bold, str) { cur.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + y + " Tm (" + pdfEsc(str) + ") Tj ET"); }
-  function tline(x, size, bold, str, h) { if (y < 50) newPage(); cell(x, size, bold, str); y -= h || 12; }
-  function rowCells(c1, c2, c3, c4, bold) {
-    if (y < 50) newPage();
-    cell(50, 8, bold, truncStr(c1, 42));
-    cell(260, 8, bold, truncStr(c2, 24));
-    cell(380, 8, bold, truncStr(c3, 16));
-    cell(470, 8, bold, truncStr(c4, 16));
-    y -= 11;
-  }
-  function shead(t) { y -= 6; tline(50, 12, true, t, 16); }
-  tline(50, 16, true, "Test Request Report", 20);
-  tline(50, 9, false, "Generated: " + new Date().toLocaleString(), 16);
-  tline(50, 11, true, "Request #" + req.id + (req.style ? " - " + req.style : ""), 18);
-  const meta = [["Supplier", req.supplier], ["Assignee", req.assignee], ["Status", req.status], ["Test Plan", req.testPlan], ["Category", req.category], ["Market", req.market], ["Report Category", req.reportCategory], ["Report Needed by", req.reportNeededBy]];
-  meta.forEach(function (m) { if (m[1]) tline(50, 9, false, m[0] + ": " + m[1], 12); });
-  shead("Test Selection (saved)");
-  if (!selTests.length) tline(50, 9, false, "No saved test selection.", 12);
-  else TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).forEach(function (g) {
-    tline(50, 10, true, g.name + " (" + g.params + " parameters)", 13);
-    tline(58, 9, false, "Method: " + g.method, 12);
-  });
-  shead("Test Results");
-  let pass = 0, fail = 0, none = 0, entered = 0;
-  selTests.forEach(function (name) {
-    const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }];
-    tline(50, 11, true, name, 14);
-    rowCells("PARAMETER", "LIMIT", "RESULT", "CONCLUSION", true);
-    params.forEach(function (pa, i) {
-      const sv = pr[name + "::" + i] || {};
-      const conc = sv.conclusion || "None";
-      if (sv.result != null && String(sv.result).trim() !== "") entered++;
-      if (conc === "Pass") pass++; else if (conc === "Fail") fail++; else none++;
-      rowCells(pa.p, pa.limit, sv.result || "", conc, false);
+  const comp = (typeof TEST_PKG_COMPONENTS !== "undefined" && (req.testSetupComp || TEST_PKG_COMPONENTS[0])) || "Component 1";
+  const repNo = req.id + ".1";
+  const today = new Date().toISOString().slice(0, 10);
+  const pkgLine = asciiOnly(req.testPlan || "") + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + asciiOnly(req.category || "") + " - Finished Product - 11.5 - 12.9 oz/yd2: Others";
+  function groupParams(name) { return (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }]; }
+  function groupConc(name) {
+    let anyF = false, anyP = false;
+    groupParams(name).forEach(function (pa, i) {
+      const c = (pr[name + "::" + i] || {}).conclusion;
+      if (c === "Fail") anyF = true;
+      if (c === "Pass") anyP = true;
     });
-    y -= 4;
+    return anyF ? "FAIL" : anyP ? "PASS" : "NONE";
+  }
+  const overall = selTests.length ? (selTests.some(function (n) { return groupConc(n) === "FAIL"; }) ? "FAIL" : "PASS") : "NONE";
+  const pages = [];
+  let cur = [], y = 758;
+  function newPageF() { pages.push(cur.join("\n")); cur = []; y = 758; }
+  function cell(x, size, bold, str, by) { cur.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET"); }
+  function wrapText(s, maxChars) {
+    const words = asciiOnly(s).split(/\s+/).filter(Boolean);
+    const out = []; let line = "";
+    words.forEach(function (w) {
+      if ((line + " " + w).trim().length > maxChars) { if (line) out.push(line.trim()); line = w; }
+      else line = (line ? line + " " : "") + w;
+    });
+    if (line.trim()) out.push(line.trim());
+    return out.length ? out : [""];
+  }
+  function section(title) {
+    if (y < 95) newPageF();
+    cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re 0 0 0 rg f 0 0 0 rg");
+    cell(46, 9, true, title, y + 1);
+    y -= 26;
+  }
+  function kvRow(pairs) {
+    if (y < 95) newPageF();
+    let maxL = 1;
+    const cols = pairs.map(function (p) { return { x: p.x, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
+    cols.forEach(function (c) { maxL = Math.max(maxL, c.lines.length); });
+    cols.forEach(function (c) {
+      cell(c.x, 6.5, true, c.label, y - 6);
+      let by = y - 16;
+      c.lines.forEach(function (ln) { cell(c.x, 8, false, ln, by); by -= 10; });
+    });
+    y -= 18 + maxL * 10;
+  }
+  function tableRow(cols, header) {
+    if (y < 95) newPageF();
+    const wrapped = cols.map(function (c) { return wrapText(c.text || "", Math.max(3, Math.floor(c.w / 4.0))); });
+    let maxL = 1;
+    wrapped.forEach(function (l) { maxL = Math.max(maxL, l.length); });
+    const rh = maxL * 9 + 6;
+    if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re 0 0 0 rg f 0 0 0 rg");
+    wrapped.forEach(function (lines, ci) {
+      const c = cols[ci];
+      let by = y - 8;
+      lines.forEach(function (ln) { cell(c.x, 7.5, header || c.bold, ln, by); by -= 9; });
+    });
+    y -= rh;
+  }
+  function labelValue(label, value, vsize) {
+    if (y < 95) newPageF();
+    cell(46, 8, true, label, y - 6);
+    cell(190, vsize || 8, false, value || "", y - 6);
+    y -= 13;
+  }
+  section("APPLICANT CONTACT");
+  kvRow([{ x: 46, w: 160, label: "FULL NAME", value: req.assignee }, { x: 216, w: 160, label: "COMPANY", value: req.supplier }, { x: 386, w: 176, label: "EMAIL", value: req.labContact }]);
+  kvRow([{ x: 46, w: 160, label: "PHONE NUMBER", value: "" }, { x: 216, w: 160, label: "ADDRESS LINE 1", value: "" }, { x: 386, w: 176, label: "ADDRESS LINE 2", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "CITY", value: "" }, { x: 216, w: 160, label: "STATE/PROVINCE/TERRITORY", value: "" }, { x: 386, w: 176, label: "POSTAL CODE", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "COUNTRY", value: "Bangladesh" }, { x: 216, w: 160, label: "REGION", value: "Southern Asia" }]);
+  section("SAMPLE INFORMATION");
+  kvRow([{ x: 46, w: 160, label: "SUPPLIER", value: req.supplier }, { x: 216, w: 160, label: "ASSIGNEE", value: req.assignee }, { x: 386, w: 176, label: "MILL STYLE / SAMPLE STYLE", value: (req.millStyle || "") + (req.sampleStyle ? " / " + req.sampleStyle : "") }]);
+  kvRow([{ x: 46, w: 160, label: "REPORT CATEGORY", value: req.reportCategory }, { x: 216, w: 160, label: "FULL TEST", value: "" }, { x: 386, w: 176, label: "FA CODE", value: req.faCode }]);
+  kvRow([{ x: 46, w: 160, label: "TEST TYPE", value: req.testType }, { x: 216, w: 160, label: "TEST NATURE", value: req.testNature }, { x: 386, w: 176, label: "FABRIC TYPE", value: req.fabricType }]);
+  kvRow([{ x: 46, w: 160, label: "CONSUMER GROUP", value: req.consumerGroup }, { x: 216, w: 160, label: "MARKET", value: req.market }, { x: 386, w: 176, label: "MARKET REMARKS", value: req.marketRemarks }]);
+  kvRow([{ x: 46, w: 160, label: "FABRIC PURCH. WT. (DECLARED)", value: req.fabricPurchWt }, { x: 216, w: 160, label: "FABRIC 3HL WT. (DECLARED)", value: req.fabric3hlWt }, { x: 386, w: 176, label: "FIBER CONTENT", value: req.fiberContent }]);
+  kvRow([{ x: 46, w: 160, label: "FABRIC WIDTH (DECLARED)", value: req.fabricWidth }, { x: 216, w: 160, label: "ELONGATION (DECLARED)", value: req.elongation }, { x: 386, w: 176, label: "MODULUS (DECLARED)", value: req.modulus }]);
+  kvRow([{ x: 46, w: 160, label: "GARMENT VENDOR", value: req.garmentVendor }, { x: 216, w: 160, label: "GARMENT FINISH CATEGORY", value: "" }, { x: 386, w: 176, label: "FINISH NAME/LOOK NAME", value: req.finishName }]);
+  kvRow([{ x: 46, w: 160, label: "SEASON", value: "" }, { x: 216, w: 160, label: "# OF SAMPLES", value: req.sampleQty }, { x: 386, w: 176, label: "SIZE", value: "" }]);
+  section("LABORATORY");
+  kvRow([{ x: 46, w: 160, label: "TESTING LAB", value: req.lab }, { x: 216, w: 160, label: "TESTING LAB SITE", value: req.labSite }, { x: 386, w: 176, label: "REPORT NEEDED BY", value: req.reportNeededBy }]);
+  kvRow([{ x: 46, w: 160, label: "LAB SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "LAB CONTACT/EMAIL (EXTERNAL)", value: req.labContact }, { x: 386, w: 176, label: "LAB CONTACT/EMAIL (INTERNAL)", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "DATE OF TESTING", value: (req.resultsSavedAt || "").split(",")[0] }, { x: 216, w: 160, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }, { x: 386, w: 176, label: "RELATED LAB REPORT", value: "-" }]);
+  section("TEST GUIDELINES");
+  labelValue("TEST PACKAGES REQUESTED", selTests.length ? "" : "No Test Packages Requested");
+  if (selTests.length) { const pl = wrapText(pkgLine, 120); pl.forEach(function (ln) { cell(52, 8, false, ln, y - 6); y -= 11; }); y -= 4; }
+  section("COMPONENT LIST");
+  tableRow([{ x: 46, w: 120, text: "COMPONENT # / NAME" }, { x: 170, w: 80, text: "COLOR" }, { x: 254, w: 318, text: "TEST PACKAGES SELECTED" }], true);
+  tableRow([{ x: 46, w: 120, text: "1 / " + comp }, { x: 170, w: 80, text: "" }, { x: 254, w: 318, text: pkgLine }]);
+  section("COMPONENT RESULTS SUMMARY");
+  tableRow([{ x: 46, w: 160, text: "COMPONENT # / NAME" }, { x: 210, w: 250, text: "FAILING TEST GROUPS/PARAMETERS" }, { x: 464, w: 108, text: "COMPONENT CONCLUSION" }], true);
+  const failing = selTests.filter(function (n) { return groupConc(n) === "FAIL"; }).join(", ");
+  tableRow([{ x: 46, w: 160, text: "1 / " + comp }, { x: 210, w: 250, text: failing }, { x: 464, w: 108, text: overall }]);
+  section("TEST GROUP RESULTS SUMMARY");
+  tableRow([{ x: 46, w: 250, text: "TEST GROUP" }, { x: 300, w: 210, text: "FAILING COMPONENTS/PARAMETERS" }, { x: 514, w: 58, text: "CONCLUSION" }], true);
+  selTests.forEach(function (name) {
+    tableRow([{ x: 46, w: 250, text: name }, { x: 300, w: 210, text: groupConc(name) === "FAIL" ? "1 / " + comp : "" }, { x: 514, w: 58, text: groupConc(name) }]);
   });
-  shead("Summary");
-  tline(50, 9, false, "Parameters with result entered: " + entered, 12);
-  tline(50, 10, true, "Pass: " + pass + "   Fail: " + fail + "   Not concluded: " + none, 14);
+  selTests.forEach(function (name) {
+    if (y < 160) newPageF();
+    y -= 6;
+    cell(46, 10, true, "TEST GROUP " + name, y - 6); y -= 16;
+    labelValue("METHOD", (TEST_GROUPS.filter(function (g) { return g.name === name; })[0] || {}).method || "");
+    labelValue("COMPONENT # / NAME / DESCRIPTION", "1 / " + comp + " /");
+    labelValue("TEST GROUP CONCLUSION", groupConc(name));
+    tableRow([{ x: 46, w: 110, text: "PARAMETER" }, { x: 160, w: 42, text: "PARAM ID" }, { x: 206, w: 96, text: "LIMIT" }, { x: 306, w: 52, text: "RESULT" }, { x: 362, w: 28, text: "RL" }, { x: 394, w: 110, text: "LAB NOTES" }, { x: 508, w: 64, text: "CONCLUSION" }], true);
+    groupParams(name).forEach(function (pa, i) {
+      const sv = pr[name + "::" + i] || {};
+      tableRow([
+        { x: 46, w: 110, text: pa.p },
+        { x: 160, w: 42, text: pa.ref },
+        { x: 206, w: 96, text: pa.limit },
+        { x: 306, w: 52, text: sv.result || "" },
+        { x: 362, w: 28, text: sv.rl || pa.rl },
+        { x: 394, w: 110, text: sv.labNote || sv.notes || "" },
+        { x: 508, w: 64, text: (sv.conclusion || concludeFromLimit(pa.limit, sv.result) || "NONE").toUpperCase() }
+      ]);
+    });
+    y -= 8;
+  });
+  if (y < 200) newPageF();
+  section("PREPARED BY");
+  tableRow([{ x: 46, w: 200, text: "REPORT PREPARED BY" }, { x: 250, w: 180, text: "PREPARER SIGNATURE" }, { x: 434, w: 138, text: "DATE" }], true);
+  tableRow([{ x: 46, w: 200, text: req.assignee || "" }, { x: 250, w: 180, text: "" }, { x: 434, w: 138, text: today }]);
+  tableRow([{ x: 46, w: 200, text: "ORIGINAL TEST REQUEST" }, { x: 250, w: 180, text: "ORIGINAL TEST REQUEST CONCLUSION" }, { x: 434, w: 138, text: "ORIGINAL TEST REQUEST DATE" }], true);
+  tableRow([{ x: 46, w: 200, text: String(req.id) }, { x: 250, w: 180, text: overall }, { x: 434, w: 138, text: today }]);
+  y -= 8;
+  wrapText("The conclusion and results on this test report apply only to the items tested and the requirements specified on the date of testing.", 125).forEach(function (ln) { cell(46, 7.5, false, ln, y - 6); y -= 10; });
   pages.push(cur.join("\n"));
   const np = pages.length;
   const kids = pages.map(function (_, i) { return (5 + 2 * i) + " 0 R"; }).join(" ");
@@ -1375,8 +1462,10 @@ function buildReportPdf(req) {
   objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
   objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
   pages.forEach(function (content, i) {
+    const footer = "BT /F2 8 Tf 1 0 0 1 40 26 Tm (" + pdfEsc("TECHNICAL REPORT #" + repNo) + ") Tj ET\nBT /F1 8 Tf 1 0 0 1 490 26 Tm (" + pdfEsc("Page " + (i + 1) + " of " + np) + ") Tj ET";
+    const full = content + "\n" + footer;
     objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>";
-    objs[6 + 2 * i] = "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream";
+    objs[6 + 2 * i] = "<< /Length " + full.length + " >>\nstream\n" + full + "\nendstream";
   });
   let buf = "%PDF-1.4\n";
   const offs = [];
