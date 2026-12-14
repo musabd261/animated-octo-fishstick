@@ -1354,21 +1354,25 @@ function buildReportPdf(req) {
   }
   function section(title) {
     if (y < 95) newPageF();
-    cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re 0 0 0 rg f 0 0 0 rg");
+    cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re f 0 0 0 rg 0.55 0.55 0.55 RG 0.6 w 40 " + (y - 4) + " 532 16 re S 0 0 0 RG");
     cell(46, 9, true, title, y + 1);
     y -= 26;
   }
   function kvRow(pairs) {
     if (y < 95) newPageF();
     let maxL = 1;
-    const cols = pairs.map(function (p) { return { x: p.x, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
+    const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
     cols.forEach(function (c) { maxL = Math.max(maxL, c.lines.length); });
+    const bh = 18 + maxL * 10;
+    cols.forEach(function (c) {
+      cur.push("0.55 0.55 0.55 RG 0.6 w " + (c.x - 4) + " " + (y + 4 - bh) + " " + (c.w + 6) + " " + bh + " re S 0 0 0 RG");
+    });
     cols.forEach(function (c) {
       cell(c.x, 6.5, true, c.label, y - 6);
       let by = y - 16;
       c.lines.forEach(function (ln) { cell(c.x, 8, false, ln, by); by -= 10; });
     });
-    y -= 18 + maxL * 10;
+    y -= bh + 4;
   }
   function tableRow(cols, header) {
     if (y < 95) newPageF();
@@ -1376,7 +1380,10 @@ function buildReportPdf(req) {
     let maxL = 1;
     wrapped.forEach(function (l) { maxL = Math.max(maxL, l.length); });
     const rh = maxL * 9 + 6;
-    if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re 0 0 0 rg f 0 0 0 rg");
+    if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re f 0 0 0 rg");
+    cols.forEach(function (c) {
+      cur.push("0.55 0.55 0.55 RG 0.6 w " + c.x + " " + (y + 4 - rh) + " " + c.w + " " + rh + " re S 0 0 0 RG");
+    });
     wrapped.forEach(function (lines, ci) {
       const c = cols[ci];
       let by = y - 8;
