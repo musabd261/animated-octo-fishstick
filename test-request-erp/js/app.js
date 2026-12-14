@@ -736,6 +736,8 @@ function viewDetail() {
         }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
     })(),
     "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
+      '<span class="doc-meta">PDF covers the saved test selection with parameter results and Pass/Fail summary.</span></div>' +
       (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
       '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div>" +
       (selSaved && selTests.length
@@ -1310,6 +1312,94 @@ function viewDashboard() {
     }).join("") : '<div class="doc-meta">No certificates expiring soon.</div>') + "</div>";
 }
 
+function asciiOnly(s) { return String(s == null ? "" : s).replace(/[\u2013\u2014]/g, "-").replace(/\u2265/g, ">=").replace(/\u2264/g, "<=").replace(/\u00b1/g, "+/-").replace(/[^\x20-\x7E]/g, "?"); }
+function pdfEsc(s) { return asciiOnly(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+function truncStr(s, n) { s = asciiOnly(s); return s.length > n ? s.slice(0, n - 1) + "..." : s; }
+function buildReportPdf(req) {
+  const pr = req.paramResults || {};
+  const selTests = (req.testSelSaved ? (req.testSel || []) : []);
+  const pages = [];
+  let cur = [], y = 790;
+  function newPage() { pages.push(cur.join("\n")); cur = []; y = 790; }
+  function cell(x, size, bold, str) { cur.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + y + " Tm (" + pdfEsc(str) + ") Tj ET"); }
+  function tline(x, size, bold, str, h) { if (y < 50) newPage(); cell(x, size, bold, str); y -= h || 12; }
+  function rowCells(c1, c2, c3, c4, bold) {
+    if (y < 50) newPage();
+    cell(50, 8, bold, truncStr(c1, 42));
+    cell(260, 8, bold, truncStr(c2, 24));
+    cell(380, 8, bold, truncStr(c3, 16));
+    cell(470, 8, bold, truncStr(c4, 16));
+    y -= 11;
+  }
+  function shead(t) { y -= 6; tline(50, 12, true, t, 16); }
+  tline(50, 16, true, "Test Request Report", 20);
+  tline(50, 9, false, "Generated: " + new Date().toLocaleString(), 16);
+  tline(50, 11, true, "Request #" + req.id + (req.style ? " - " + req.style : ""), 18);
+  const meta = [["Supplier", req.supplier], ["Assignee", req.assignee], ["Status", req.status], ["Test Plan", req.testPlan], ["Category", req.category], ["Market", req.market], ["Report Category", req.reportCategory], ["Report Needed by", req.reportNeededBy]];
+  meta.forEach(function (m) { if (m[1]) tline(50, 9, false, m[0] + ": " + m[1], 12); });
+  shead("Test Selection (saved)");
+  if (!selTests.length) tline(50, 9, false, "No saved test selection.", 12);
+  else TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).forEach(function (g) {
+    tline(50, 10, true, g.name + " (" + g.params + " parameters)", 13);
+    tline(58, 9, false, "Method: " + g.method, 12);
+  });
+  shead("Test Results");
+  let pass = 0, fail = 0, none = 0, entered = 0;
+  selTests.forEach(function (name) {
+    const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }];
+    tline(50, 11, true, name, 14);
+    rowCells("PARAMETER", "LIMIT", "RESULT", "CONCLUSION", true);
+    params.forEach(function (pa, i) {
+      const sv = pr[name + "::" + i] || {};
+      const conc = sv.conclusion || "None";
+      if (sv.result != null && String(sv.result).trim() !== "") entered++;
+      if (conc === "Pass") pass++; else if (conc === "Fail") fail++; else none++;
+      rowCells(pa.p, pa.limit, sv.result || "", conc, false);
+    });
+    y -= 4;
+  });
+  shead("Summary");
+  tline(50, 9, false, "Parameters with result entered: " + entered, 12);
+  tline(50, 10, true, "Pass: " + pass + "   Fail: " + fail + "   Not concluded: " + none, 14);
+  pages.push(cur.join("\n"));
+  const np = pages.length;
+  const kids = pages.map(function (_, i) { return (5 + 2 * i) + " 0 R"; }).join(" ");
+  const objs = [];
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = "<< /Type /Pages /Kids [" + kids + "] /Count " + np + " >>";
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  pages.forEach(function (content, i) {
+    objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>";
+    objs[6 + 2 * i] = "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream";
+  });
+  let buf = "%PDF-1.4\n";
+  const offs = [];
+  const total = 4 + 2 * np;
+  for (let i = 1; i <= total; i++) { offs[i] = buf.length; buf += i + " 0 obj\n" + objs[i] + "\nendobj\n"; }
+  const xref = buf.length;
+  buf += "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
+  for (let i = 1; i <= total; i++) buf += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+  buf += "trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  return new Blob([buf], { type: "application/pdf" });
+}
+function downloadReportPdf(req) {
+  const blob = buildReportPdf(req);
+  if (window.URL && window.URL.createObjectURL) {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "TestReport_" + req.id + ".pdf";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
+    toast("Report PDF downloaded.", "success");
+  } else {
+    toast("PDF download is not supported in this browser.", "");
+  }
+}
+
 function toast(msg, kind) {
   const root = document.getElementById("toastRoot");
   const el = document.createElement("div");
@@ -1373,7 +1463,7 @@ function autoConclusion(el) {
   if (!el.getAttribute || el.getAttribute("data-f") !== "result") return;
   const range = parseLimitRange(el.getAttribute("data-limit"));
   if (!range || String(el.value).trim() === "") return;
-  const v = parseFloat(el.value);
+  const v = parseFloat(String(el.value).replace(",", "."));
   if (isNaN(v)) return;
   const conc = v >= range[0] && v <= range[1] ? "Pass" : "Fail";
   const row = el.closest ? el.closest("tr") : null;
@@ -1402,6 +1492,9 @@ function persistEntryField(el) {
 }
 document.addEventListener("input", function (ev) { persistEntryField(ev.target); });
 document.addEventListener("change", function (ev) { persistEntryField(ev.target); });
+document.addEventListener("keyup", function (ev) {
+  if (ev.target && ev.target.getAttribute && ev.target.getAttribute("data-f") === "result") persistEntryField(ev.target);
+});
 
 document.addEventListener("click", function (ev) {
   const t = ev.target.closest("[data-action]");
@@ -1495,9 +1588,15 @@ document.addEventListener("click", function (ev) {
       }
       break;
     }
+    case "download-report": {
+      const req = getReq(state.detailId);
+      if (req) downloadReportPdf(req);
+      break;
+    }
     case "save-results": {
       const req = getReq(state.detailId);
       if (req) {
+        document.querySelectorAll('#main input[data-f="result"]').forEach(function (inp) { autoConclusion(inp); });
         const pr = {};
         const els = document.querySelectorAll("#main [data-pk]");
         for (let i = 0; i < els.length; i++) {

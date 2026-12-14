@@ -153,6 +153,10 @@ assert(dv.includes("CF Washing"), "selected test names listed in RESULTS");
 state.detailTab = "REPORTS";
 dv = viewDetail();
 assert(dv.includes("Report will cover only the <b>2</b>"), "REPORTS limits report to saved selection");
+assert(dv.includes("Download Report (PDF)"), "REPORTS shows PDF download button");
+const pdfBlob = buildReportPdf(draftReq);
+assert(pdfBlob && pdfBlob.size > 1000, "buildReportPdf produces a PDF blob (" + (pdfBlob && pdfBlob.size) + " bytes)");
+assert(pdfEsc("a(b)c").length === 7 && asciiOnly("x" + String.fromCharCode(0x2014) + "y") === "x-y", "PDF escaping helpers work");
 
 console.log("All smoke tests passed (" + state.requests.length + " requests).");
 
