@@ -1883,6 +1883,7 @@ function kebabMenu(r) {
   const items = [
     ["summary", "&#8505;", "Report Summary"],
     ["open", "&#128065;", "Open Test Request"],
+    ["pdf", "&#11015;", "Download Report (PDF)"],
     ["newtab", "&#8599;", "Open in New Tab"],
     ["trf", "&#128196;", "View TRF"],
     ["lab", "&#8645;", "Laboratory Interface"],
@@ -2322,11 +2323,13 @@ function viewDetail() {
         "</div>" +
         (selSaved && selTests.length
           ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Result Entry &mdash; enter results per parameter</div>' + stageFlow +
-            '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">' +
+            '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">' +
             '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
             "</div>" + entryBlocks +
-            '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>"
           : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
             '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>") +
@@ -3293,6 +3296,7 @@ document.addEventListener("click", function (ev) {
       const kid2 = Number(t.getAttribute("data-id"));
       state.kebabId = null;
       if (kopt === "summary" || kopt === "open") { state.view = "detail"; state.detailId = kid2; render(); break; }
+      if (kopt === "pdf") { const kreq = getReq(kid2); if (kreq) { downloadReportPdf(kreq); } else toast("Request not found", ""); break; }
       if (kopt === "related") { startWizard(); break; }
       if (kopt === "cancel") { confirmModal("Cancel Test Request", "Cancel request #" + kid2 + "? This cannot be undone.", "CANCEL", function () { toast("Request #" + kid2 + " cancelled (demo)", ""); render(); }); render(); break; }
       const labels = { newtab: "Opened in new tab (demo)", trf: "TRF download started (demo)", lab: "Laboratory Interface (demo)", tech: "Technical Report download started (demo)", master: "Master Report download started (demo)", issue: "Issue creation form (demo)", retest: "Retest request created (demo)", hold: "Request #" + kid2 + " put on hold (demo)" };
