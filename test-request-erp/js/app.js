@@ -580,146 +580,127 @@ function viewDetail() {
   if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
   if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
 
-  const labPhase = ["Received By Lab", "Started Testing", "Completed", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
-  if (labPhase) {
-    const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST SELECTION", "RESULTS", "REPORTS"];
-    if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "REQUEST";
-    const files = (r.packages || []).concat(r.documents || []).map(function (f) {
-      return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
-    }).join("");
-    const sections = {
-      "CONTACT": '<div class="section-block"><div class="section-title">Contacts</div><div class="summary-grid">' +
-        item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Garment Vendor", r.garmentVendor) +
-        item("Testing Lab", r.lab) + item("Lab Site", r.labSite) + item("Lab Contact", r.labContact) +
-        item("Lab Type", r.labType) + item("Service Level", r.serviceLevel) + "</div></div>",
-      "REQUEST": '<div class="section-block"><div class="section-title">Request Summary</div><div class="summary-grid">' +
-        item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Report Category", r.reportCategory) +
-        item("Sub-Brand", r.subBrand) + item("FA Code", r.faCode) + item("Market", r.market) +
-        item("Market Remarks", r.marketRemarks) + item("Test Type", r.testType) + item("Test Nature", r.testNature) +
-        item("Consumer Group", r.consumerGroup) + item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) +
-        "</div></div>" +
-        (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : ""),
-      "SAMPLE": '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
-        item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
-        item("Fabric Type", r.fabricType) + item("Fiber Content", r.fiberContent) + item("Fabric Purch. Wt.", r.fabricPurchWt) +
-        item("Fabric 3HL Wt.", r.fabric3hlWt) + item("Fabric Width", r.fabricWidth) + item("Finish Name/Look", r.finishName) +
-        item("Elongation (Declared)", r.elongation) + item("Modulus (Declared)", r.modulus) + item("Garment Vendor", r.garmentVendor) +
-        "</div></div>",
-      "TEST SETUP": (function () {
-        const sel = r.testSel || [];
-        const comp = r.testSetupComp || TEST_PKG_COMPONENTS[0];
-        const rows = TEST_GROUPS.map(function (g) {
-          const on = sel.indexOf(g.name) !== -1;
-          return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
-            '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
-            ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
-            "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
-        }).join("");
-        const compItems = TEST_PKG_COMPONENTS.map(function (c, i) {
-          return '<button class="drop-item" data-action="set-testsetup-component" data-value="' + esc(c) + '">' + (i + 1) + " - " + esc(c) + "</button>";
-        }).join("");
-        return '<div class="section-block"><div class="ts-head"><div>' +
-          '<div class="page-title" style="font-size:17px">Test Package #1</div>' +
-          '<div class="page-sub">' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
-          '<div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
-          (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
-          '<div class="drop-menu" id="testsetupCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div></div>" +
-          '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
-          rows + "</tbody></table></div></div>" +
-          '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
-          item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
-          item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
-          item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
-          "</div></div>" +
-          '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
-          item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
-          "</div>" +
-          (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>";
-      })(),
-      "TEST SELECTION": (function () {
-        const sel = r.testSel || [];
-        const rows = TEST_GROUPS.map(function (g) {
-          const on = sel.indexOf(g.name) !== -1;
-          return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
-            '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
-            ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
-            "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
-        }).join("");
-        const totalParams = TEST_GROUPS.filter(function (g) { return sel.indexOf(g.name) !== -1; })
-          .reduce(function (s, g) { return s + g.params; }, 0);
-        return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0]) + "</div>" +
-          '<div style="display:flex;gap:8px;margin:10px 0">' +
-          '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
-          '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="0">Clear All</button>' +
-          '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + TEST_GROUPS.length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
-          '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
-          rows + "</tbody></table></div></div>";
-      })(),
-      "RESULTS": '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
-        item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
-        "</div>" +
-        (r.status === "Completed"
-          ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
-          : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
-        "</div>" +
-        '<div class="section-block"><div class="section-title">History</div>' +
-        ((r.history || []).map(function (h) {
-          return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
-        }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>",
-      "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
-        (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
-        '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div></div>"
-    };
-    const tabBar = '<div class="detail-tabs">' + tabs.map(function (t) {
-      return '<button class="dtab' + (state.detailTab === t ? " active" : "") + '" data-action="detail-tab" data-value="' + t + '">' + t + "</button>";
-    }).join("") + "</div>";
-    return '<div class="detail-head"><div>' +
-      '<div class="page-title">Test Request #' + r.id + " " + chip(r.status) + "</div>" +
-      '<div class="page-sub">Division: <b>' + esc(r.division) + "</b> &middot; Program: <b>" + esc(r.program) + "</b> &middot; Created: " + esc(r.createdAt) + "</div>" +
-      timeline(r.status) + "</div>" +
-      '<div class="toolbar">' + actions.join("") + "</div></div>" +
-      tabBar + sections[state.detailTab];
-  }
-
+  actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
+  const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST SELECTION", "RESULTS", "REPORTS"];
+  const selTests = r.testSel || [];
+  const selSaved = !!r.testSelSaved;
+  const selParams = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; })
+    .reduce(function (s, g) { return s + g.params; }, 0);
+  const selTableRows = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).map(function (g) {
+    return "<tr><td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+  }).join("");
+  if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "REQUEST";
   const files = (r.packages || []).concat(r.documents || []).map(function (f) {
     return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
   }).join("");
-  const kebabHtml = '<span class="kebab-td" style="position:relative"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">\u22ee</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</span>";
-  actions.push(kebabHtml);
-  actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
-
+  const sections = {
+    "CONTACT": '<div class="section-block"><div class="section-title">Contacts</div><div class="summary-grid">' +
+      item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Garment Vendor", r.garmentVendor) +
+      item("Testing Lab", r.lab) + item("Lab Site", r.labSite) + item("Lab Contact", r.labContact) +
+      item("Lab Type", r.labType) + item("Service Level", r.serviceLevel) + "</div></div>",
+    "REQUEST": '<div class="section-block"><div class="section-title">Request Summary</div><div class="summary-grid">' +
+      item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Report Category", r.reportCategory) +
+      item("Sub-Brand", r.subBrand) + item("FA Code", r.faCode) + item("Market", r.market) +
+      item("Market Remarks", r.marketRemarks) + item("Test Type", r.testType) + item("Test Nature", r.testNature) +
+      item("Consumer Group", r.consumerGroup) + item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) +
+      "</div></div>" +
+      (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : ""),
+    "SAMPLE": '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
+      item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
+      item("Fabric Type", r.fabricType) + item("Fiber Content", r.fiberContent) + item("Fabric Purch. Wt.", r.fabricPurchWt) +
+      item("Fabric 3HL Wt.", r.fabric3hlWt) + item("Fabric Width", r.fabricWidth) + item("Finish Name/Look", r.finishName) +
+      item("Elongation (Declared)", r.elongation) + item("Modulus (Declared)", r.modulus) + item("Garment Vendor", r.garmentVendor) +
+      "</div></div>",
+    "TEST SETUP": (function () {
+      const sel = r.testSel || [];
+      const comp = r.testSetupComp || TEST_PKG_COMPONENTS[0];
+      const rows = TEST_GROUPS.map(function (g) {
+        const on = sel.indexOf(g.name) !== -1;
+        return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
+          '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
+          ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
+          "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+      }).join("");
+      const compItems = TEST_PKG_COMPONENTS.map(function (c, i) {
+        return '<button class="drop-item" data-action="set-testsetup-component" data-value="' + esc(c) + '">' + (i + 1) + " - " + esc(c) + "</button>";
+      }).join("");
+      return '<div class="section-block"><div class="ts-head"><div>' +
+        '<div class="page-title" style="font-size:17px">Test Package #1</div>' +
+        '<div class="page-sub">' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
+        (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
+        '<div class="drop-menu" id="testsetupCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div>" +
+        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>' +
+        (selSaved ? '<span class="doc-meta" style="color:var(--green)">&#10003; Saved</span>' : "") + "</div></div>" +
+        '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+        rows + "</tbody></table></div></div>" +
+        '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
+        item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
+        item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
+        item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
+        item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
+        "</div>" +
+        (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>";
+    })(),
+    "TEST SELECTION": (function () {
+      const sel = r.testSel || [];
+      const rows = TEST_GROUPS.map(function (g) {
+        const on = sel.indexOf(g.name) !== -1;
+        return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
+          '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
+          ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
+          "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+      }).join("");
+      const totalParams = TEST_GROUPS.filter(function (g) { return sel.indexOf(g.name) !== -1; })
+        .reduce(function (s, g) { return s + g.params; }, 0);
+      return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0]) + "</div>" +
+        '<div style="display:flex;gap:8px;margin:10px 0">' +
+        '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
+        '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="0">Clear All</button>' +
+        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>' +
+        (selSaved ? '<span class="doc-meta" style="align-self:center;color:var(--green)">&#10003; Saved' + (r.testSelSavedAt ? " &mdash; " + esc(r.testSelSavedAt) : "") + "</span>" : "") +
+        '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + TEST_GROUPS.length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
+        '<div class="doc-meta" style="margin-bottom:8px">Only the saved selection will be tested and included in the report.</div>' +
+        '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+        rows + "</tbody></table></div></div>";
+    })(),
+    "RESULTS": '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
+      item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
+      "</div>" +
+      (r.status === "Completed"
+        ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
+        : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
+      "</div>" +
+      (selSaved && selTests.length
+        ? '<div class="section-block"><div class="section-title">Selected Tests for Testing &amp; Reporting (' + selTests.length + " test groups &middot; " + selParams + " parameters)" + '</div>' +
+          '<div class="table-wrap"><table class="data"><thead><tr><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+          selTableRows + "</tbody></table></div>" +
+          '<div class="doc-meta" style="margin-top:8px">Only these saved tests will be tested and included in the report.</div></div>'
+        : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">No Test Selection Saved</div>' +
+          '<div class="doc-meta">Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>. Only saved tests will be tested and reported.</div></div>') +
+      '<div class="section-block"><div class="section-title">History</div>' +
+      ((r.history || []).map(function (h) {
+        return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
+      }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>",
+    "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
+      (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
+      '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div>" +
+      (selSaved && selTests.length
+        ? '<div class="doc-meta" style="margin-top:8px">&#128196; Report will cover only the <b>' + selTests.length + "</b> saved test group(s) &middot; " + selParams + " parameters.</div></div>"
+        : '<div class="doc-meta" style="margin-top:8px;color:var(--red)">&#9888; No saved test selection &mdash; open the TEST SELECTION tab and save before testing.</div></div>')
+  };
+  const tabBar = '<div class="detail-tabs">' + tabs.map(function (t) {
+    return '<button class="dtab' + (state.detailTab === t ? " active" : "") + '" data-action="detail-tab" data-value="' + t + '">' + t + "</button>";
+  }).join("") + "</div>";
   return '<div class="detail-head"><div>' +
     '<div class="page-title">Test Request #' + r.id + " " + chip(r.status) + "</div>" +
     '<div class="page-sub">Division: <b>' + esc(r.division) + "</b> &middot; Program: <b>" + esc(r.program) + "</b> &middot; Created: " + esc(r.createdAt) + "</div>" +
     timeline(r.status) + "</div>" +
     '<div class="toolbar">' + actions.join("") + "</div></div>" +
-    (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : "") +
-    '<div class="section-block"><div class="section-title">Request Summary</div><div class="summary-grid">' +
-    item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Report Category", r.reportCategory) +
-    item("Sub-Brand", r.subBrand) + item("FA Code", r.faCode) + item("Market", r.market) +
-    item("Market Remarks", r.marketRemarks) + item("Test Type", r.testType) + item("Test Nature", r.testNature) +
-    item("Consumer Group", r.consumerGroup) + item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) +
-    "</div></div>" +
-    '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
-    item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
-    item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
-    item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
-    "</div></div>" +
-    '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
-    item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
-    item("Fabric Type", r.fabricType) + item("Fiber Content", r.fiberContent) + item("Fabric Purch. Wt.", r.fabricPurchWt) +
-    item("Fabric 3HL Wt.", r.fabric3hlWt) + item("Fabric Width", r.fabricWidth) + item("Finish Name/Look", r.finishName) +
-    item("Elongation (Declared)", r.elongation) + item("Modulus (Declared)", r.modulus) + item("Garment Vendor", r.garmentVendor) +
-    "</div></div>" +
-    '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
-    item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
-    "</div>" +
-    (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>" +
-    (files ? '<div class="section-block"><div class="section-title">Attachments</div>' + files + "</div>" : "") +
-    '<div class="section-block"><div class="section-title">History</div>' +
-    ((r.history || []).map(function (h) {
-      return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
-    }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
+    tabBar + sections[state.detailTab];
+
 }
 
 function viewLab() {
@@ -1407,6 +1388,19 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
+    case "testsel-save": {
+      const req = getReq(state.detailId);
+      if (req) {
+        const sel = req.testSel || [];
+        if (!sel.length) { toast("Please select at least one test group before saving.", "error"); render(); break; }
+        req.testSelSaved = true;
+        req.testSelSavedAt = new Date().toLocaleString();
+        saveRequests();
+        toast("Test selection saved - only the selected " + sel.length + " test group(s) will be tested and reported.", "success");
+      }
+      render();
+      break;
+    }
     case "set-testsetup-component": {
       const req = getReq(state.detailId);
       if (req) {

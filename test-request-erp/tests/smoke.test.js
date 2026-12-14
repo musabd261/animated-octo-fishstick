@@ -116,6 +116,30 @@ assert(dv.includes("Test Selection &mdash; Bettany WB"), "TEST SELECTION tab ren
 assert(dv.includes("Select All") && dv.includes("Clear All"), "select/clear buttons present");
 assert((dv.match(/toggle-testsel/g) || []).length === 45, "45 test group checkboxes");
 assert(dv.includes("Selected: <b>0</b> of 45"), "selection count starts at 0");
+assert(dv.includes("Save Test Selection"), "Save Test Selection button present");
+
+state.detailId = 112524;
+state.detailTab = null;
+dv = viewDetail();
+assert(dv.includes(">TEST SELECTION</button>"), "TEST SELECTION tab appears for Draft requests too");
+assert(dv.includes("detail-tabs"), "Draft detail uses tabbed layout");
+state.detailTab = "RESULTS";
+dv = viewDetail();
+assert(dv.includes("No Test Selection Saved"), "RESULTS warns when selection not saved");
+state.detailTab = "REPORTS";
+dv = viewDetail();
+assert(dv.includes("No saved test selection"), "REPORTS warns when selection not saved");
+
+const draftReq = state.requests.find(r => r.id === 112524);
+draftReq.testSel = ["CF Washing", "Tensile Strength"];
+draftReq.testSelSaved = true;
+state.detailTab = "RESULTS";
+dv = viewDetail();
+assert(dv.includes("Selected Tests for Testing &amp; Reporting (2"), "RESULTS lists saved selected tests");
+assert(dv.includes("CF Washing"), "selected test names listed in RESULTS");
+state.detailTab = "REPORTS";
+dv = viewDetail();
+assert(dv.includes("Report will cover only the <b>2</b>"), "REPORTS limits report to saved selection");
 
 console.log("All smoke tests passed (" + state.requests.length + " requests).");
 
