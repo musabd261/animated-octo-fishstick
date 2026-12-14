@@ -699,7 +699,7 @@ function viewDetail() {
             '<td class="td-muted">' + esc(pa.rl || "N/A") + "</td>" +
             '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
             '<td style="text-align:center"><button class="clip-btn' + (saved.labNote ? " has" : "") + '" data-action="param-labnote" data-pk="' + esc(key) + '" title="Lab Notes">&#128206;</button></td>' +
-            '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" value="' + esc(saved.result || "") + '"></td>' +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" data-limit="' + esc(pa.limit || "") + '" value="' + esc(saved.result || "") + '"></td>' +
             '<td><select data-pk="' + esc(key) + '" data-f="conclusion">' +
               ["None", "Pass", "Fail"].map(function (c) { return '<option' + ((saved.conclusion || "None") === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
             "</select></td>" +
@@ -1363,6 +1363,32 @@ function fakeFile(kind) {
   return { name: pool[Math.floor(Math.random() * pool.length)], size: (Math.random() * 3 + 0.2).toFixed(1) + " MB" };
 }
 
+function parseLimitRange(limit) {
+  const m = String(limit || "").match(/-?\d+(?:\.\d+)?/g);
+  if (!m || m.length < 2) return null;
+  const a = parseFloat(m[0]), b = parseFloat(m[1]);
+  return isNaN(a) || isNaN(b) ? null : (a <= b ? [a, b] : [b, a]);
+}
+function autoConclusion(el) {
+  if (!el.getAttribute || el.getAttribute("data-f") !== "result") return;
+  const range = parseLimitRange(el.getAttribute("data-limit"));
+  if (!range || String(el.value).trim() === "") return;
+  const v = parseFloat(el.value);
+  if (isNaN(v)) return;
+  const conc = v >= range[0] && v <= range[1] ? "Pass" : "Fail";
+  const row = el.closest ? el.closest("tr") : null;
+  const sel = row ? row.querySelector('select[data-f="conclusion"]') : null;
+  if (sel) {
+    sel.value = conc;
+    sel.style.fontWeight = "700";
+    sel.style.color = conc === "Pass" ? "var(--green)" : "var(--red)";
+  }
+  const req = getReq(state.detailId);
+  if (req) {
+    const key = el.getAttribute("data-pk");
+    if (req.paramResults && req.paramResults[key]) req.paramResults[key].conclusion = conc;
+  }
+}
 function persistEntryField(el) {
   if (!el.getAttribute || !el.getAttribute("data-pk")) return;
   const req = getReq(state.detailId);
@@ -1371,6 +1397,7 @@ function persistEntryField(el) {
   req.paramResults = req.paramResults || {};
   req.paramResults[key] = req.paramResults[key] || {};
   req.paramResults[key][el.getAttribute("data-f")] = el.value;
+  autoConclusion(el);
   saveRequests();
 }
 document.addEventListener("input", function (ev) { persistEntryField(ev.target); });

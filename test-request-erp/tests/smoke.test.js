@@ -144,6 +144,9 @@ assert(dv.includes("Test Group: <b>CF Washing</b>"), "RESULTS entry block per se
 assert(dv.includes("TestPackages") && dv.includes("Method1: "), "RESULTS entry block shows TestPackages and Method1 lines");
 assert(dv.indexOf("Parameter Notes") < dv.indexOf("Lab Notes") && dv.indexOf("Lab Notes") < dv.indexOf("<th>Result</th>"), "RESULTS column order matches screenshot");
 assert(dv.includes("clip-btn"), "RESULTS Lab Notes paperclip column");
+assert(dv.includes("data-limit="), "RESULT input carries limit for auto Pass/Fail");
+assert(JSON.stringify(parseLimitRange("4.0 | 7.5 pH unit")) === "[4,7.5]", "parseLimitRange parses range limits");
+assert(parseLimitRange("N/A") === null && parseLimitRange("") === null, "parseLimitRange ignores non-range limits");
 assert(dv.includes("Save Results"), "Save Results button present");
 assert(dv.includes("Reference ID"), "entry table has Reference ID column");
 assert(dv.includes("CF Washing"), "selected test names listed in RESULTS");
