@@ -4,8 +4,173 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Test Request ERP — Global Standards</title>
-<style>
-:root{
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-circle">TS</div>
+      <h1>Test Request <span>ERP</span></h1>
+      <p>Global Standards · Laboratory Testing Management</p>
+    </div>
+    <ul class="login-features">
+      <li>সকল ডিভিশনের টেস্ট রিকোয়েস্ট ম্যানেজমেন্ট</li>
+      <li>৬-ধাপের নতুন রিকোয়েস্ট ফর্ম (Laboratory &amp; Testing)</li>
+      <li>স্ট্যাটাস ট্র্যাকিং ও ল্যাব ওয়ার্কফ্লো</li>
+      <li>ড্যাশবোর্ড ও Pass Rate রিপোর্ট</li>
+    </ul>
+    <form id="loginForm">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="admin" value="admin" required>
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="••••••••" value="admin123" required>
+      <div id="loginError" class="login-error" style="display:none">Wrong username or password!</div>
+      <button type="submit" class="btn btn-primary btn-block">লগইন করুন</button>
+    </form>
+    <div class="login-hint">ডেমো লগইন: <b>admin</b> / <b>admin123</b></div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="app" style="display:none">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-circle small">TS</div>
+      <div class="company">
+        <div class="company-name">LEVI STRAUSS &amp; CO.</div>
+        <div class="company-sub">Test Request Management</div>
+      </div>
+      <div class="divider-v"></div>
+      <div class="dropdown" id="divisionDrop">
+        <button class="drop-toggle" data-action="toggle-dropdown" data-target="divisionMenu">
+          <span class="drop-label">Division</span>
+          <strong id="divisionCurrent">Levi's</strong>
+          <span class="caret">▾</span>
+        </button>
+        <div class="drop-menu" id="divisionMenu" style="display:none">
+          <div class="drop-head">My Divisions</div>
+          <button class="drop-item" data-action="set-division" data-value="Levi's">Levi's</button>
+          <button class="drop-item" data-action="set-division" data-value="Dockers">Dockers</button>
+          <button class="drop-item" data-action="set-division" data-value="Beyond Yoga">Beyond Yoga</button>
+          <button class="drop-item" data-action="set-division" data-value="Signature by Levi Strauss">Signature by Levi Strauss</button>
+          <button class="drop-item" data-action="set-division" data-value="dENiZEN">dENiZEN</button>
+          <button class="drop-item" data-action="set-division" data-value="Competitor">Competitor</button>
+          <button class="drop-item" data-action="set-division" data-value="G-Star Raw">G-Star Raw</button>
+        </div>
+      </div>
+      <div class="dropdown" id="programDrop">
+        <button class="drop-toggle" data-action="toggle-dropdown" data-target="programMenu">
+          <span class="drop-label">Program</span>
+          <strong id="programCurrent">Global Standards</strong>
+          <span class="caret">▾</span>
+        </button>
+        <div class="drop-menu" id="programMenu" style="display:none">
+          <div class="drop-head">My Programs</div>
+          <button class="drop-item" data-action="set-program" data-value="Global Standards">Global Standards</button>
+          <button class="drop-item" data-action="set-program" data-value="Product Integrity">Product Integrity</button>
+          <button class="drop-item" data-action="set-program" data-value="Sandbox">Sandbox</button>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="dropdown">
+        <button class="btn btn-primary" data-action="toggle-dropdown" data-target="newMenu">+ NEW <span class="caret">▾</span></button>
+        <div class="drop-menu right" id="newMenu" style="display:none">
+          <button class="drop-item" data-action="goto-new">Test Request</button>
+          <button class="drop-item" data-action="goto-import">Schedule Import</button>
+        </div>
+      </div>
+      <div class="dropdown">
+        <button class="avatar-btn" data-action="toggle-dropdown" data-target="userMenu">A</button>
+        <div class="drop-menu right" id="userMenu" style="display:none">
+          <div class="drop-head">admin@lsco.com</div>
+          <button class="drop-item" data-action="goto-dashboard">Dashboard</button>
+          <button class="drop-item" data-action="logout">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Icon rail -->
+    <nav class="icon-rail" id="iconRail">
+      <button class="rail-btn" data-action="toggle-sidebar" data-view="menu" title="Menu"><span class="rail-ico">&#9776;</span></button>
+      <button class="rail-btn" data-action="goto-dashboard" data-view="dashboard" title="Dashboard"><span class="rail-ico">&#128202;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-approvals" data-view="approvals" title="Approvals"><span class="rail-ico">&#128203;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-reports" data-view="reports" title="Reports"><span class="rail-ico">&#128196;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-docs" data-view="docs" title="Documents"><span class="rail-ico">&#128193;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-list" data-view="list" title="Test Requests"><span class="rail-ico">&#128209;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-lab" data-view="lab" title="Laboratory"><span class="rail-ico">&#129514;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-contacts" data-view="contacts" title="Contacts"><span class="rail-ico">&#128101;</span></button>
+      <button class="rail-btn" data-action="goto-track" data-view="track" title="Track"><span class="rail-ico">&#128269;</span><span class="rail-badge">NEW</span></button>
+      <div class="rail-divider"></div>
+      <button class="rail-btn" data-action="goto-compliance" data-view="compliance" title="Compliance Records"><span class="rail-ico">&#128220;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-surveys" data-view="surveys" title="Surveys/Assessments"><span class="rail-ico">&#128221;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-shareddocs" data-view="shareddocs" title="Shared Documents"><span class="rail-ico">&#128462;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-orders" data-view="orders" title="Orders"><span class="rail-ico">&#129534;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-products" data-view="products" title="Products/Materials"><span class="rail-ico">&#128085;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-inventory" data-view="inventory" title="Inventory"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-suppliers" data-view="suppliers" title="Suppliers"><span class="rail-ico">&#127986;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-supplierusers" data-view="supplierusers" title="Supplier Users"><span class="rail-ico">&#129485;</span><span class="rail-badge">NEW</span></button>
+      <div class="rail-divider"></div>
+      <button class="rail-btn" data-action="goto-testpkg" data-view="testpkg" title="Test Package Search"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-notifications" data-view="notifications" title="Notifications and Messages"><span class="rail-ico">&#128276;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-partnerplan" data-view="partnerplan" title="Advanced Automation - Partner Plan"><span class="rail-ico">&#9889;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-protocols" data-view="protocols" title="G-Star Protocols"><span class="rail-ico">&#128213;</span><span class="rail-badge">NEW</span></button>
+    </nav>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-section">
+        <div class="sb-title">DIVISION</div>
+        <div class="sb-value" id="sbDivision">Levi's</div>
+      </div>
+      <div id="listFilters">
+        <div class="sb-section">
+          <div class="sb-title">STATUS</div>
+          <nav id="statusNav" class="sb-nav"></nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">DUE DATE</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="dueWeek">This Week</button>
+            <button class="sb-item" data-action="set-filter" data-filter="overdue">Overdue</button>
+          </nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">ISSUES</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="issues">Has Issues</button>
+          </nav>
+        </div>
+      </div>
+      <div id="moduleNav" style="display:none"></div>
+      <div class="sb-section">
+        <nav class="sb-nav">
+          <button class="sb-item" data-action="goto-dashboard">📊 Dashboard</button>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main id="main" class="main"></main>
+  </div>
+</div>
+
+<!-- Modal root -->
+<div id="modalRoot" class="modal-root" style="display:none"></div>
+<!-- Toast root -->
+<div id="toastRoot" class="toast-root"></div>
+
+
+
+
+<style>:root{
   --blue:#155799;
   --blue-dark:#0d3c6b;
   --blue-light:#eaf2f9;
@@ -282,172 +447,19 @@ table.data tbody tr:hover{background:#f8fafc}
 .stage-step.done .stage-dot{background:var(--green)}
 .stage-step.current .stage-dot{background:var(--blue)}
 
-</style>
-</head>
-<body>
-
-<!-- ================= LOGIN ================= -->
-<div id="loginScreen" class="login-screen">
-  <div class="login-card">
-    <div class="login-logo">
-      <div class="logo-circle">TS</div>
-      <h1>Test Request <span>ERP</span></h1>
-      <p>Global Standards · Laboratory Testing Management</p>
-    </div>
-    <ul class="login-features">
-      <li>সকল ডিভিশনের টেস্ট রিকোয়েস্ট ম্যানেজমেন্ট</li>
-      <li>৬-ধাপের নতুন রিকোয়েস্ট ফর্ম (Laboratory &amp; Testing)</li>
-      <li>স্ট্যাটাস ট্র্যাকিং ও ল্যাব ওয়ার্কফ্লো</li>
-      <li>ড্যাশবোর্ড ও Pass Rate রিপোর্ট</li>
-    </ul>
-    <form id="loginForm">
-      <label>Username</label>
-      <input type="text" id="loginUser" placeholder="admin" value="admin" required>
-      <label>Password</label>
-      <input type="password" id="loginPass" placeholder="••••••••" value="admin123" required>
-      <div id="loginError" class="login-error" style="display:none">Wrong username or password!</div>
-      <button type="submit" class="btn btn-primary btn-block">লগইন করুন</button>
-    </form>
-    <div class="login-hint">ডেমো লগইন: <b>admin</b> / <b>admin123</b></div>
-  </div>
-</div>
-
-<!-- ================= APP ================= -->
-<div id="app" class="app" style="display:none">
-
-  <!-- Topbar -->
-  <header class="topbar">
-    <div class="topbar-left">
-      <div class="logo-circle small">TS</div>
-      <div class="company">
-        <div class="company-name">LEVI STRAUSS &amp; CO.</div>
-        <div class="company-sub">Test Request Management</div>
-      </div>
-      <div class="divider-v"></div>
-      <div class="dropdown" id="divisionDrop">
-        <button class="drop-toggle" data-action="toggle-dropdown" data-target="divisionMenu">
-          <span class="drop-label">Division</span>
-          <strong id="divisionCurrent">Levi's</strong>
-          <span class="caret">▾</span>
-        </button>
-        <div class="drop-menu" id="divisionMenu" style="display:none">
-          <div class="drop-head">My Divisions</div>
-          <button class="drop-item" data-action="set-division" data-value="Levi's">Levi's</button>
-          <button class="drop-item" data-action="set-division" data-value="Dockers">Dockers</button>
-          <button class="drop-item" data-action="set-division" data-value="Beyond Yoga">Beyond Yoga</button>
-          <button class="drop-item" data-action="set-division" data-value="Signature by Levi Strauss">Signature by Levi Strauss</button>
-          <button class="drop-item" data-action="set-division" data-value="dENiZEN">dENiZEN</button>
-          <button class="drop-item" data-action="set-division" data-value="Competitor">Competitor</button>
-          <button class="drop-item" data-action="set-division" data-value="G-Star Raw">G-Star Raw</button>
-        </div>
-      </div>
-      <div class="dropdown" id="programDrop">
-        <button class="drop-toggle" data-action="toggle-dropdown" data-target="programMenu">
-          <span class="drop-label">Program</span>
-          <strong id="programCurrent">Global Standards</strong>
-          <span class="caret">▾</span>
-        </button>
-        <div class="drop-menu" id="programMenu" style="display:none">
-          <div class="drop-head">My Programs</div>
-          <button class="drop-item" data-action="set-program" data-value="Global Standards">Global Standards</button>
-          <button class="drop-item" data-action="set-program" data-value="Product Integrity">Product Integrity</button>
-          <button class="drop-item" data-action="set-program" data-value="Sandbox">Sandbox</button>
-        </div>
-      </div>
-    </div>
-    <div class="topbar-right">
-      <div class="dropdown">
-        <button class="btn btn-primary" data-action="toggle-dropdown" data-target="newMenu">+ NEW <span class="caret">▾</span></button>
-        <div class="drop-menu right" id="newMenu" style="display:none">
-          <button class="drop-item" data-action="goto-new">Test Request</button>
-          <button class="drop-item" data-action="goto-import">Schedule Import</button>
-        </div>
-      </div>
-      <div class="dropdown">
-        <button class="avatar-btn" data-action="toggle-dropdown" data-target="userMenu">A</button>
-        <div class="drop-menu right" id="userMenu" style="display:none">
-          <div class="drop-head">admin@lsco.com</div>
-          <button class="drop-item" data-action="goto-dashboard">Dashboard</button>
-          <button class="drop-item" data-action="logout">Sign Out</button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <div class="layout">
-    <!-- Icon rail -->
-    <nav class="icon-rail" id="iconRail">
-      <button class="rail-btn" data-action="toggle-sidebar" data-view="menu" title="Menu"><span class="rail-ico">&#9776;</span></button>
-      <button class="rail-btn" data-action="goto-dashboard" data-view="dashboard" title="Dashboard"><span class="rail-ico">&#128202;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-approvals" data-view="approvals" title="Approvals"><span class="rail-ico">&#128203;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-reports" data-view="reports" title="Reports"><span class="rail-ico">&#128196;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-docs" data-view="docs" title="Documents"><span class="rail-ico">&#128193;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-list" data-view="list" title="Test Requests"><span class="rail-ico">&#128209;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-lab" data-view="lab" title="Laboratory"><span class="rail-ico">&#129514;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-contacts" data-view="contacts" title="Contacts"><span class="rail-ico">&#128101;</span></button>
-      <button class="rail-btn" data-action="goto-track" data-view="track" title="Track"><span class="rail-ico">&#128269;</span><span class="rail-badge">NEW</span></button>
-      <div class="rail-divider"></div>
-      <button class="rail-btn" data-action="goto-compliance" data-view="compliance" title="Compliance Records"><span class="rail-ico">&#128220;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-surveys" data-view="surveys" title="Surveys/Assessments"><span class="rail-ico">&#128221;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-shareddocs" data-view="shareddocs" title="Shared Documents"><span class="rail-ico">&#128462;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-orders" data-view="orders" title="Orders"><span class="rail-ico">&#129534;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-products" data-view="products" title="Products/Materials"><span class="rail-ico">&#128085;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-inventory" data-view="inventory" title="Inventory"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-suppliers" data-view="suppliers" title="Suppliers"><span class="rail-ico">&#127986;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-supplierusers" data-view="supplierusers" title="Supplier Users"><span class="rail-ico">&#129485;</span><span class="rail-badge">NEW</span></button>
-      <div class="rail-divider"></div>
-      <button class="rail-btn" data-action="goto-testpkg" data-view="testpkg" title="Test Package Search"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-notifications" data-view="notifications" title="Notifications and Messages"><span class="rail-ico">&#128276;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-partnerplan" data-view="partnerplan" title="Advanced Automation - Partner Plan"><span class="rail-ico">&#9889;</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-protocols" data-view="protocols" title="G-Star Protocols"><span class="rail-ico">&#128213;</span><span class="rail-badge">NEW</span></button>
-    </nav>
-
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="sb-section">
-        <div class="sb-title">DIVISION</div>
-        <div class="sb-value" id="sbDivision">Levi's</div>
-      </div>
-      <div id="listFilters">
-        <div class="sb-section">
-          <div class="sb-title">STATUS</div>
-          <nav id="statusNav" class="sb-nav"></nav>
-        </div>
-        <div class="sb-section">
-          <div class="sb-title">DUE DATE</div>
-          <nav class="sb-nav">
-            <button class="sb-item" data-action="set-filter" data-filter="dueWeek">This Week</button>
-            <button class="sb-item" data-action="set-filter" data-filter="overdue">Overdue</button>
-          </nav>
-        </div>
-        <div class="sb-section">
-          <div class="sb-title">ISSUES</div>
-          <nav class="sb-nav">
-            <button class="sb-item" data-action="set-filter" data-filter="issues">Has Issues</button>
-          </nav>
-        </div>
-      </div>
-      <div id="moduleNav" style="display:none"></div>
-      <div class="sb-section">
-        <nav class="sb-nav">
-          <button class="sb-item" data-action="goto-dashboard">📊 Dashboard</button>
-        </nav>
-      </div>
-    </aside>
-
-    <!-- Main -->
-    <main id="main" class="main"></main>
-  </div>
-</div>
-
-<!-- Modal root -->
-<div id="modalRoot" class="modal-root" style="display:none"></div>
-<!-- Toast root -->
-<div id="toastRoot" class="toast-root"></div>
-
-
-<script>
-/* Test Request ERP — constants, dropdown options and seed data. */
+/* Test Result Entry group blocks (Test Group / TestPackages / Method) */
+.entry-group{padding:0;overflow:hidden}
+.entry-group .tg-bar{background:#dcdcdc;color:#222;font-size:13.5px;padding:9px 14px;border-bottom:1px solid var(--border)}
+.entry-group .tp-box{background:#f7f7f7;margin:10px 14px 0;border:1px solid var(--border);border-radius:6px;padding:8px 12px}
+.entry-group .tp-label{font-size:12px;font-weight:600;color:#444;margin-bottom:4px}
+.entry-group .tp-line{display:flex;gap:8px;align-items:baseline;font-size:12.5px;color:#333;line-height:1.5}
+.entry-group .tp-bullet{width:7px;height:7px;border-radius:50%;background:var(--blue);flex:none;align-self:center}
+.entry-group .method-line{font-size:12.5px;color:#333;padding:10px 14px 0}
+.entry-group .table-wrap{margin-top:8px}
+.clip-btn{background:none;border:none;cursor:pointer;font-size:14px;color:var(--gray);padding:2px 6px;border-radius:4px}
+.clip-btn:hover{background:var(--blue-light)}
+.clip-btn.has{color:var(--blue-dark);font-weight:700}
+</style><script>/* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
 const LS_SESSION_KEY = "tre_session_v1";
@@ -980,10 +992,7 @@ const TEST_GROUPS = [
   { name: "Tear Strength", params: 10, method: "ASTM D1424 (modified)" },
   { name: "Tensile Strength", params: 10, method: "ASTM D5034 (modified)" }
 ];
-
-</script>
-<script>
-/* Test Request ERP — Levi's test package parameters (Test Group → Parameter rows). */
+</script><script>/* Test Request ERP — Levi's test package parameters (Test Group → Parameter rows). */
 
 const TEST_PARAMS = {
   "Launder Condition": [
@@ -1587,10 +1596,7 @@ const TEST_PARAMS = {
     { p: "n-Pentyl-isopentylphthalate (nPIPP)", ref: "776297-69-9", cond: "<=", limit: "500 ppm", rl: "50" },
   ],
 };
-
-</script>
-<script>
-/* Test Request ERP — rendering and interaction logic. */
+</script><script>/* Test Request ERP — rendering and interaction logic. */
 
 function filteredRequests() {
   let rows = state.requests.filter(function (r) { return r.division === state.division; });
@@ -2279,25 +2285,30 @@ function viewDetail() {
         const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "manual", limit: "-", rl: "N/A" }];
         return { name: name, method: g.method, params: params };
       });
-      const entryBlocks = groupsForEntry.map(function (g) {
+      const entryBlocks = groupsForEntry.map(function (g, gi) {
         const rows = g.params.map(function (pa, i) {
           const key = g.name + "::" + i;
           const saved = pr[key] || {};
           return "<tr>" +
-            "<td>" + esc(pa.p) + "</td>" +
-            '<td class="td-muted">' + esc(pa.ref) + "</td>" +
-            '<td class="td-muted">' + esc(pa.cond) + "</td>" +
-            '<td class="td-muted">' + esc(pa.limit) + "</td>" +
-            '<td class="td-muted">' + esc(pa.rl) + "</td>" +
+            "<td><b>" + esc(pa.p) + "</b></td>" +
+            '<td class="td-muted">' + esc(pa.ref || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.cond || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.limit || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.rl || "N/A") + "</td>" +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
+            '<td style="text-align:center"><button class="clip-btn' + (saved.labNote ? " has" : "") + '" data-action="param-labnote" data-pk="' + esc(key) + '" title="Lab Notes">&#128206;</button></td>' +
             '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" value="' + esc(saved.result || "") + '"></td>' +
             '<td><select data-pk="' + esc(key) + '" data-f="conclusion">' +
               ["None", "Pass", "Fail"].map(function (c) { return '<option' + ((saved.conclusion || "None") === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
             "</select></td>" +
-            '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
             "</tr>";
         }).join("");
-        return '<div class="section-block"><div class="section-title">' + esc(g.name) + " &mdash; " + esc(g.method) + " (" + g.params.length + " parameters)</div>" +
-          '<div class="table-wrap"><table class="data entry-table"><thead><tr><th>Parameter</th><th>Reference ID</th><th>Condition</th><th>Limit</th><th>RL</th><th>Result</th><th>Conclusion</th><th>Parameter Notes</th></tr></thead><tbody>' +
+        return '<div class="section-block entry-group">' +
+          '<div class="tg-bar">Test Group: <b>' + esc(g.name) + "</b></div>" +
+          '<div class="tp-box"><div class="tp-label">TestPackages</div>' +
+          '<div class="tp-line"><span class="tp-bullet"></span>' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
+          '<div class="method-line">Method' + (gi + 1) + ": " + esc(g.method) + "</div>" +
+          '<div class="table-wrap"><table class="data entry-table"><thead><tr><th>Parameter</th><th>Reference ID</th><th>Condition</th><th>Limit</th><th>RL</th><th>Parameter Notes</th><th>Lab Notes</th><th>Result</th><th>Conclusion</th></tr></thead><tbody>' +
           rows + "</tbody></table></div></div>";
       }).join("");
       return '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
@@ -3039,6 +3050,22 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
+    case "param-labnote": {
+      const req = getReq(state.detailId);
+      const pk = t.getAttribute("data-pk");
+      if (req && pk) {
+        const cur = (req.paramResults && req.paramResults[pk] && req.paramResults[pk].labNote) || "";
+        const v = window.prompt("Lab note for this parameter:", cur);
+        if (v !== null) {
+          req.paramResults = req.paramResults || {};
+          req.paramResults[pk] = req.paramResults[pk] || {};
+          req.paramResults[pk].labNote = v;
+          saveRequests();
+          render();
+        }
+      }
+      break;
+    }
     case "save-results": {
       const req = getReq(state.detailId);
       if (req) {
@@ -3315,7 +3342,4 @@ document.addEventListener("submit", function (ev) {
     render();
   }
 })();
-
-</script>
-</body>
-</html>
+</script></body></html>

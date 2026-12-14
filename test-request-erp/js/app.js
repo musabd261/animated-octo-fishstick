@@ -687,25 +687,30 @@ function viewDetail() {
         const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "manual", limit: "-", rl: "N/A" }];
         return { name: name, method: g.method, params: params };
       });
-      const entryBlocks = groupsForEntry.map(function (g) {
+      const entryBlocks = groupsForEntry.map(function (g, gi) {
         const rows = g.params.map(function (pa, i) {
           const key = g.name + "::" + i;
           const saved = pr[key] || {};
           return "<tr>" +
-            "<td>" + esc(pa.p) + "</td>" +
-            '<td class="td-muted">' + esc(pa.ref) + "</td>" +
-            '<td class="td-muted">' + esc(pa.cond) + "</td>" +
-            '<td class="td-muted">' + esc(pa.limit) + "</td>" +
-            '<td class="td-muted">' + esc(pa.rl) + "</td>" +
+            "<td><b>" + esc(pa.p) + "</b></td>" +
+            '<td class="td-muted">' + esc(pa.ref || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.cond || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.limit || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.rl || "N/A") + "</td>" +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
+            '<td style="text-align:center"><button class="clip-btn' + (saved.labNote ? " has" : "") + '" data-action="param-labnote" data-pk="' + esc(key) + '" title="Lab Notes">&#128206;</button></td>' +
             '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" value="' + esc(saved.result || "") + '"></td>' +
             '<td><select data-pk="' + esc(key) + '" data-f="conclusion">' +
               ["None", "Pass", "Fail"].map(function (c) { return '<option' + ((saved.conclusion || "None") === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
             "</select></td>" +
-            '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
             "</tr>";
         }).join("");
-        return '<div class="section-block"><div class="section-title">' + esc(g.name) + " &mdash; " + esc(g.method) + " (" + g.params.length + " parameters)</div>" +
-          '<div class="table-wrap"><table class="data entry-table"><thead><tr><th>Parameter</th><th>Reference ID</th><th>Condition</th><th>Limit</th><th>RL</th><th>Result</th><th>Conclusion</th><th>Parameter Notes</th></tr></thead><tbody>' +
+        return '<div class="section-block entry-group">' +
+          '<div class="tg-bar">Test Group: <b>' + esc(g.name) + "</b></div>" +
+          '<div class="tp-box"><div class="tp-label">TestPackages</div>' +
+          '<div class="tp-line"><span class="tp-bullet"></span>' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
+          '<div class="method-line">Method' + (gi + 1) + ": " + esc(g.method) + "</div>" +
+          '<div class="table-wrap"><table class="data entry-table"><thead><tr><th>Parameter</th><th>Reference ID</th><th>Condition</th><th>Limit</th><th>RL</th><th>Parameter Notes</th><th>Lab Notes</th><th>Result</th><th>Conclusion</th></tr></thead><tbody>' +
           rows + "</tbody></table></div></div>";
       }).join("");
       return '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
@@ -1447,6 +1452,22 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
+    case "param-labnote": {
+      const req = getReq(state.detailId);
+      const pk = t.getAttribute("data-pk");
+      if (req && pk) {
+        const cur = (req.paramResults && req.paramResults[pk] && req.paramResults[pk].labNote) || "";
+        const v = window.prompt("Lab note for this parameter:", cur);
+        if (v !== null) {
+          req.paramResults = req.paramResults || {};
+          req.paramResults[pk] = req.paramResults[pk] || {};
+          req.paramResults[pk].labNote = v;
+          saveRequests();
+          render();
+        }
+      }
+      break;
+    }
     case "save-results": {
       const req = getReq(state.detailId);
       if (req) {
