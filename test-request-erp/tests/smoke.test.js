@@ -112,6 +112,10 @@ assert(dv.includes("Lab Contact"), "CONTACT tab renders lab contact");
 
 state.detailTab = "TEST SELECTION";
 dv = viewDetail();
+assert(dv.includes("Test Selection Locked"), "TEST SELECTION locked before Started Testing");
+assert(dv.includes("stage-flow"), "stage flow shown on locked selection");
+advance(112574, "Started Testing");
+dv = viewDetail();
 assert(dv.includes("Test Selection &mdash; Bettany WB"), "TEST SELECTION tab renders with component");
 assert(dv.includes("Select All") && dv.includes("Clear All"), "select/clear buttons present");
 assert((dv.match(/toggle-testsel/g) || []).length === 45, "45 test group checkboxes");
@@ -125,7 +129,7 @@ assert(dv.includes(">TEST SELECTION</button>"), "TEST SELECTION tab appears for 
 assert(dv.includes("detail-tabs"), "Draft detail uses tabbed layout");
 state.detailTab = "RESULTS";
 dv = viewDetail();
-assert(dv.includes("No Test Selection Saved"), "RESULTS warns when selection not saved");
+assert(dv.includes("Test Result Entry Locked"), "RESULTS entry locked until selection saved");
 state.detailTab = "REPORTS";
 dv = viewDetail();
 assert(dv.includes("No saved test selection"), "REPORTS warns when selection not saved");
@@ -135,7 +139,7 @@ draftReq.testSel = ["CF Washing", "Tensile Strength"];
 draftReq.testSelSaved = true;
 state.detailTab = "RESULTS";
 dv = viewDetail();
-assert(dv.includes("Test Entry &mdash; enter results per parameter"), "RESULTS shows test entry area");
+assert(dv.includes("Test Result Entry &mdash; enter results per parameter"), "RESULTS shows test entry area");
 assert(dv.includes("CF Washing &mdash;"), "RESULTS entry block per selected test group");
 assert(dv.includes("Save Results"), "Save Results button present");
 assert(dv.includes("Reference ID"), "entry table has Reference ID column");

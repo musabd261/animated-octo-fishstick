@@ -584,6 +584,15 @@ function viewDetail() {
   const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST SELECTION", "RESULTS", "REPORTS"];
   const selTests = r.testSel || [];
   const selSaved = !!r.testSelSaved;
+  const started = ["Started Testing", "Completed", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
+  const stageStep = r.resultsSavedAt ? 4 : selSaved ? 3 : started ? 2 : r.status === "Received By Lab" ? 1 : 0;
+  const stageFlow = (function () {
+    const stages = ["Lab Received", "Started Testing", "Test Selection", "Test Result Entry"];
+    return '<div class="stage-flow">' + stages.map(function (s, i) {
+      const cls = i < stageStep ? " done" : i === stageStep && stageStep < 4 ? " current" : "";
+      return '<div class="stage-step' + cls + '"><span class="stage-dot">' + (i < stageStep ? "&#10003;" : i + 1) + '</span><span>' + s + "</span></div>";
+    }).join("") + "</div>";
+  })();
   const selParams = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; })
     .reduce(function (s, g) { return s + g.params; }, 0);
   const selTableRows = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).map(function (g) {
@@ -617,7 +626,7 @@ function viewDetail() {
       const rows = TEST_GROUPS.map(function (g) {
         const on = sel.indexOf(g.name) !== -1;
         return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
-          '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
+          '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") + (started ? "" : " disabled") +
           ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
           "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
       }).join("");
@@ -630,7 +639,9 @@ function viewDetail() {
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
         (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
         '<div class="drop-menu" id="testsetupCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div>" +
-        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>' +
+        (started
+          ? '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>'
+          : '<span class="doc-meta" style="color:var(--red)">&#128274; Selection opens after Started Testing</span>') +
         (selSaved ? '<span class="doc-meta" style="color:var(--green)">&#10003; Saved</span>' : "") + "</div></div>" +
         '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
         rows + "</tbody></table></div></div>" +
@@ -644,7 +655,10 @@ function viewDetail() {
         "</div>" +
         (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>";
     })(),
-    "TEST SELECTION": (function () {
+    "TEST SELECTION": !started
+      ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Selection Locked</div>' +
+        '<div class="doc-meta">Test Selection will open after the lab starts testing. Click <b>Start Testing</b> once the sample is received and testing begins.</div>' + stageFlow + "</div>"
+      : (function () {
       const sel = r.testSel || [];
       const rows = TEST_GROUPS.map(function (g) {
         const on = sel.indexOf(g.name) !== -1;
@@ -665,7 +679,7 @@ function viewDetail() {
         '<div class="doc-meta" style="margin-bottom:8px">Only the saved selection will be tested and included in the report.</div>' +
         '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
         rows + "</tbody></table></div></div>";
-    })(),
+      })(),
     "RESULTS": (function () {
       const pr = r.paramResults || {};
       const groupsForEntry = selTests.map(function (name) {
@@ -702,15 +716,15 @@ function viewDetail() {
           : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
         "</div>" +
         (selSaved && selTests.length
-          ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Entry &mdash; enter results per parameter</div>' +
+          ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Result Entry &mdash; enter results per parameter</div>' + stageFlow +
             '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">' +
             '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
             "</div>" + entryBlocks +
             '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>"
-          : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">No Test Selection Saved</div>' +
-            '<div class="doc-meta">Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>. Only saved tests will be tested and reported.</div></div>') +
+          : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
+            '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>") +
         '<div class="section-block"><div class="section-title">History</div>' +
         ((r.history || []).map(function (h) {
           return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
