@@ -1,6 +1,7 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
+const APP_VERSION = "1.3.0";
 const LS_SESSION_KEY = "tre_session_v1";
 
 const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reopened","Expiration Alert"];

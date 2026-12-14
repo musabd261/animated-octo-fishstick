@@ -1971,6 +1971,7 @@ document.addEventListener("submit", function (ev) {
     }
   }
   loadRequests();
+  document.querySelectorAll(".app-version").forEach(function (el) { el.textContent = "Version " + APP_VERSION; });
   if (localStorage.getItem(LS_SESSION_KEY) === "admin") {
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
