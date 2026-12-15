@@ -1,7 +1,28 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.4.0";
+
+/* ===== Super Admin Field Manager =====
+   fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
+   hidden: { sectionKey: { label: 1 } }  |  custom: { sectionKey: [{ id, label }] }
+   known:  { sectionKey: { label: 1 } }  (discovered field labels for the manager list) */
+const LS_FIELD_KEY = "tre_fieldcfg_v1";
+let fieldCfg = (function () {
+  try {
+    const raw = localStorage.getItem(LS_FIELD_KEY);
+    if (raw) { const c = JSON.parse(raw); return { hidden: c.hidden || {}, custom: c.custom || {}, known: c.known || {} }; }
+  } catch (e) {}
+  return { hidden: {}, custom: {}, known: {} };
+})();
+function saveFieldCfg() { try { localStorage.setItem(LS_FIELD_KEY, JSON.stringify(fieldCfg)); } catch (e) {} }
+function normLb(s) { return (s || "").replace(/\s+/g, " ").replace(/\s*\*+\s*$/, "").trim(); }
+function fieldHidden(sec, label) { const h = fieldCfg.hidden[sec]; return !!(h && h[normLb(label)]); }
+const REPORT_SECTIONS = {
+  rep_contact: { title: "Report — APPLICANT CONTACT", fields: ["FULL NAME", "COMPANY", "EMAIL", "PHONE NUMBER", "ADDRESS LINE 1", "ADDRESS LINE 2", "CITY", "STATE/PROVINCE/TERRITORY", "POSTAL CODE", "COUNTRY", "LATITUDE", "LONGITUDE", "REGION"] },
+  rep_sample: { title: "Report — SAMPLE INFORMATION", fields: ["SUPPLIER", "ASSIGNEE", "MILL STYLE / SAMPLE STYLE", "REPORT CATEGORY", "SUB-BRAND", "FULL TEST", "FA CODE", "MARKET", "MARKET REMARKS", "TEST TYPE", "TEST NATURE", "CONSUMER GROUP", "FABRIC TYPE", "FABRIC PURCH. WT. (DECLARED)", "FABRIC 3HL WT. (DECLARED)", "FIBER CONTENT", "ELONGATION (DECLARED)", "MODULUS (DECLARED)", "GARMENT VENDOR", "FINISH NAME/LOOK NAME", "FABRIC WIDTH (DECLARED)", "PRODUCT CODE", "FFC (5 DIGIT)/LOOK CODE", "COLOR NAME", "GARMENT FINISH CATEGORY", "GARMENT FINISH DETAIL", "SEASON", "PO NUMBER", "PO QUANTITY", "END USE", "# OF SAMPLES", "SIZE", "MANUFACTURE DATE", "FABRIC FINISH", "DYEING METHOD", "DYE TYPE", "WEAVE TYPE", "ENDS/WALES", "PICKS/COURSES", "YARN COUNT (SIZE) WARP", "YARN COUNT (SIZE) WEFT", "YARN TYPE", "NOMINATED SUPPLIER", "SUPPLIER TYPE", "SUPPLIER TYPE REMARKS", "RECYCLED MATERIALS", "RECYCLED MATERIALS REMARKS", "PRODUCT CATEGORY/TYPE", "VENDOR SOURCED SUNDRY/FABRIC", "VENDORS SOURCED SUNDRY/FABRIC", "CPSC********TYPE", "DESCRIPTION", "REMARKS", "SUNDRY REFERENCE CODE", "SUNDRY ITEM LOCATION", "AWB#", "COURIER", "AWB DATE RECEIVED", "LAUNDER CONDITION EXCEPTION"] },
+  rep_lab: { title: "Report — LABORATORY", fields: ["TESTING LAB", "TESTING LAB SITE", "REPORT NEEDED BY", "LAB SERVICE LEVEL", "LAB CONTACT/EMAIL (EXTERNAL)", "LAB CONTACT/EMAIL (INTERNAL)", "DATE OF TESTING", "RECEIVED BY DATE", "RELATED LAB REPORT"] }
+};
 const LS_SESSION_KEY = "tre_session_v1";
 
 const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reopened","Expiration Alert"];

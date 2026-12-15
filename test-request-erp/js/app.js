@@ -188,10 +188,122 @@ function buildRequestFromWizard(d, status) {
     certificates: d.certificates,
     packages: d.packages,
     documents: d.documents,
+    customData: (function () { const o = {}; Object.keys(d || {}).forEach(function (k) { if (k.indexOf("cf_") === 0) o[k] = d[k]; }); return o; })(),
     issues: "",
     createdAt: new Date().toISOString().slice(0, 10),
     history: [{ at: new Date().toLocaleString(), action: status === "Draft" ? "Created as Draft" : "Created and Submitted" }]
   };
+}
+
+function isSuperAdmin() { return localStorage.getItem(LS_SESSION_KEY) === "superadmin"; }
+
+function syncFieldMgrNav() {
+  const el = document.getElementById("fieldMgrSection");
+  if (el) el.style.display = isSuperAdmin() ? "block" : "none";
+}
+
+function discoverWizardFields() {
+  const oldW = state.wizard;
+  [0, 1, 2, 3, 4, 5].forEach(function (i) {
+    try {
+      state.wizard = { step: i, tab: "REQUEST", data: { division: DIVISIONS[0], program: PROGRAMS[0], certificates: [], packages: [], documents: [] }, errors: {} };
+      const html = viewWizard();
+      const known = fieldCfg.known["w" + i] || {};
+      const re = /<label>([^<]+)</g; let m;
+      while ((m = re.exec(html))) { const lb = normLb(m[1]); if (lb) known[lb] = 1; }
+      fieldCfg.known["w" + i] = known;
+    } catch (e) {}
+  });
+  state.wizard = oldW;
+  saveFieldCfg();
+}
+
+function postProcessWizardFields() {
+  if (!state.wizard) return;
+  const sec = "w" + state.wizard.step;
+  const main = document.getElementById("main");
+  if (!main || !main.querySelectorAll) return;
+  const known = fieldCfg.known[sec] || {};
+  let allFields = main.querySelectorAll(".field");
+  Array.prototype.forEach.call(allFields, function (el) {
+    const lab = el.querySelector("label");
+    if (!lab) return;
+    const lb = normLb(lab.textContent);
+    if (lb) known[lb] = 1;
+  });
+  fieldCfg.known[sec] = known;
+  saveFieldCfg();
+  Array.prototype.forEach.call(allFields, function (el) {
+    const lab = el.querySelector("label");
+    if (!lab) return;
+    if (fieldHidden(sec, lab.textContent)) el.parentNode.removeChild(el);
+  });
+  const customs = fieldCfg.custom[sec] || [];
+  if (customs.length) {
+    let grid = null;
+    Array.prototype.forEach.call(main.querySelectorAll(".form-grid"), function (g) { grid = g; });
+    if (!grid) {
+      const wb = main.querySelector(".wizard-body");
+      if (wb) {
+        const sb = document.createElement("div");
+        sb.className = "section-block";
+        sb.innerHTML = '<div class="section-title">Custom Fields</div><div class="form-grid"></div>';
+        wb.appendChild(sb);
+        grid = sb.querySelector(".form-grid");
+      }
+    }
+    if (grid) {
+      const d = state.wizard.data || {};
+      customs.forEach(function (cf) {
+        const div = document.createElement("div");
+        div.className = "field";
+        const lab = document.createElement("label");
+        lab.textContent = cf.label;
+        const inpEl = document.createElement("input");
+        inpEl.setAttribute("data-bind", "cf_" + cf.id);
+        inpEl.value = d["cf_" + cf.id] || "";
+        div.appendChild(lab);
+        div.appendChild(inpEl);
+        grid.appendChild(div);
+      });
+    }
+  }
+}
+
+function viewFieldMgr() {
+  if (!isSuperAdmin()) return '<div class="section-block"><div class="section-title">&#128274; Super Admin Only</div><div class="doc-meta">This section is available only for the Super Admin account (login: superadmin).</div></div>';
+  const secs = [];
+  WIZARD_STEPS.forEach(function (t, i) { secs.push({ key: "w" + i, title: "New Request — Step " + (i + 1) + ": " + t }); });
+  Object.keys(REPORT_SECTIONS).forEach(function (k) { secs.push({ key: k, title: REPORT_SECTIONS[k].title }); });
+  const cards = secs.map(function (s) {
+    const known = Object.keys(fieldCfg.known[s.key] || {});
+    const base = REPORT_SECTIONS[s.key] ? REPORT_SECTIONS[s.key].fields.slice() : [];
+    const labels = [];
+    base.concat(known).forEach(function (lb) { if (labels.indexOf(lb) === -1) labels.push(lb); });
+    const customs = fieldCfg.custom[s.key] || [];
+    const rows = labels.map(function (lb) {
+      const hidden = fieldHidden(s.key, lb);
+      return "<tr><td>" + esc(lb) + "</td>" +
+        '<td style="width:110px;text-align:center"><input type="checkbox"' + (hidden ? "" : " checked") + ' data-action="fm-toggle" data-sec="' + esc(s.key) + '" data-label="' + esc(lb) + '"></td></tr>';
+    }).join("");
+    const crows = customs.map(function (cf) {
+      return "<tr><td><b>" + esc(cf.label) + '</b> <span class="doc-meta">(custom)</span></td>' +
+        '<td style="width:110px;text-align:center"><button class="btn btn-outline btn-sm" data-action="fm-delcustom" data-sec="' + esc(s.key) + '" data-id="' + esc(cf.id) + '">&#10005; Remove</button></td></tr>';
+    }).join("");
+    return '<div class="section-block"><div class="section-title">' + esc(s.title) + "</div>" +
+      (rows || crows
+        ? '<div class="table-wrap"><table class="data"><thead><tr><th>Field Box</th><th style="width:110px">Visible</th></tr></thead><tbody>' + rows + crows + "</tbody></table></div>"
+        : '<div class="doc-meta">No field boxes discovered for this section yet.</div>') + "</div>";
+  }).join("");
+  const secOpts = secs.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.title) + "</option>"; }).join("");
+  return '<div class="page-head"><div><div class="page-title">&#9881; Field Manager</div>' +
+    '<div class="page-sub">Super Admin &mdash; add or remove any field box across the software. Changes apply instantly to the New Request form and the report PDF.</div></div></div>' +
+    '<div class="section-block"><div class="section-title">Add a New Box (Custom Field)</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="fmSec" style="min-width:280px">' + secOpts + '</select>' +
+    '<input id="fmLabel" placeholder="New box label (e.g. Order No)" style="min-width:220px">' +
+    '<button class="btn btn-primary" data-action="fm-addcustom">+ Add Box</button>' +
+    '<button class="btn btn-outline" data-action="fm-reset">Reset All to Default</button></div>' +
+    '<div class="doc-meta" style="margin-top:6px">Untick a box below to remove (hide) it from the software. Tick it again to restore. Custom boxes added to a New Request step appear in the form and their values are saved with the request and printed in the PDF report (Sample Information). Custom boxes added to a Report section appear in that section of the PDF.</div></div>' + cards;
 }
 
 function wizardSaveDraft() {
@@ -219,6 +331,7 @@ function wizardSubmit() {
 
 function render() {
   const main = document.getElementById("main");
+  syncFieldMgrNav();
   if (state.view === "list") main.innerHTML = viewList();
   else if (state.view === "new") main.innerHTML = viewWizard();
   else if (state.view === "detail") main.innerHTML = viewDetail();
@@ -240,7 +353,9 @@ function render() {
   else if (state.view === "notifications") main.innerHTML = viewNotifications();
   else if (state.view === "partnerplan") main.innerHTML = viewPartnerPlan();
   else if (state.view === "protocols") main.innerHTML = viewProtocols();
+  else if (state.view === "fieldmgr") main.innerHTML = viewFieldMgr();
   else main.innerHTML = viewDashboard();
+  if (state.view === "new") postProcessWizardFields();
   renderRail();
   renderModuleNav();
   if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
@@ -1340,6 +1455,7 @@ function buildReportPdf(req) {
   const overall = selTests.length ? (selTests.some(function (n) { return groupConc(n) === "FAIL"; }) ? "FAIL" : "PASS") : "NONE";
   const pages = [];
   let cur = [], y = 758;
+  let kvSec = "";
   function newPageF() { pages.push(cur.join("\n")); cur = []; y = 758; }
   function cell(x, size, bold, str, by, col) { cur.push((col ? col + " rg " : "") + "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET" + (col ? " 0 0 0 rg" : "")); }
   function wrapText(s, maxChars) {
@@ -1353,12 +1469,33 @@ function buildReportPdf(req) {
     return out.length ? out : [""];
   }
   function section(title) {
+    flushCustomKv();
     if (y < 95) newPageF();
     cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re f 0 0 0 rg 0.55 0.55 0.55 RG 0.6 w 40 " + (y - 4) + " 532 0.6 re S 40 " + (y + 12) + " 532 0.6 re S 0 0 0 RG");
     cell(46, 9, true, title, y + 1);
     y -= 26;
   }
   function kvRow(pairs) {
+    pairs = pairs.filter(function (p) { return !fieldHidden(kvSec, p.label); });
+    if (!pairs.length) return;
+    kvRowBase(pairs);
+  }
+  function flushCustomKv() {
+    const cd = (req && req.customData) || {};
+    const cs = fieldCfg.custom[kvSec] || [];
+    cs.forEach(function (cf) { kvRowBase([{ x: 46, w: 160, label: cf.label, value: cd["cf_" + cf.id] || "" }]); });
+    if (kvSec === "rep_sample") {
+      // custom boxes added to New Request form sections are also printed in the report
+      Object.keys(fieldCfg.custom).forEach(function (k) {
+        if (k.charAt(0) !== "w") return;
+        (fieldCfg.custom[k] || []).forEach(function (cf) {
+          if ((fieldCfg.custom.rep_sample || []).some(function (x) { return x.id === cf.id; })) return;
+          kvRowBase([{ x: 46, w: 160, label: cf.label, value: cd["cf_" + cf.id] || "" }]);
+        });
+      });
+    }
+  }
+  function kvRowBase(pairs) {
     if (y < 95) newPageF();
     let maxL = 1;
     const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
@@ -1409,12 +1546,14 @@ function buildReportPdf(req) {
   cur.push("0.55 0.55 0.55 RG 0.8 w 40 " + y + " 532 0.8 re S 0 0 0 RG");
   y -= 12;
   section("APPLICANT CONTACT");
+  kvSec = "rep_contact";
   kvRow([{ x: 46, w: 160, label: "FULL NAME", value: req.assignee }, { x: 216, w: 160, label: "COMPANY", value: req.supplier }, { x: 386, w: 176, label: "EMAIL", value: req.labContact }]);
   kvRow([{ x: 46, w: 160, label: "PHONE NUMBER", value: "" }, { x: 216, w: 160, label: "ADDRESS LINE 1", value: "" }, { x: 386, w: 176, label: "ADDRESS LINE 2", value: "" }]);
   kvRow([{ x: 46, w: 160, label: "CITY", value: "" }, { x: 216, w: 160, label: "STATE/PROVINCE/TERRITORY", value: "" }, { x: 386, w: 176, label: "POSTAL CODE", value: "" }]);
   kvRow([{ x: 46, w: 160, label: "COUNTRY", value: "Bangladesh" }, { x: 216, w: 160, label: "LATITUDE", value: "" }, { x: 386, w: 176, label: "LONGITUDE", value: "" }]);
   kvRow([{ x: 46, w: 160, label: "REGION", value: "Southern Asia" }]);
   section("SAMPLE INFORMATION");
+  kvSec = "rep_sample";
   kvRow([{ x: 46, w: 160, label: "SUPPLIER", value: req.supplier }, { x: 216, w: 160, label: "ASSIGNEE", value: req.assignee }, { x: 386, w: 176, label: "MILL STYLE / SAMPLE STYLE", value: (req.millStyle || "") + (req.sampleStyle ? " / " + req.sampleStyle : "") }]);
   kvRow([{ x: 46, w: 160, label: "REPORT CATEGORY", value: req.reportCategory }, { x: 216, w: 160, label: "SUB-BRAND", value: req.subBrand || "" }, { x: 386, w: 176, label: "FULL TEST", value: req.fullTest ? "Yes" : "No" }]);
   kvRow([{ x: 46, w: 160, label: "FA CODE", value: req.faCode }, { x: 216, w: 160, label: "MARKET", value: req.market }, { x: 386, w: 176, label: "MARKET REMARKS", value: req.marketRemarks }]);
@@ -1436,10 +1575,12 @@ function buildReportPdf(req) {
   kvRow([{ x: 46, w: 160, label: "SUNDRY ITEM LOCATION", value: req.sundryItemLocation || "" }, { x: 216, w: 160, label: "AWB#", value: req.awbNumber || "" }, { x: 386, w: 176, label: "COURIER", value: req.courier || "" }]);
   kvRow([{ x: 46, w: 160, label: "AWB DATE RECEIVED", value: req.awbDateReceived || "" }, { x: 216, w: 160, label: "LAUNDER CONDITION EXCEPTION", value: req.launderConditionException || "" }]);
   section("LABORATORY");
+  kvSec = "rep_lab";
   kvRow([{ x: 46, w: 160, label: "TESTING LAB", value: req.lab }, { x: 216, w: 160, label: "TESTING LAB SITE", value: req.labSite }, { x: 386, w: 176, label: "REPORT NEEDED BY", value: req.reportNeededBy }]);
   kvRow([{ x: 46, w: 160, label: "LAB SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "LAB CONTACT/EMAIL (EXTERNAL)", value: req.labContact }, { x: 386, w: 176, label: "LAB CONTACT/EMAIL (INTERNAL)", value: "" }]);
   kvRow([{ x: 46, w: 160, label: "DATE OF TESTING", value: (req.resultsSavedAt || "").split(",")[0] }, { x: 216, w: 160, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }, { x: 386, w: 176, label: "RELATED LAB REPORT", value: "-" }]);
   section("TEST GUIDELINES");
+  kvSec = "";
   labelValue("TEST PACKAGES REQUESTED", selTests.length ? "" : "No Test Packages Requested");
   if (selTests.length) { const pl = wrapText(pkgLine, 120); pl.forEach(function (ln) { cell(52, 8, false, ln, y - 6); y -= 11; }); y -= 4; }
   section("COMPONENT LIST");
@@ -1677,6 +1818,40 @@ document.addEventListener("click", function (ev) {
     case "goto-suppliers": state.view = "suppliers"; render(); break;
     case "goto-supplierusers": state.view = "supplierusers"; render(); break;
     case "goto-testpkg": state.view = "testpkg"; render(); break;
+    case "goto-fieldmgr": state.view = "fieldmgr"; render(); break;
+    case "fm-toggle": {
+      const fsec = t.getAttribute("data-sec"), flb = normLb(t.getAttribute("data-label"));
+      if (!fieldCfg.hidden[fsec]) fieldCfg.hidden[fsec] = {};
+      if (t.checked) delete fieldCfg.hidden[fsec][flb]; else fieldCfg.hidden[fsec][flb] = 1;
+      saveFieldCfg();
+      toast('Box "' + flb + '" ' + (t.checked ? "restored" : "removed"), "success");
+      render();
+      break;
+    }
+    case "fm-addcustom": {
+      const csec = document.getElementById("fmSec") ? document.getElementById("fmSec").value : "";
+      const clb = normLb(document.getElementById("fmLabel") ? document.getElementById("fmLabel").value : "");
+      if (!clb) { toast("Enter a label for the new box", "error"); break; }
+      if (!fieldCfg.custom[csec]) fieldCfg.custom[csec] = [];
+      fieldCfg.custom[csec].push({ id: Date.now().toString(36) + Math.floor(Math.random() * 1000), label: clb });
+      saveFieldCfg();
+      toast('Box "' + clb + '" added', "success");
+      render();
+      break;
+    }
+    case "fm-delcustom": {
+      const dsec = t.getAttribute("data-sec"), did = t.getAttribute("data-id");
+      fieldCfg.custom[dsec] = (fieldCfg.custom[dsec] || []).filter(function (cf) { return cf.id !== did; });
+      saveFieldCfg();
+      render();
+      break;
+    }
+    case "fm-reset":
+      fieldCfg = { hidden: {}, custom: {}, known: fieldCfg.known };
+      saveFieldCfg();
+      toast("All boxes restored to default", "success");
+      render();
+      break;
     case "goto-notifications": state.view = "notifications"; render(); break;
     case "goto-partnerplan": state.view = "partnerplan"; render(); break;
     case "goto-protocols": state.view = "protocols"; render(); break;
@@ -1972,8 +2147,8 @@ document.addEventListener("submit", function (ev) {
   ev.preventDefault();
   const u = document.getElementById("loginUser").value.trim();
   const p = document.getElementById("loginPass").value;
-  if (u === "admin" && p === "admin123") {
-    localStorage.setItem(LS_SESSION_KEY, "admin");
+  if ((u === "admin" && p === "admin123") || (u === "superadmin" && p === "super123")) {
+    localStorage.setItem(LS_SESSION_KEY, u);
     document.getElementById("loginError").style.display = "none";
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
@@ -2003,7 +2178,9 @@ document.addEventListener("submit", function (ev) {
   }
   loadRequests();
   document.querySelectorAll(".app-version").forEach(function (el) { el.textContent = "Version " + APP_VERSION; });
-  if (localStorage.getItem(LS_SESSION_KEY) === "admin") {
+  discoverWizardFields();
+  syncFieldMgrNav();
+  if (localStorage.getItem(LS_SESSION_KEY) === "admin" || localStorage.getItem(LS_SESSION_KEY) === "superadmin") {
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
     render();
