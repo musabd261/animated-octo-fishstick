@@ -169,9 +169,6 @@
 <!-- Toast root -->
 <div id="toastRoot" class="toast-root"></div>
 
-
-
-
 <style>:root{
   --blue:#155799;
   --blue-dark:#0d3c6b;
@@ -2942,7 +2939,7 @@ function buildReportPdf(req) {
   const pages = [];
   let cur = [], y = 758;
   function newPageF() { pages.push(cur.join("\n")); cur = []; y = 758; }
-  function cell(x, size, bold, str, by) { cur.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET"); }
+  function cell(x, size, bold, str, by, col) { cur.push((col ? col + " rg " : "") + "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET" + (col ? " 0 0 0 rg" : "")); }
   function wrapText(s, maxChars) {
     const words = asciiOnly(s).split(/\s+/).filter(Boolean);
     const out = []; let line = "";
@@ -2955,7 +2952,7 @@ function buildReportPdf(req) {
   }
   function section(title) {
     if (y < 95) newPageF();
-    cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re f 0 0 0 rg 0.55 0.55 0.55 RG 0.6 w 40 " + (y - 4) + " 532 16 re S 0 0 0 RG");
+    cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re f 0 0 0 rg 0.55 0.55 0.55 RG 0.6 w 40 " + (y - 4) + " 532 0.6 re S 40 " + (y + 12) + " 532 0.6 re S 0 0 0 RG");
     cell(46, 9, true, title, y + 1);
     y -= 26;
   }
@@ -2964,13 +2961,13 @@ function buildReportPdf(req) {
     let maxL = 1;
     const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
     cols.forEach(function (c) { maxL = Math.max(maxL, c.lines.length); });
-    const bh = 18 + maxL * 10;
+    const lh = 13, bh = lh + 5 + maxL * 10;
+    cur.push("0.87 0.87 0.87 rg 40 " + (y + 4 - lh) + " 532 " + lh + " re f 0 0 0 rg");
+    cur.push("0.55 0.55 0.55 RG 0.6 w 40 " + (y + 4 - bh) + " 532 " + bh + " re S 40 " + (y + 4 - lh) + " 532 0.6 re S 0 0 0 RG");
+    [210, 380].forEach(function (sx) { cur.push("0.55 0.55 0.55 RG " + sx + " " + (y + 4 - bh) + " 0.6 " + bh + " re S 0 0 0 RG"); });
     cols.forEach(function (c) {
-      cur.push("0.55 0.55 0.55 RG 0.6 w " + (c.x - 4) + " " + (y + 4 - bh) + " " + (c.w + 6) + " " + bh + " re S 0 0 0 RG");
-    });
-    cols.forEach(function (c) {
-      cell(c.x, 6.5, true, c.label, y - 6);
-      let by = y - 16;
+      cell(c.x, 6.5, true, c.label, y - 7);
+      let by = y + 4 - lh - 9;
       c.lines.forEach(function (ln) { cell(c.x, 8, false, ln, by); by -= 10; });
     });
     y -= bh + 4;
@@ -2999,7 +2996,7 @@ function buildReportPdf(req) {
     y -= 13;
   }
   cell(40, 14, true, "TECHNICAL REPORT #" + repNo, y - 8);
-  cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8);
+  cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
   const badgeCol = overall === "PASS" ? "0.13 0.62 0.29" : overall === "FAIL" ? "0.78 0.16 0.16" : "0.55 0.55 0.55";
   cur.push(badgeCol + " rg 430 " + (y - 46) + " 130 20 re f 1 1 1 rg");
   cell(466, 10, true, overall, y - 40);
@@ -3013,7 +3010,8 @@ function buildReportPdf(req) {
   kvRow([{ x: 46, w: 160, label: "FULL NAME", value: req.assignee }, { x: 216, w: 160, label: "COMPANY", value: req.supplier }, { x: 386, w: 176, label: "EMAIL", value: req.labContact }]);
   kvRow([{ x: 46, w: 160, label: "PHONE NUMBER", value: "" }, { x: 216, w: 160, label: "ADDRESS LINE 1", value: "" }, { x: 386, w: 176, label: "ADDRESS LINE 2", value: "" }]);
   kvRow([{ x: 46, w: 160, label: "CITY", value: "" }, { x: 216, w: 160, label: "STATE/PROVINCE/TERRITORY", value: "" }, { x: 386, w: 176, label: "POSTAL CODE", value: "" }]);
-  kvRow([{ x: 46, w: 160, label: "COUNTRY", value: "Bangladesh" }, { x: 216, w: 160, label: "REGION", value: "Southern Asia" }]);
+  kvRow([{ x: 46, w: 160, label: "COUNTRY", value: "Bangladesh" }, { x: 216, w: 160, label: "LATITUDE", value: "" }, { x: 386, w: 176, label: "LONGITUDE", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "REGION", value: "Southern Asia" }]);
   section("SAMPLE INFORMATION");
   kvRow([{ x: 46, w: 160, label: "SUPPLIER", value: req.supplier }, { x: 216, w: 160, label: "ASSIGNEE", value: req.assignee }, { x: 386, w: 176, label: "MILL STYLE / SAMPLE STYLE", value: (req.millStyle || "") + (req.sampleStyle ? " / " + req.sampleStyle : "") }]);
   kvRow([{ x: 46, w: 160, label: "REPORT CATEGORY", value: req.reportCategory }, { x: 216, w: 160, label: "FULL TEST", value: "" }, { x: 386, w: 176, label: "FA CODE", value: req.faCode }]);
