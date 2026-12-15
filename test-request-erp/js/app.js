@@ -1,0 +1,2188 @@
+/* Test Request ERP — rendering and interaction logic. */
+
+function filteredRequests() {
+  let rows = state.requests.filter(function (r) { return r.division === state.division; });
+  const f = state.specialFilter;
+  if (f === "dueWeek") {
+    rows = rows.filter(function (r) { return r.reportNeededBy && new Date(r.reportNeededBy) <= new Date(Date.now() + 7 * 864e5); });
+  } else if (f === "overdue") {
+    rows = rows.filter(function (r) { return r.reportNeededBy && new Date(r.reportNeededBy) < new Date(new Date().toISOString().slice(0, 10)); });
+  } else if (f === "issues") {
+    rows = rows.filter(function (r) { return (r.issues || "").trim() !== ""; });
+  } else if (state.filter !== "All Test Requests") {
+    rows = rows.filter(function (r) { return r.status === state.filter; });
+  }
+  const q = state.search.trim().toLowerCase();
+  if (q) {
+    rows = rows.filter(function (r) {
+      return [r.id, r.supplier, r.testPlan, r.specification, r.category, r.status, r.faCode]
+        .some(function (v) { return String(v).toLowerCase().includes(q); });
+    });
+  }
+  return rows.sort(function (a, b) { return b.id - a.id; });
+}
+
+function startWizard() {
+  state.wizard = {
+    step: 0,
+    tab: "REQUEST",
+    data: {
+      division: state.division,
+      program: state.program,
+      supplier: "",
+      assignee: ASSIGN_TO[0],
+      reportCategory: REPORT_CATEGORIES[0],
+      subBrand: SUB_BRANDS[0],
+      fullTest: true,
+      faCode: "",
+      market: MARKETS[0],
+      marketRemarks: "",
+      testType: "Full Test",
+      testNature: "Routine",
+      consumerGroup: "Men's",
+      fabricType: FABRIC_TYPES[0],
+      fabricPurchWt: "",
+      fabric3hlWt: "",
+      fiberContent: "",
+      elongation: "",
+      modulus: "",
+      garmentVendor: "",
+      finishName: "",
+      fabricWidth: "",
+      sampleStyle: "",
+      millStyle: "",
+      sampleQty: "1",
+      sampleDescription: "",
+      testPlan: TEST_PLANS[0],
+      specification: SPECIFICATIONS[0],
+      category: CATEGORIES[0],
+      labType: "Independent/Third-party Lab",
+      lab: "",
+      labSite: "",
+      serviceLevel: SERVICE_LEVELS[0],
+      reportNeededBy: "",
+      labContact: "",
+      partialTest: false,
+      includeDataSheet: true,
+      relatedTrfs: "",
+      specificTesting: "",
+      notes: "",
+      productCode: "",
+      colorName: "",
+      ffcLookCode: "",
+      season: "",
+      endUse: "",
+      poNumber: "",
+      poQty: "",
+      sampleCount: "1",
+      sampleSize: "",
+      manufactureDate: "",
+      fabricFinish: "Regular Finish",
+      dyeingMethod: "Piece Dye (fabric)",
+      dyeType: "Reactive",
+      weaveType: "2/2 RHT",
+      endsWales: "",
+      picksCourses: "",
+      yarnCountWarp: "",
+      yarnCountWeft: "",
+      yarnType: "",
+      nominatedSupplier: "",
+      supplierType: "",
+      supplierTypeRemarks: "",
+      recycledMaterials: "No",
+      recycledRemarks: "",
+      productCategory: "",
+      vendorsSourced: "",
+      vendorsSourcedRemarks: "",
+      cpscCertType: "",
+      sundryDescription: "",
+      sundryRefCode: "",
+      sundryItemLocation: "",
+      awbNumber: "",
+      courier: "",
+      awbDateReceived: "",
+      launderException: "",
+      certificates: [],
+      packages: [],
+      documents: []
+    },
+    errors: {}
+  };
+  state.view = "new";
+  render();
+}
+
+function wizardValidate(step) {
+  const d = state.wizard.data;
+  const e = {};
+  if (step === 0) {
+    if (!d.division) e.division = "Select a Division to create a new Test Request";
+    if (!d.supplier) e.supplier = "Supplier is required";
+  }
+  if (step === 1) {
+    if (!d.testPlan) e.testPlan = "Test Plan is required";
+    if (!d.specification) e.specification = "Specification is required";
+  }
+  if (step === 2) {
+    if (!d.millStyle) e.millStyle = "Mill Style is required";
+  }
+  if (step === 3 && d.labType !== "Schedule Later") {
+    if (!d.lab) e.lab = "Testing Lab is required";
+    if (!d.labSite) e.labSite = "Testing Lab Site is required";
+    if (!d.reportNeededBy) e.reportNeededBy = "Report Needed by is required";
+  }
+  if (step === 4 && !d.fullTest && !d.partialTest) e.testing = "Select Full Test or Partial Test";
+  state.wizard.errors = e;
+  return Object.keys(e).length === 0;
+}
+
+function buildRequestFromWizard(d, status) {
+  return {
+    id: state.nextId++,
+    division: d.division,
+    program: d.program,
+    status: status,
+    conclusion: "-",
+    validUntil: "",
+    testPlan: d.testPlan,
+    specification: d.specification,
+    category: d.category,
+    supplier: d.supplier,
+    assignee: d.assignee,
+    reportCategory: d.reportCategory,
+    subBrand: d.subBrand,
+    faCode: d.faCode,
+    market: d.market,
+    marketRemarks: d.marketRemarks,
+    testType: d.fullTest ? "Full Test" : "Partial Test",
+    testNature: d.testNature,
+    consumerGroup: d.consumerGroup,
+    fabricType: d.fabricType,
+    fabricPurchWt: d.fabricPurchWt,
+    fabric3hlWt: d.fabric3hlWt,
+    fiberContent: d.fiberContent,
+    elongation: d.elongation,
+    modulus: d.modulus,
+    garmentVendor: d.garmentVendor,
+    finishName: d.finishName,
+    fabricWidth: d.fabricWidth,
+    sampleStyle: d.sampleStyle,
+    millStyle: d.millStyle,
+    sampleQty: d.sampleQty,
+    sampleDescription: d.sampleDescription,
+    labType: d.labType,
+    lab: d.lab,
+    labSite: d.labSite,
+    serviceLevel: d.serviceLevel,
+    reportNeededBy: d.reportNeededBy,
+    labContact: d.labContact,
+    partialTest: d.partialTest,
+    includeDataSheet: d.includeDataSheet,
+    relatedTrfs: d.relatedTrfs,
+    specificTesting: d.specificTesting,
+    notes: d.notes,
+    productCode: d.productCode,
+    colorName: d.colorName,
+    season: d.season,
+    endUse: d.endUse,
+    certificates: d.certificates,
+    packages: d.packages,
+    documents: d.documents,
+    customData: (function () { const o = {}; Object.keys(d || {}).forEach(function (k) { if (k.indexOf("cf_") === 0) o[k] = d[k]; }); return o; })(),
+    issues: "",
+    createdAt: new Date().toISOString().slice(0, 10),
+    history: [{ at: new Date().toLocaleString(), action: status === "Draft" ? "Created as Draft" : "Created and Submitted" }]
+  };
+}
+
+function isSuperAdmin() { return localStorage.getItem(LS_SESSION_KEY) === "superadmin"; }
+
+function syncFieldMgrNav() {
+  const el = document.getElementById("fieldMgrSection");
+  if (el) el.style.display = isSuperAdmin() ? "block" : "none";
+}
+
+function discoverWizardFields() {
+  const oldW = state.wizard;
+  [0, 1, 2, 3, 4, 5].forEach(function (i) {
+    try {
+      state.wizard = { step: i, tab: "REQUEST", data: { division: DIVISIONS[0], program: PROGRAMS[0], certificates: [], packages: [], documents: [] }, errors: {} };
+      const html = viewWizard();
+      const known = fieldCfg.known["w" + i] || {};
+      const re = /<label>([^<]+)</g; let m;
+      while ((m = re.exec(html))) { const lb = normLb(m[1]); if (lb) known[lb] = 1; }
+      fieldCfg.known["w" + i] = known;
+    } catch (e) {}
+  });
+  state.wizard = oldW;
+  saveFieldCfg();
+}
+
+function postProcessWizardFields() {
+  if (!state.wizard) return;
+  const sec = "w" + state.wizard.step;
+  const main = document.getElementById("main");
+  if (!main || !main.querySelectorAll) return;
+  const known = fieldCfg.known[sec] || {};
+  let allFields = main.querySelectorAll(".field");
+  Array.prototype.forEach.call(allFields, function (el) {
+    const lab = el.querySelector("label");
+    if (!lab) return;
+    const lb = normLb(lab.textContent);
+    if (lb) known[lb] = 1;
+  });
+  fieldCfg.known[sec] = known;
+  saveFieldCfg();
+  Array.prototype.forEach.call(allFields, function (el) {
+    const lab = el.querySelector("label");
+    if (!lab) return;
+    if (fieldHidden(sec, lab.textContent)) el.parentNode.removeChild(el);
+  });
+  const customs = fieldCfg.custom[sec] || [];
+  if (customs.length) {
+    let grid = null;
+    Array.prototype.forEach.call(main.querySelectorAll(".form-grid"), function (g) { grid = g; });
+    if (!grid) {
+      const wb = main.querySelector(".wizard-body");
+      if (wb) {
+        const sb = document.createElement("div");
+        sb.className = "section-block";
+        sb.innerHTML = '<div class="section-title">Custom Fields</div><div class="form-grid"></div>';
+        wb.appendChild(sb);
+        grid = sb.querySelector(".form-grid");
+      }
+    }
+    if (grid) {
+      const d = state.wizard.data || {};
+      customs.forEach(function (cf) {
+        const div = document.createElement("div");
+        div.className = "field";
+        const lab = document.createElement("label");
+        lab.textContent = cf.label;
+        const inpEl = document.createElement("input");
+        inpEl.setAttribute("data-bind", "cf_" + cf.id);
+        inpEl.value = d["cf_" + cf.id] || "";
+        div.appendChild(lab);
+        div.appendChild(inpEl);
+        grid.appendChild(div);
+      });
+    }
+  }
+}
+
+function viewFieldMgr() {
+  if (!isSuperAdmin()) return '<div class="section-block"><div class="section-title">&#128274; Super Admin Only</div><div class="doc-meta">This section is available only for the Super Admin account (login: superadmin).</div></div>';
+  const secs = [];
+  WIZARD_STEPS.forEach(function (t, i) { secs.push({ key: "w" + i, title: "New Request — Step " + (i + 1) + ": " + t }); });
+  Object.keys(REPORT_SECTIONS).forEach(function (k) { secs.push({ key: k, title: REPORT_SECTIONS[k].title }); });
+  const cards = secs.map(function (s) {
+    const known = Object.keys(fieldCfg.known[s.key] || {});
+    const base = REPORT_SECTIONS[s.key] ? REPORT_SECTIONS[s.key].fields.slice() : [];
+    const labels = [];
+    base.concat(known).forEach(function (lb) { if (labels.indexOf(lb) === -1) labels.push(lb); });
+    const customs = fieldCfg.custom[s.key] || [];
+    const rows = labels.map(function (lb) {
+      const hidden = fieldHidden(s.key, lb);
+      return "<tr><td>" + esc(lb) + "</td>" +
+        '<td style="width:110px;text-align:center"><input type="checkbox"' + (hidden ? "" : " checked") + ' data-action="fm-toggle" data-sec="' + esc(s.key) + '" data-label="' + esc(lb) + '"></td></tr>';
+    }).join("");
+    const crows = customs.map(function (cf) {
+      return "<tr><td><b>" + esc(cf.label) + '</b> <span class="doc-meta">(custom)</span></td>' +
+        '<td style="width:110px;text-align:center"><button class="btn btn-outline btn-sm" data-action="fm-delcustom" data-sec="' + esc(s.key) + '" data-id="' + esc(cf.id) + '">&#10005; Remove</button></td></tr>';
+    }).join("");
+    return '<div class="section-block"><div class="section-title">' + esc(s.title) + "</div>" +
+      (rows || crows
+        ? '<div class="table-wrap"><table class="data"><thead><tr><th>Field Box</th><th style="width:110px">Visible</th></tr></thead><tbody>' + rows + crows + "</tbody></table></div>"
+        : '<div class="doc-meta">No field boxes discovered for this section yet.</div>') + "</div>";
+  }).join("");
+  const secOpts = secs.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.title) + "</option>"; }).join("");
+  return '<div class="page-head"><div><div class="page-title">&#9881; Field Manager</div>' +
+    '<div class="page-sub">Super Admin &mdash; add or remove any field box across the software. Changes apply instantly to the New Request form and the report PDF.</div></div></div>' +
+    '<div class="section-block"><div class="section-title">Add a New Box (Custom Field)</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="fmSec" style="min-width:280px">' + secOpts + '</select>' +
+    '<input id="fmLabel" placeholder="New box label (e.g. Order No)" style="min-width:220px">' +
+    '<button class="btn btn-primary" data-action="fm-addcustom">+ Add Box</button>' +
+    '<button class="btn btn-outline" data-action="fm-reset">Reset All to Default</button></div>' +
+    '<div class="doc-meta" style="margin-top:6px">Untick a box below to remove (hide) it from the software. Tick it again to restore. Custom boxes added to a New Request step appear in the form and their values are saved with the request and printed in the PDF report (Sample Information). Custom boxes added to a Report section appear in that section of the PDF.</div></div>' + cards;
+}
+
+function wizardSaveDraft() {
+  const req = buildRequestFromWizard(state.wizard.data, "Draft");
+  state.requests.unshift(req);
+  saveRequests();
+  toast("Test Request saved as Draft (#" + req.id + ")", "success");
+  state.wizard = null;
+  state.view = "detail";
+  state.detailId = req.id;
+  render();
+}
+
+function wizardSubmit() {
+  if (!wizardValidate(state.wizard.step)) { render(); return; }
+  const req = buildRequestFromWizard(state.wizard.data, "Submitted By Requester");
+  state.requests.unshift(req);
+  saveRequests();
+  toast("Test Request #" + req.id + " submitted to laboratory", "success");
+  state.wizard = null;
+  state.view = "detail";
+  state.detailId = req.id;
+  render();
+}
+
+function render() {
+  const main = document.getElementById("main");
+  syncFieldMgrNav();
+  if (state.view === "list") main.innerHTML = viewList();
+  else if (state.view === "new") main.innerHTML = viewWizard();
+  else if (state.view === "detail") main.innerHTML = viewDetail();
+  else if (state.view === "lab") main.innerHTML = viewLab();
+  else if (state.view === "reports") main.innerHTML = viewReports();
+  else if (state.view === "docs") main.innerHTML = viewDocs();
+  else if (state.view === "approvals") main.innerHTML = viewApprovals();
+  else if (state.view === "contacts") main.innerHTML = viewContacts();
+  else if (state.view === "track") main.innerHTML = viewTrack();
+  else if (state.view === "compliance") main.innerHTML = viewCompliance();
+  else if (state.view === "surveys") main.innerHTML = viewSurveys();
+  else if (state.view === "shareddocs") main.innerHTML = viewSharedDocs();
+  else if (state.view === "orders") main.innerHTML = viewOrders();
+  else if (state.view === "products") main.innerHTML = viewProducts();
+  else if (state.view === "inventory") main.innerHTML = viewInventory();
+  else if (state.view === "suppliers") main.innerHTML = viewSuppliers();
+  else if (state.view === "supplierusers") main.innerHTML = viewSupplierUsers();
+  else if (state.view === "testpkg") main.innerHTML = viewTestPackage();
+  else if (state.view === "notifications") main.innerHTML = viewNotifications();
+  else if (state.view === "partnerplan") main.innerHTML = viewPartnerPlan();
+  else if (state.view === "protocols") main.innerHTML = viewProtocols();
+  else if (state.view === "fieldmgr") main.innerHTML = viewFieldMgr();
+  else main.innerHTML = viewDashboard();
+  if (state.view === "new") postProcessWizardFields();
+  renderRail();
+  renderModuleNav();
+  if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
+  document.getElementById("divisionCurrent").textContent = state.division;
+  document.getElementById("programCurrent").textContent = state.program;
+  document.getElementById("sbDivision").textContent = state.division;
+}
+
+function renderRail() {
+  const group = state.view === "new" || state.view === "detail" ? "list" : state.view;
+  const btns = document.querySelectorAll(".icon-rail .rail-btn");
+  Array.prototype.forEach.call(btns, function (b) {
+    b.classList.toggle("active", b.getAttribute("data-view") === group);
+  });
+  const sidebar = document.querySelector ? document.querySelector(".layout .sidebar") : null;
+  if (sidebar) sidebar.style.display = state.sidebarOpen ? "block" : "none";
+}
+
+function chip(status) {
+  const m = STATUS_META[status] || { cls: "chip-draft" };
+  return '<span class="chip ' + m.cls + '"><span class="dot"></span>' + esc(status) + "</span>";
+}
+
+function conclusionHtml(c) {
+  if (c === "Pass") return '<span class="conclusion-pass">Pass</span>';
+  if (c === "Fail") return '<span class="conclusion-fail">Fail</span>';
+  return '<span class="conclusion-na">-</span>';
+}
+
+function renderSidebarStatus() {
+  const nav = document.getElementById("statusNav");
+  const base = state.requests.filter(function (r) { return r.division === state.division; });
+  nav.innerHTML = STATUS_FILTERS.map(function (f) {
+    const count = f === "All Test Requests" ? base.length : base.filter(function (r) { return r.status === f; }).length;
+    const active = !state.specialFilter && state.filter === f;
+    return '<button class="sb-filter' + (active ? " active" : "") + '" data-action="set-filter" data-filter="' + esc(f) + '">' +
+      "<span>" + esc(f) + '</span><span class="sb-count">' + count + "</span></button>";
+  }).join("");
+}
+
+function kebabMenu(r) {
+  const items = [
+    ["summary", "&#8505;", "Report Summary"],
+    ["open", "&#128065;", "Open Test Request"],
+    ["pdf", "&#11015;", "Download Report (PDF)"],
+    ["newtab", "&#8599;", "Open in New Tab"],
+    ["trf", "&#128196;", "View TRF"],
+    ["lab", "&#8645;", "Laboratory Interface"],
+    ["tech", "&#128196;", "View Technical Report"],
+    ["master", "&#128196;", "View Master Report"],
+    ["issue", "&#9888;", "Create an Issue"],
+    ["retest", "&#8635;", "Create Retest"],
+    ["related", "&#128196;", "Create Related Test Request"],
+    ["cancel", "&#10005;", "Cancel Test Request"],
+    ["hold", "&#9995;", "Put on Hold"]
+  ];
+  return '<div class="kebab-menu">' + items.map(function (it) {
+    return '<button class="kebab-item" data-action="kebab-item" data-opt="' + it[0] + '" data-id="' + r.id + '"><span class="ki-icon">' + it[1] + "</span>" + it[2] + "</button>";
+  }).join("") + "</div>";
+}
+
+function kebabCell(r) {
+  return '<td class="kebab-td"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">&#8942;</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</td>";
+}
+
+function viewList() {
+  const rows = filteredRequests();
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      kebabCell(r) +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan) + "</span></td>" +
+      '<td><span class="cell-clip" title="' + esc(r.specification) + '">' + esc(r.specification) + "</span></td>" +
+      "<td>" + esc(r.category) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">View</button></td>' +
+      "</tr>";
+  }).join("");
+
+  const empty = '<div class="empty-state"><div class="big">&#128203;</div>No Test Requests found for this filter.<br>Create one with the <b>+ NEW</b> button.</div>';
+
+  return '<div class="page-head"><div><div class="page-title">Test Requests</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; " + rows.length + " request(s)</div></div>" +
+    '<div class="toolbar"><input class="search-input" id="searchBox" placeholder="Search by #, supplier, category" value="' + esc(state.search) + '">' +
+    '<button class="btn btn-outline" data-action="goto-dashboard">Dashboard</button></div></div>' +
+    (state.specialFilter ? '<div class="page-sub" style="margin-bottom:10px">Special filter active: <b>' + esc(state.specialFilter) + '</b> &mdash; <a href="#" data-action="clear-special">clear</a></div>' : "") +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th></th><th>#</th><th>Status</th><th>Conclusion</th><th>Valid Until</th>' +
+    "<th>Test Plan</th><th>Specification</th><th>Category</th><th>Supplier</th><th>Report Due</th><th></th></tr></thead><tbody>" +
+    (rows.length ? tableRows : '<tr><td colspan="12">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewWizard() {
+  const w = state.wizard;
+  const d = w.data;
+  const step = w.step;
+  const err = function (k) { return w.errors[k] ? '<div style="color:var(--red);font-size:12px;margin-top:3px">' + esc(w.errors[k]) + "</div>" : ""; };
+  const fe = function (k) { return w.errors[k] ? " field-error" : ""; };
+  const sel = function (opts, val) {
+    return opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === val ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("");
+  };
+  const inp = function (key, ph, type) {
+    return '<input type="' + (type || "text") + '" data-bind="' + key + '" placeholder="' + esc(ph || "") + '" value="' + esc(d[key]) + '">';
+  };
+  const dropdown = function (key, opts) { return '<select data-bind="' + key + '">' + sel(opts, d[key]) + "</select>"; };
+
+  let body = "";
+  let foot = "";
+
+  if (step === 0) {
+    const isContact = w.tab === "CONTACT";
+    body = '<div class="form-tabs">' +
+      '<button class="ftab ' + (isContact ? "" : "active") + '" data-action="wizard-tab" data-tab="REQUEST">REQUEST</button>' +
+      '<button class="ftab ' + (isContact ? "active" : "") + '" data-action="wizard-tab" data-tab="CONTACT">CONTACT</button></div>';
+    if (isContact) {
+      body += '<div class="section-block"><div class="section-title">Supplier Contact</div>' +
+        '<div class="section-desc">Contact details are pulled from the supplier master record.</div>' +
+        '<div class="summary-grid">' +
+        '<div class="summary-item"><div class="k">Supplier</div><div class="v">' + esc(d.supplier || "-") + "</div></div>" +
+        '<div class="summary-item"><div class="k">Contact Person</div><div class="v">Md. Ibrahim</div></div>' +
+        '<div class="summary-item"><div class="k">Email</div><div class="v">contact@example.com</div></div>' +
+        '<div class="summary-item"><div class="k">Phone</div><div class="v">+880 17xx-xxxxxx</div></div>' +
+        '<div class="summary-item"><div class="k">Country</div><div class="v">Bangladesh</div></div>' +
+        '<div class="summary-item"><div class="k">Assignee</div><div class="v">' + esc(d.assignee) + "</div></div>" +
+        "</div></div>";
+    } else {
+      body += '<div class="section-block"><div class="section-title">Request Basics</div>' +
+        '<div class="section-desc">Select a Division to create a new Test Request.</div>' +
+        (w.errors.division ? '<div style="color:var(--red);font-size:12.5px;margin-bottom:10px">' + esc(w.errors.division) + "</div>" : "") +
+        '<div class="form-grid">' +
+        '<div class="field' + fe("division") + '"><label>Division <span class="req">*</span></label>' + dropdown("division", DIVISIONS) + "</div>" +
+        '<div class="field"><label>Program <span class="req">*</span></label>' + dropdown("program", PROGRAMS) + "</div>" +
+        '<div class="field' + fe("supplier") + '"><label>Supplier <span class="req">*</span></label>' + dropdown("supplier", SUPPLIERS) + err("supplier") + "</div>" +
+        '<div class="field"><label>Assignee</label>' + dropdown("assignee", ASSIGN_TO) + "</div>" +
+        '<div class="field"><label>Mill Style / Sample Style</label>' + inp("millStyle") + "</div>" +
+        '<div class="field"><label>Report Category</label>' + dropdown("reportCategory", REPORT_CATEGORIES) + "</div>" +
+        '<div class="field"><label>Sub-Brand</label>' + dropdown("subBrand", SUB_BRANDS) + "</div>" +
+        '<div class="field"><label>Full Test</label><select data-bind="fullTestSelect">' + sel(["Yes", "No"], d.fullTest ? "Yes" : "No") + "</select></div>" +
+        '<div class="field"><label>FA Code</label>' + inp("faCode") + "</div>" +
+        '<div class="field"><label>Market</label>' + dropdown("market", MARKETS) + "</div>" +
+        '<div class="field"><label>Market Remarks</label>' + inp("marketRemarks") + "</div>" +
+        '<div class="field"><label>Test Type</label>' + dropdown("testType", TEST_TYPES) + "</div>" +
+        '<div class="field"><label>Test Nature</label>' + dropdown("testNature", TEST_NATURES) + "</div>" +
+        '<div class="field"><label>Consumer Group</label>' + dropdown("consumerGroup", CONSUMER_GROUPS) + "</div>" +
+        '<div class="field"><label>Fabric Type</label>' + dropdown("fabricType", FABRIC_TYPES) + "</div>" +
+        '<div class="field"><label>Fabric Purch. Wt. (Declared)</label>' + inp("fabricPurchWt", "oz/yd2") + "</div>" +
+        '<div class="field"><label>Fabric 3HL Wt. (Declared)</label>' + inp("fabric3hlWt", "oz/yd2") + "</div>" +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Fabric &amp; Finish Details</div><div class="form-grid">' +
+        '<div class="field"><label>Fiber Content</label>' + inp("fiberContent") + "</div>" +
+        '<div class="field"><label>Elongation (Declared)</label>' + inp("elongation") + "</div>" +
+        '<div class="field"><label>Modulus (Declared)</label>' + inp("modulus") + "</div>" +
+        '<div class="field"><label>Garment Vendor</label>' + inp("garmentVendor") + "</div>" +
+        '<div class="field"><label>Finish Name/Look Name</label>' + inp("finishName") + "</div>" +
+        '<div class="field"><label>Fabric Width (Declared)</label>' + inp("fabricWidth") + "</div>" +
+        '<div class="field"><label>Product Code</label>' + inp("productCode", "e.g. 00DG5-0003") + "</div>" +
+        '<div class="field"><label>Color Name</label>' + inp("colorName", "e.g. HARVEY THRUSH 18-1030") + "</div>" +
+        "</div></div>";
+    }
+    foot = '<div class="left"><button class="btn btn-outline" data-action="wizard-cancel">CANCEL</button></div>' +
+      '<div class="right"><button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>' +
+      '<button class="btn btn-outline" data-action="wizard-from-product">CREATE FROM PRODUCT/MATERIAL</button>' +
+      '<button class="btn btn-primary" data-action="wizard-next">NEXT</button></div>';
+  } else {
+    if (step === 1) {
+      body = '<div class="section-block"><div class="section-title">Program &amp; Test Plan</div>' +
+        '<div class="section-desc">Define the test plan and specification this request will be evaluated against.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field"><label>Division</label><input disabled value="' + esc(d.division) + '"></div>' +
+        '<div class="field"><label>Program</label><input disabled value="' + esc(d.program) + '"></div>' +
+        '<div class="field' + fe("testPlan") + '"><label>Test Plan <span class="req">*</span></label>' + dropdown("testPlan", TEST_PLANS) + err("testPlan") + "</div>" +
+        '<div class="field' + fe("specification") + '"><label>Specification <span class="req">*</span></label>' + dropdown("specification", SPECIFICATIONS) + err("specification") + "</div>" +
+        '<div class="field"><label>Category</label>' + dropdown("category", CATEGORIES) + "</div>" +
+        '<div class="field"><label>Report Category</label>' + dropdown("reportCategory", REPORT_CATEGORIES) + "</div>" +
+        '<div class="field"><label>Test Type</label>' + dropdown("testType", TEST_TYPES) + "</div>" +
+        '<div class="field"><label>Test Nature</label>' + dropdown("testNature", TEST_NATURES) + "</div>" +
+        '<div class="field"><label>FA Code</label>' + inp("faCode") + "</div>" +
+        "</div></div>";
+    } else if (step === 2) {
+      body = '<div class="section-block"><div class="section-title">Sample</div>' +
+        '<div class="section-desc">Describe the sample that will be shipped to the laboratory.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field' + fe("millStyle") + '"><label>Mill Style <span class="req">*</span></label>' + inp("millStyle", "e.g. MX-2104") + err("millStyle") + "</div>" +
+        '<div class="field"><label>Sample Style</label>' + inp("sampleStyle", "e.g. 502 Regular") + "</div>" +
+        '<div class="field"><label>Sample Quantity</label>' + inp("sampleQty", "pcs / yards", "number") + "</div>" +
+        '<div class="field"><label>Fabric Type</label>' + dropdown("fabricType", FABRIC_TYPES) + "</div>" +
+        '<div class="field"><label>Fiber Content</label>' + inp("fiberContent") + "</div>" +
+        '<div class="field"><label>Fabric Purch. Wt. (Declared)</label>' + inp("fabricPurchWt", "oz/yd2") + "</div>" +
+        '<div class="field"><label>Fabric Width (Declared)</label>' + inp("fabricWidth") + "</div>" +
+        '<div class="field"><label>Finish Name/Look Name</label>' + inp("finishName") + "</div>" +
+        '<div class="field"><label>Elongation (Declared)</label>' + inp("elongation") + "</div>" +
+        "</div>" +
+        '<div class="field" style="margin-top:12px"><label>Sample Description</label><textarea rows="3" data-bind="sampleDescription">' + esc(d.sampleDescription) + "</textarea></div>" +
+        "</div>" +
+        '<div class="section-block"><div class="section-title">Product &amp; Construction Details</div><div class="form-grid">' +
+        '<div class="field"><label>FFC (5 digit)/Look Code</label>' + inp("ffcLookCode") + "</div>" +
+        '<div class="field"><label>Season</label>' + dropdown("season", SEASONS) + "</div>" +
+        '<div class="field"><label>End Use</label>' + dropdown("endUse", END_USES) + "</div>" +
+        '<div class="field"><label>PO Number</label>' + inp("poNumber") + "</div>" +
+        '<div class="field"><label>PO Quantity</label>' + inp("poQty") + "</div>" +
+        '<div class="field"><label># of samples</label>' + inp("sampleCount", "", "number") + "</div>" +
+        '<div class="field"><label>Size</label>' + inp("sampleSize") + "</div>" +
+        '<div class="field"><label>Manufacture Date</label>' + inp("manufactureDate", "", "date") + "</div>" +
+        '<div class="field"><label>Fabric Finish</label>' + dropdown("fabricFinish", FABRIC_FINISHES) + "</div>" +
+        '<div class="field"><label>Dyeing Method</label>' + dropdown("dyeingMethod", DYE_METHODS) + "</div>" +
+        '<div class="field"><label>Dye Type</label>' + dropdown("dyeType", DYE_TYPES) + "</div>" +
+        '<div class="field"><label>Weave Type</label>' + dropdown("weaveType", WEAVE_TYPES) + "</div>" +
+        '<div class="field"><label>Ends/Wales</label>' + inp("endsWales") + "</div>" +
+        '<div class="field"><label>Picks/Courses</label>' + inp("picksCourses") + "</div>" +
+        '<div class="field"><label>Yarn Count (Size) Warp</label>' + inp("yarnCountWarp") + "</div>" +
+        '<div class="field"><label>Yarn Count (Size) Weft</label>' + inp("yarnCountWeft") + "</div>" +
+        '<div class="field"><label>Yarn Type</label>' + inp("yarnType", "e.g. 100% Linen") + "</div>" +
+        "</div></div>";
+    } else if (step === 3) {
+      const labTypes = ["Independent/Third-party Lab", "In-house/Internal Lab", "Schedule Later"];
+      const descMap = {
+        "Independent/Third-party Lab": "Outsource testing to an accredited third-party lab.",
+        "In-house/Internal Lab": "Test within a company-owned laboratory.",
+        "Schedule Later": "Create the request now and schedule the laboratory later."
+      };
+      const cards = labTypes.map(function (t) {
+        return '<div class="radio-card ' + (d.labType === t ? "selected" : "") + '" data-action="wizard-set" data-bind="labType" data-value="' + esc(t) + '">' +
+          "<strong>" + esc(t) + "</strong><span>" + esc(descMap[t]) + "</span></div>";
+      }).join("");
+      const later = d.labType === "Schedule Later";
+      body = '<div class="section-block"><div class="section-title">Supplier &amp; Sundry Details</div><div class="form-grid">' +
+        '<div class="field"><label>Nominated Supplier</label>' + inp("nominatedSupplier") + "</div>" +
+        '<div class="field"><label>Supplier Type</label>' + inp("supplierType") + "</div>" +
+        '<div class="field"><label>Supplier Type Remarks</label>' + inp("supplierTypeRemarks") + "</div>" +
+        '<div class="field"><label>Recycled Materials</label>' + sel(["No", "Yes"], d.recycledMaterials || "No") + "</div>" +
+        '<div class="field"><label>Recycled Materials Remarks</label>' + inp("recycledRemarks") + "</div>" +
+        '<div class="field"><label>Product Category/Type</label>' + inp("productCategory") + "</div>" +
+        '<div class="field"><label>Vendors Sourced Sundry/Fabric</label>' + inp("vendorsSourced") + "</div>" +
+        '<div class="field"><label>Vendor Sourced Sundry/Fabric Remarks</label>' + inp("vendorsSourcedRemarks") + "</div>" +
+        '<div class="field"><label>CPSC Certificate Type</label>' + dropdown("cpscCertType", CERT_TYPES) + "</div>" +
+        '<div class="field"><label>Description</label>' + inp("sundryDescription") + "</div>" +
+        '<div class="field"><label>Sundry Reference Code</label>' + inp("sundryRefCode") + "</div>" +
+        '<div class="field"><label>Sundry Item Location</label>' + inp("sundryItemLocation") + "</div>" +
+        '<div class="field"><label>AWB #</label>' + inp("awbNumber") + "</div>" +
+        '<div class="field"><label>Courier</label>' + inp("courier") + "</div>" +
+        '<div class="field"><label>AWB Date Received</label>' + inp("awbDateReceived", "", "date") + "</div>" +
+        '<div class="field"><label>Launder Condition Exception</label>' + inp("launderException") + "</div>" +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Laboratory</div>' +
+        '<div class="section-desc">Select the lab type for processing this sample.</div>' +
+        '<div class="form-grid two" style="margin-bottom:14px">' + cards + "</div>" +
+        '<div class="form-grid">' +
+        '<div class="field' + fe("lab") + '"><label>Testing Lab ' + (later ? "" : '<span class="req">*</span>') + "</label>" + dropdown("lab", later ? [""] : LABS) + err("lab") + "</div>" +
+        '<div class="field' + fe("labSite") + '"><label>Testing Lab Site ' + (later ? "" : '<span class="req">*</span>') + "</label>" + dropdown("labSite", later ? [""] : LAB_SITES) + err("labSite") + "</div>" +
+        '<div class="field"><label>Lab Service Level</label>' + dropdown("serviceLevel", SERVICE_LEVELS) + "</div>" +
+        '<div class="field' + fe("reportNeededBy") + '"><label>Report Needed by ' + (later ? "" : '<span class="req">*</span>') + "</label>" + inp("reportNeededBy", "", "date") + err("reportNeededBy") + "</div>" +
+        '<div class="field"><label>Lab Contact/Email (External)</label>' + inp("labContact", "lab@example.com") + "</div>" +
+        "</div></div>";
+    } else if (step === 4) {
+      body = '<div class="section-block"><div class="section-title">Testing</div>' +
+        '<div class="section-desc">Select the testing requirements and packages for this request.</div>' +
+        (w.errors.testing ? '<div style="color:var(--red);font-size:12.5px;margin-bottom:10px">' + esc(w.errors.testing) + "</div>" : "") +
+        '<div class="form-grid two" style="margin-bottom:14px">' +
+        '<div class="radio-card ' + (d.fullTest ? "selected" : "") + '" data-action="wizard-check" data-bind="fullTest"><strong>' + (d.fullTest ? "&#9745;" : "&#9744;") + " Full Test</strong><span>Run the complete package defined by the selected Test Plan.</span></div>" +
+        '<div class="radio-card ' + (d.partialTest ? "selected" : "") + '" data-action="wizard-check" data-bind="partialTest"><strong>' + (d.partialTest ? "&#9745;" : "&#9744;") + " Partial Test</strong><span>Only run specific required testing listed below.</span></div>" +
+        "</div>" +
+        '<div class="form-grid">' +
+        '<div class="field"><label>Include Test Package Data Sheet in TRF</label><select data-bind="includeDataSheet">' + sel(["Yes", "No"], d.includeDataSheet ? "Yes" : "No") + "</select></div>" +
+        '<div class="field"><label>Related TRFs</label>' + inp("relatedTrfs", "e.g. 112488, 112465") + "</div>" +
+        '<div class="field"><label>Specific Required Testing</label>' + inp("specificTesting", "e.g. Colorfastness to washing only") + "</div>" +
+        "</div>" +
+        '<div class="field" style="margin-top:12px"><label>Notes <span class="chip chip-scheduled" style="margin-left:8px">Max Characters ' + (d.notes || "").length + '/3000</span></label><textarea rows="3" data-bind="notes">' + esc(d.notes) + "</textarea></div>" +
+        "</div>" +
+        '<div class="section-block"><div class="section-title">Certificates</div>' +
+        '<div class="section-desc">Attach existing certificate details for this request.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field"><label>Certificate Type</label>' + dropdown("certType", CERT_TYPES) + "</div>" +
+        '<div class="field"><label>Certificate ID</label>' + inp("certId", "e.g. 19.HBD.84073") + "</div>" +
+        '<div class="field"><label>Certificate Expiration Date</label>' + inp("certExpDate", "", "date") + "</div>" +
+        "</div>" +
+        '<button class="btn btn-primary btn-sm" style="margin-top:4px" data-action="wizard-add-cert">+ Add</button>' +
+        d.certificates.map(function (c, i) {
+          return '<div class="doc-row"><div><div class="doc-name">' + esc(c.type) + " &mdash; " + esc(c.id) + '</div><div class="doc-meta">Expires ' + esc(c.exp) + "</div></div>" +
+            '<button class="btn btn-outline btn-sm" data-action="wizard-rm-cert" data-index="' + i + '">Remove</button></div>';
+        }).join("") +
+        "</div>";
+    } else {
+      const fileRows = function (arr, kind) {
+        return arr.map(function (p, i) {
+          return '<div class="doc-row"><div><div class="doc-name">' + esc(p.name) + '</div><div class="doc-meta">' + esc(p.size) + " &middot; uploaded just now</div></div>" +
+            '<button class="btn btn-outline btn-sm" data-action="wizard-rm-file" data-kind="' + kind + '" data-index="' + i + '">Remove</button></div>';
+        }).join("");
+      };
+      body = '<div class="section-block"><div class="section-title">Test Package</div>' +
+        '<div class="section-desc">Attach the test package data sheet for this Test Request.</div>' +
+        '<div class="upload-zone"><div class="big">&#128230;</div><button class="btn btn-outline" data-action="wizard-add-package">ADD PACKAGE</button></div>' +
+        fileRows(d.packages, "packages") + "</div>" +
+        '<div class="section-block"><div class="section-title">Documents</div>' +
+        '<div class="section-desc">Upload the Documents related to this Test Request.</div>' +
+        '<div class="upload-zone"><div class="big">&#128206;</div><button class="btn btn-outline" data-action="wizard-add-document">ADD DOCUMENT(S)</button></div>' +
+        fileRows(d.documents, "documents") + "</div>";
+    }
+
+    const isLast = step === WIZARD_STEPS.length - 1;
+    foot = '<div class="left"><button class="btn btn-outline" data-action="wizard-cancel">CANCEL</button></div>' +
+      '<div class="right"><button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>' +
+      (step > 0 ? '<button class="btn btn-outline" data-action="wizard-back">BACK</button>' : "") +
+      '<button class="btn btn-primary" data-action="' + (isLast ? "wizard-submit" : "wizard-next") + '">' + (isLast ? "SUBMIT REQUEST" : "NEXT") + "</button></div>";
+  }
+
+  const stepsHtml = '<div class="sb-title" style="padding:0 12px 6px">RELATED TEST REQUEST</div>' + WIZARD_STEPS.map(function (s, i) {
+    return '<button class="wstep ' + (i === step ? "active" : i < step ? "done" : "") + '" data-action="wizard-goto" data-step="' + i + '">' +
+      '<span class="num">' + (i < step ? "&#10003;" : i + 1) + "</span> " + s + "</button>";
+  }).join("");
+
+  return '<div class="page-head"><div><div class="page-title">New Test Request</div>' +
+    '<div class="page-sub">Division: <b>' + esc(d.division) + "</b> &middot; Program: <b>" + esc(d.program) + "</b></div></div></div>" +
+    '<div class="wizard"><div class="wizard-steps">' + stepsHtml + '</div><div class="wizard-body">' + body +
+    '<div class="wizard-foot">' + foot + "</div></div></div>";
+}
+
+function timeline(status) {
+  const cur = (STATUS_META[status] || {}).step || 0;
+  return '<div class="timeline">' + FLOW.map(function (s, i) {
+    const cls = i < cur ? "done" : i === cur ? "current" : "";
+    return '<div class="tl-step ' + cls + '"><span class="tl-dot">' + (i < cur ? "&#10003;" : i + 1) + '</span><span class="tl-label">' + s + "</span></div>";
+  }).join("") + "</div>";
+}
+
+function viewDetail() {
+  const r = getReq(state.detailId);
+  if (!r) return '<div class="empty-state">Request not found.</div>';
+  const item = function (k, v) { return '<div class="summary-item"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v || "-") + "</div></div>"; };
+
+  const actions = [];
+  if (r.status === "Draft") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Submitted By Requester">Submit to Lab</button>');
+  if (r.status === "Submitted By Requester") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Received By Lab">Mark Received By Lab</button>');
+  if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">Start Testing</button>');
+  if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
+  if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
+
+  actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
+  const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST SELECTION", "RESULTS", "REPORTS"];
+  const selTests = r.testSel || [];
+  const selSaved = !!r.testSelSaved;
+  const started = ["Started Testing", "Completed", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
+  const stageStep = r.resultsSavedAt ? 4 : selSaved ? 3 : started ? 2 : r.status === "Received By Lab" ? 1 : 0;
+  const stageFlow = (function () {
+    const stages = ["Lab Received", "Started Testing", "Test Selection", "Test Result Entry"];
+    return '<div class="stage-flow">' + stages.map(function (s, i) {
+      const cls = i < stageStep ? " done" : i === stageStep && stageStep < 4 ? " current" : "";
+      return '<div class="stage-step' + cls + '"><span class="stage-dot">' + (i < stageStep ? "&#10003;" : i + 1) + '</span><span>' + s + "</span></div>";
+    }).join("") + "</div>";
+  })();
+  const selParams = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; })
+    .reduce(function (s, g) { return s + g.params; }, 0);
+  const selTableRows = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).map(function (g) {
+    return "<tr><td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+  }).join("");
+  if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "REQUEST";
+  const files = (r.packages || []).concat(r.documents || []).map(function (f) {
+    return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
+  }).join("");
+  const sections = {
+    "CONTACT": '<div class="section-block"><div class="section-title">Contacts</div><div class="summary-grid">' +
+      item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Garment Vendor", r.garmentVendor) +
+      item("Testing Lab", r.lab) + item("Lab Site", r.labSite) + item("Lab Contact", r.labContact) +
+      item("Lab Type", r.labType) + item("Service Level", r.serviceLevel) + "</div></div>",
+    "REQUEST": '<div class="section-block"><div class="section-title">Request Summary</div><div class="summary-grid">' +
+      item("Supplier", r.supplier) + item("Assignee", r.assignee) + item("Report Category", r.reportCategory) +
+      item("Sub-Brand", r.subBrand) + item("FA Code", r.faCode) + item("Market", r.market) +
+      item("Market Remarks", r.marketRemarks) + item("Test Type", r.testType) + item("Test Nature", r.testNature) +
+      item("Consumer Group", r.consumerGroup) + item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) +
+      "</div></div>" +
+      (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : ""),
+    "SAMPLE": '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
+      item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
+      item("Fabric Type", r.fabricType) + item("Fiber Content", r.fiberContent) + item("Fabric Purch. Wt.", r.fabricPurchWt) +
+      item("Fabric 3HL Wt.", r.fabric3hlWt) + item("Fabric Width", r.fabricWidth) + item("Finish Name/Look", r.finishName) +
+      item("Elongation (Declared)", r.elongation) + item("Modulus (Declared)", r.modulus) + item("Garment Vendor", r.garmentVendor) +
+      "</div></div>",
+    "TEST SETUP": (function () {
+      const sel = r.testSel || [];
+      const comp = r.testSetupComp || TEST_PKG_COMPONENTS[0];
+      const rows = TEST_GROUPS.map(function (g) {
+        const on = sel.indexOf(g.name) !== -1;
+        return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
+          '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") + (started ? "" : " disabled") +
+          ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
+          "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+      }).join("");
+      const compItems = TEST_PKG_COMPONENTS.map(function (c, i) {
+        return '<button class="drop-item" data-action="set-testsetup-component" data-value="' + esc(c) + '">' + (i + 1) + " - " + esc(c) + "</button>";
+      }).join("");
+      return '<div class="section-block"><div class="ts-head"><div>' +
+        '<div class="page-title" style="font-size:17px">Test Package #1</div>' +
+        '<div class="page-sub">' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
+        (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
+        '<div class="drop-menu" id="testsetupCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div>" +
+        (started
+          ? '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>'
+          : '<span class="doc-meta" style="color:var(--red)">&#128274; Selection opens after Started Testing</span>') +
+        (selSaved ? '<span class="doc-meta" style="color:var(--green)">&#10003; Saved</span>' : "") + "</div></div>" +
+        '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+        rows + "</tbody></table></div></div>" +
+        '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
+        item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
+        item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
+        item("Service Level", r.serviceLevel) + item("Report Needed by", r.reportNeededBy) + item("Lab Contact", r.labContact) +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Testing Notes &amp; Related</div><div class="summary-grid">' +
+        item("Related TRFs", r.relatedTrfs) + item("Specific Required Testing", r.specificTesting) + item("Data Sheet in TRF", r.includeDataSheet ? "Yes" : "No") +
+        "</div>" +
+        (r.notes ? '<div class="field" style="margin-top:10px"><label>Notes</label><div>' + esc(r.notes) + "</div></div>" : "") + "</div>";
+    })(),
+    "TEST SELECTION": !started
+      ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Selection Locked</div>' +
+        '<div class="doc-meta">Test Selection will open after the lab starts testing. Click <b>Start Testing</b> once the sample is received and testing begins.</div>' + stageFlow + "</div>"
+      : (function () {
+      const sel = r.testSel || [];
+      const rows = TEST_GROUPS.map(function (g) {
+        const on = sel.indexOf(g.name) !== -1;
+        return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
+          '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
+          ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
+          "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+      }).join("");
+      const totalParams = TEST_GROUPS.filter(function (g) { return sel.indexOf(g.name) !== -1; })
+        .reduce(function (s, g) { return s + g.params; }, 0);
+      return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0]) + "</div>" +
+        '<div style="display:flex;gap:8px;margin:10px 0">' +
+        '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
+        '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="0">Clear All</button>' +
+        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>' +
+        (selSaved ? '<span class="doc-meta" style="align-self:center;color:var(--green)">&#10003; Saved' + (r.testSelSavedAt ? " &mdash; " + esc(r.testSelSavedAt) : "") + "</span>" : "") +
+        '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + TEST_GROUPS.length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
+        '<div class="doc-meta" style="margin-bottom:8px">Only the saved selection will be tested and included in the report.</div>' +
+        '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+        rows + "</tbody></table></div></div>";
+      })(),
+    "RESULTS": (function () {
+      const pr = r.paramResults || {};
+      const groupsForEntry = selTests.map(function (name) {
+        const g = TEST_GROUPS.filter(function (x) { return x.name === name; })[0] || { method: "" };
+        const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "manual", limit: "-", rl: "N/A" }];
+        return { name: name, method: g.method, params: params };
+      });
+      const entryBlocks = groupsForEntry.map(function (g, gi) {
+        const rows = g.params.map(function (pa, i) {
+          const key = g.name + "::" + i;
+          const saved = pr[key] || {};
+          const conc = saved.conclusion || concludeFromLimit(pa.limit, saved.result) || "None";
+          const concStyle = conc === "Pass" ? " style=\"font-weight:700;color:var(--green)\"" : conc === "Fail" ? " style=\"font-weight:700;color:var(--red)\"" : "";
+          return "<tr>" +
+            "<td><b>" + esc(pa.p) + "</b></td>" +
+            '<td class="td-muted">' + esc(pa.ref || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.cond || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.limit || "N/A") + "</td>" +
+            '<td class="td-muted">' + esc(pa.rl || "N/A") + "</td>" +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="notes" value="' + esc(saved.notes || "") + '"></td>' +
+            '<td style="text-align:center"><button class="clip-btn' + (saved.labNote ? " has" : "") + '" data-action="param-labnote" data-pk="' + esc(key) + '" title="Lab Notes">&#128206;</button></td>' +
+            '<td><input type="text" data-pk="' + esc(key) + '" data-f="result" data-limit="' + esc(pa.limit || "") + '" value="' + esc(saved.result || "") + '" oninput="treResultChanged(this)" onchange="treResultChanged(this)"></td>' +
+            '<td><select data-pk="' + esc(key) + '" data-f="conclusion"' + concStyle + '>' +
+              ["None", "Pass", "Fail"].map(function (c) { return '<option' + (conc === c ? " selected" : "") + ">" + c + "</option>"; }).join("") +
+            "</select></td>" +
+            "</tr>";
+        }).join("");
+        return '<div class="section-block entry-group">' +
+          '<div class="tg-bar">Test Group: <b>' + esc(g.name) + "</b></div>" +
+          '<div class="tp-box"><div class="tp-label">TestPackages</div>' +
+          '<div class="tp-line"><span class="tp-bullet"></span>' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
+          '<div class="method-line">Method' + (gi + 1) + ": " + esc(g.method) + "</div>" +
+          '<div class="table-wrap"><table class="data entry-table"><thead><tr><th>Parameter</th><th>Reference ID</th><th>Condition</th><th>Limit</th><th>RL</th><th>Parameter Notes</th><th>Lab Notes</th><th>Result</th><th>Conclusion</th></tr></thead><tbody>' +
+          rows + "</tbody></table></div></div>";
+      }).join("");
+      return '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
+        item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
+        "</div>" +
+        (r.status === "Completed"
+          ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
+          : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
+        "</div>" +
+        (selSaved && selTests.length
+          ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Result Entry &mdash; enter results per parameter</div>' + stageFlow +
+            '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">' +
+            '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
+            (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
+            "</div>" + entryBlocks +
+            '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
+            (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>"
+          : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
+            '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>") +
+        '<div class="section-block"><div class="section-title">History</div>' +
+        ((r.history || []).map(function (h) {
+          return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
+        }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
+    })(),
+    "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
+      '<span class="doc-meta">PDF covers the saved test selection with parameter results and Pass/Fail summary.</span></div>' +
+      (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
+      '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div>" +
+      (selSaved && selTests.length
+        ? '<div class="doc-meta" style="margin-top:8px">&#128196; Report will cover only the <b>' + selTests.length + "</b> saved test group(s) &middot; " + selParams + " parameters.</div></div>"
+        : '<div class="doc-meta" style="margin-top:8px;color:var(--red)">&#9888; No saved test selection &mdash; open the TEST SELECTION tab and save before testing.</div></div>')
+  };
+  const tabBar = '<div class="detail-tabs">' + tabs.map(function (t) {
+    return '<button class="dtab' + (state.detailTab === t ? " active" : "") + '" data-action="detail-tab" data-value="' + t + '">' + t + "</button>";
+  }).join("") + "</div>";
+  return '<div class="detail-head"><div>' +
+    '<div class="page-title">Test Request #' + r.id + " " + chip(r.status) + "</div>" +
+    '<div class="page-sub">Division: <b>' + esc(r.division) + "</b> &middot; Program: <b>" + esc(r.program) + "</b> &middot; Created: " + esc(r.createdAt) + "</div>" +
+    timeline(r.status) + "</div>" +
+    '<div class="toolbar">' + actions.join("") + "</div></div>" +
+    tabBar + sections[state.detailTab];
+
+}
+
+function viewLab() {
+  const rows = state.requests.filter(function (r) { return ["Received By Lab", "Started Testing", "Reopened"].indexOf(r.status) !== -1; })
+    .sort(function (a, b) { return String(a.reportNeededBy) < String(b.reportNeededBy) ? -1 : 1; });
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      kebabCell(r) +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + esc(r.division) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.lab) + '">' + esc(r.lab) + "</span></td>" +
+      "<td>" + esc(r.labSite || "-") + "</td>" +
+      '<td class="td-muted">' + esc(r.serviceLevel || "-") + "</td>" +
+      '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">View</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#129514;</div>No samples are currently in the laboratory workflow.</div>';
+  return '<div class="page-head"><div><div class="page-title">Laboratory</div>' +
+    '<div class="page-sub">Samples in the lab workflow &middot; " + rows.length + " in progress</div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="goto-new">+ NEW TEST REQUEST</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Status</th><th>Division</th><th>Testing Lab</th><th>Lab Site</th><th>Service Level</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="9">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewReports() {
+  const rows = state.requests.filter(function (r) { return r.status === "Completed"; }).sort(function (a, b) { return b.id - a.id; });
+  const pass = rows.filter(function (r) { return r.conclusion === "Pass"; }).length;
+  const fail = rows.filter(function (r) { return r.conclusion === "Fail"; }).length;
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      kebabCell(r) +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
+      "<td>" + esc(r.division) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan) + "</span></td>" +
+      "<td>" + esc(r.category) + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Report</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#128196;</div>No completed test reports yet.</div>';
+  return '<div class="page-head"><div><div class="page-title">Reports</div>' +
+    '<div class="page-sub">Completed test reports &middot; <b style="color:var(--green)">' + pass + " Pass</b> &middot; <b style=\"color:var(--red)\">" + fail + " Fail</b></div></div></div>" +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Conclusion</th><th>Valid Until</th><th>Division</th><th>Supplier</th><th>Test Plan</th><th>Category</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="9">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewDocs() {
+  const items = [];
+  state.requests.forEach(function (r) {
+    (r.packages || []).forEach(function (p) { items.push({ id: r.id, kind: "Test Package", name: p.name, size: p.size }); });
+    (r.documents || []).forEach(function (p) { items.push({ id: r.id, kind: "Document", name: p.name, size: p.size }); });
+  });
+  const tableRows = items.map(function (p, i) {
+    return "<tr>" +
+      '<td><span class="cell-clip" title="' + esc(p.name) + '">' + esc(p.name) + "</span></td>" +
+      "<td>" + esc(p.kind) + "</td>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + p.id + '">#' + p.id + "</a></td>" +
+      '<td class="td-muted">' + esc(p.size) + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + p.id + '">Open</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#128193;</div>No documents uploaded yet.<br>Attach files in the Documents step of a new request.</div>';
+  return '<div class="page-head"><div><div class="page-title">Documents</div>' +
+    '<div class="page-sub">All test packages and documents &middot; " + items.length + " file(s)</div></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th>File Name</th><th>Type</th><th>Request</th><th>Size</th><th></th></tr></thead><tbody>' +
+    (items.length ? tableRows : '<tr><td colspan="5">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewApprovals() {
+  const drafts = state.requests.filter(function (r) { return r.status === "Draft"; }).sort(function (a, b) { return b.id - a.id; });
+  const submitted = state.requests.filter(function (r) { return r.status === "Submitted By Requester"; }).sort(function (a, b) { return b.id - a.id; });
+  const rowHtml = function (r) {
+    return "<tr>" +
+      kebabCell(r) +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      "<td>" + esc(r.category) + "</td>" +
+      '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Review</button></td>' +
+      "</tr>";
+  };
+  const section = function (title, arr, emptyText) {
+    return '<div class="section-block"><div class="section-title">' + title + '</div><div class="section-desc">' + arr.length + " item(s)</div>" +
+      '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Status</th><th>Supplier</th><th>Category</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+      (arr.length ? arr.map(rowHtml).join("") : '<tr><td colspan="7"><div class="empty-state">' + emptyText + "</div></td></tr>") +
+      "</tbody></table></div></div>";
+  };
+  return '<div class="page-head"><div><div class="page-title">Approvals</div>' +
+    '<div class="page-sub">Requests waiting for your action</div></div></div>' +
+    section("To Submit", drafts, "No drafts waiting for submission.") +
+    section("Awaiting Lab Acceptance", submitted, "No requests pending lab acceptance.");
+}
+
+function viewContacts() {
+  const dirRow = function (name, role, extra) {
+    return "<tr><td><b>" + esc(name) + "</b></td><td>" + esc(role) + '</td><td class="td-muted">' + esc(extra) + "</td></tr>";
+  };
+  const suppliers = SUPPLIERS.map(function (s) {
+    const n = state.requests.filter(function (r) { return r.supplier === s; }).length;
+    return dirRow(s, "Supplier", n + " request(s)");
+  }).join("");
+  const labs = LABS.map(function (l, i) { return dirRow(l, "Testing Lab", LAB_SITES[i % LAB_SITES.length]); }).join("");
+  const team = ASSIGN_TO.map(function (a) { return dirRow(a.split(" - ")[0], a.indexOf(" - ") > -1 ? a.split(" - ")[1] : "Administrator", "LS&Co Global Standards"); }).join("");
+  const block = function (title, desc, rowsHtml) {
+    return '<div class="section-block"><div class="section-title">' + title + '</div><div class="section-desc">' + desc + "</div>" +
+      '<div class="card table-wrap"><table class="data"><thead><tr><th>Name</th><th>Role</th><th>Details</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div></div>";
+  };
+  return '<div class="page-head"><div><div class="page-title">Contacts</div>' +
+    '<div class="page-sub">Suppliers, laboratories and team directory</div></div></div>' +
+    block("Suppliers", "Vendors submitting samples for testing", suppliers) +
+    block("Laboratories", "Accredited testing laboratories", labs) +
+    block("LS&Co Team", "Coordinators and lab liaisons", team);
+}
+
+function viewTrack() {
+  const q = (state.trackQuery || "").trim().toLowerCase();
+  let rows = state.requests.slice();
+  if (q) {
+    rows = rows.filter(function (r) {
+      return [r.id, r.supplier, r.status, r.faCode, r.division, r.testPlan, r.category, r.lab, r.validUntil]
+        .some(function (v) { return String(v).toLowerCase().indexOf(q) !== -1; });
+    });
+  }
+  rows.sort(function (a, b) { return b.id - a.id; });
+  const tableRows = rows.map(function (r) {
+    return "<tr>" +
+      kebabCell(r) +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + esc(r.division) + "</td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(r.faCode || "-") + "</td>" +
+      '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
+      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">View</button></td>' +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="empty-state"><div class="big">&#128269;</div>Nothing found. Search across ALL divisions by #, supplier, FA code, lab or status.</div>';
+  return '<div class="page-head"><div><div class="page-title">Track</div>' +
+    '<div class="page-sub">Search every test request across all divisions &middot; " + rows.length + " result(s)</div></div></div>' +
+    '<div style="margin-bottom:14px"><input class="search-input" id="trackBox" style="width:360px" placeholder="Track by request #, supplier, FA code, lab..." value="' + esc(state.trackQuery || "") + '"></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Division</th><th>Status</th><th>Conclusion</th><th>Supplier</th><th>FA Code</th><th>Valid Until</th><th></th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="9">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function renderModuleNav() {
+  const wrap = document.getElementById("moduleNav");
+  const listWrap = document.getElementById("listFilters");
+  const isModule = ["surveys", "shareddocs", "products", "inventory", "testpkg", "notifications", "partnerplan", "protocols"].indexOf(state.view) !== -1;
+  listWrap.style.display = isModule ? "none" : "block";
+  if (!isModule) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
+  wrap.style.display = "block";
+  const cfgs = {
+    surveys:    { sections: [{ title: "SURVEY STATUS", items: SURVEY_FILTERS.concat(["Open Issues (0)", "Late Issues (0)"]) }] },
+    shareddocs: { sections: [{ title: "FILTER BY TYPE", items: SHARED_DOC_TYPES }] },
+    products:   { sections: [{ title: "PRODUCTS/MATERIALS", items: PRODUCT_FILTERS }] },
+    inventory:  { sections: [{ title: "INVENTORY", items: INVENTORY_FILTERS }] },
+    testpkg:    { sections: [{ title: "SEARCH TYPE", items: ["Test Package", "Parameter / Test Group"] }] },
+    notifications: { sections: [
+      { title: "ISSUES", items: ["All Issues", "Needs Attention", "No Action Needed", "Closed Issues"] },
+      { title: "NOTIFICATIONS AND MESSAGES", items: ["All", "Unread", "Read"] },
+      { title: "TASKS", items: ["All Tasks", "Open Tasks", "Closed Tasks"] }
+    ] },
+    partnerplan: { sections: [{ title: "PARTNER PLAN", items: PARTNER_PLAN_TABS }] },
+    protocols: { sections: [{ title: "G-STAR PROTOCOLS", items: GSTAR_PROTOCOL_NAMES }] }
+  };
+  const cfg = cfgs[state.view];
+  const cur = state.moduleFilter[state.view] || (state.view === "protocols" ? GSTAR_PROTOCOL_NAMES[0] : "");
+  const item = function (label) {
+    const active = cur === label;
+    return '<button class="sb-item' + (active ? " active" : "") + '" data-action="module-filter" data-view="' + state.view + '" data-value="' + esc(label) + '">' + esc(label) + "</button>";
+  };
+  wrap.innerHTML = cfg.sections.map(function (sec) {
+    return '<div class="sb-section"><div class="sb-title">' + sec.title + '</div><nav class="sb-nav">' +
+      sec.items.map(item).join("") + "</nav></div>";
+  }).join("");
+  if (state.view === "testpkg") {
+    const opt = function (arr) { return arr.map(function (o) { return '<option>' + esc(o) + "</option>"; }).join(""); };
+    wrap.innerHTML += '<div class="sb-section"><div class="sb-title">TEST PLAN</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff"><option>LS&Co Performance and RSL</option><option>LS&Co Fiber Analysis</option><option>LS&Co Colorfastness Package</option></select>' +
+      '<div class="sb-title" style="margin-top:10px">TEST SPECIFICATION</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff">' + opt(SPECIFICATIONS) + "</select>" +
+      '<div class="sb-title" style="margin-top:10px">TYPE</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff"><option>Any</option><option>Physical</option><option>Chemical</option></select>' +
+      '<div class="sb-title" style="margin-top:10px">TESTING CATEGORY</div>' +
+      '<select class="sb-item" style="border:1px solid var(--border);border-radius:6px;background:#fff">' + opt(CATEGORIES) + "</select>" +
+      '<label class="sb-item" style="cursor:pointer"><input type="checkbox"> Exact Match</label>' +
+      '<button class="btn btn-primary btn-sm" style="margin-top:8px" data-action="search-testpkg">SEARCH TEST PACKAGES</button>' +
+      '<button class="btn btn-outline btn-sm" style="margin-top:6px" data-action="goto-list">CLOSE</button></div>';
+  }
+}
+
+function pager(total) {
+  return '<div class="pager"><span>Showing 1 - ' + total + " of " + total + "</span><span class=\"spacer\"></span>" +
+    "<span>Rows per page:</span><select><option>10</option><option>25</option><option>50</option></select>" +
+    '<span>Page: 1</span></div>';
+}
+
+function viewCompliance() {
+  const rows = COMPLIANCE_RECORDS.map(function (c) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td class="td-id">#' + c.id + "</td>" +
+      '<td class="td-muted">' + esc(c.certificateAppl) + "</td>" +
+      "<td>" + esc(c.effectiveDate) + "</td>" +
+      '<td class="td-id">' + esc(c.testRequest) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(c.productStyle) + '">' + esc(c.productStyle) + "</span></td>" +
+      "<td>" + esc(c.supplier) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Compliance Records</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Compliance Record">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Certificate Appl.</th><th>Effective Date</th><th>Test Request</th><th>Product Style</th><th>Supplier</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(COMPLIANCE_RECORDS.length) + "</div>";
+}
+
+function viewSurveys() {
+  const f = state.moduleFilter.surveys || "All";
+  return '<div class="page-head"><div><div class="page-title">All Surveys/Assessments</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; Filter: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><select class="search-input" id="surveySelect" style="width:280px"><option value="">Survey Name</option><option>Factory CAP Assessment</option><option>Mill Compliance Survey</option><option>Chemical Management Survey</option></select>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Survey">+ NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128269;</div>No Data Found<div class="sub">No surveys or assessments match the selected division, program and filter.</div></div></div>';
+}
+
+function viewSharedDocs() {
+  const f = state.moduleFilter.shareddocs || "All Shared Documents";
+  const rows = SHARED_DOCS.filter(function (d) { return f === "All Shared Documents" || d.type === (f === "Product Certificates" ? "Product Certificate" : f === "Safety Data Sheet" ? "Safety Data Sheet" : f); });
+  const tableRows = rows.map(function (d) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td>&#128196;</td>' +
+      '<td><span class="cell-clip" style="max-width:220px" title="' + esc(d.name) + '">' + esc(d.name) + "</span></td>" +
+      '<td class="td-muted">' + esc(d.docId) + "</td>" +
+      '<td class="td-muted"><span class="cell-clip" style="max-width:160px">' + esc(d.url) + "</span></td>" +
+      "<td>" + esc(d.type) + "</td>" +
+      '<td class="td-muted">' + esc(d.certificate) + "</td>" +
+      "<td>" + (d.approval === "Approved" ? '<span class="conclusion-pass">Approved</span>' : d.approval === "Pending" ? '<span class="conclusion-fail">Pending</span>' : "-") + "</td>" +
+      '<td class="td-muted">' + esc(d.validUntil) + "</td>" +
+      "<td>" + esc(d.visibility) + "</td>" +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="no-data"><div class="big">&#128193;</div>No Data Found<div class="sub">No documents of this type shared yet.</div></div>';
+  return '<div class="page-head"><div><div class="page-title">All Shared Documents</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; " + rows.length + " file(s)</div></div>" +
+    '<div class="toolbar"><input class="search-input" placeholder="Advanced Search">' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Shared Document">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th></th><th>File Name</th><th>Doc ID</th><th>File URL</th><th>Type</th><th>Certificate</th><th>Approval</th><th>Valid Until</th><th>Visibility</th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+function viewOrders() {
+  return '<div class="page-head"><div><div class="page-title">Orders</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><select class="search-input" style="width:220px"><option value="">PO Number</option><option>PO-45007812</option><option>PO-45007813</option></select>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Order">+ NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128533;</div>No Data Found<div class="sub">No orders match the selected PO number.</div></div></div>';
+}
+
+function viewProducts() {
+  const f = state.moduleFilter.products || "All";
+  const rows = PRODUCT_MATERIALS.filter(function (p) {
+    if (f === "All") return true;
+    if (f === "Untested Material") return p.type === "Raw Material" && !p.conclusion;
+    if (f === "Untested Product") return p.type === "Finished Product" && !p.conclusion;
+    if (f === "Failed Material") return p.type === "Raw Material" && p.conclusion === "Fail";
+    if (f === "Failed Product") return p.type === "Finished Product" && p.conclusion === "Fail";
+    return false;
+  });
+  const tableRows = rows.map(function (p) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td class="td-id">' + p.id + "</td>" +
+      "<td>" + conclusionHtml(p.conclusion || "-") + "</td>" +
+      '<td class="td-muted">' + esc(p.validUntil || "-") + "</td>" +
+      "<td>" + esc(p.status) + "</td>" +
+      "<td>" + esc(p.type) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(p.supplier) + '">' + esc(p.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(p.sku) + "</td>" +
+      "<td>" + esc(p.name) + "</td>" +
+      '<td class="td-muted"><span class="cell-clip" title="' + esc(p.description) + '">' + esc(p.description) + "</span></td>" +
+      "</tr>";
+  }).join("");
+  const empty = '<div class="no-data"><div class="big">&#128085;</div>No Data Found<div class="sub">No products/materials match this filter.</div></div>';
+  return '<div class="page-head"><div><div class="page-title">Products/Materials</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; Filter: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-outline" data-action="new-record" data-what="Settings">&#9881; Settings</button>' +
+    '<button class="btn btn-primary" data-action="new-record" data-what="Product/Material">+ New</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th>Latest Conclusion</th><th>Valid Until</th><th>Status</th><th>Type</th><th>Supplier</th><th>Material/Article/SKU #</th><th>Product/Material Name</th><th>Description</th></tr></thead><tbody>' +
+    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table>" + pager(rows.length) + "</div>";
+}
+
+function viewInventory() {
+  const f = state.moduleFilter.inventory || "Inventory Lists";
+  return '<div class="page-head"><div><div class="page-title">Inventory</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Section: <b>" + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Inventory Item">NEW</button></div></div>' +
+    '<div class="card"><div class="no-data"><div class="big">&#128269;</div>No results found. Please refresh.<div class="sub">Inventory lists will appear here once constituents are added.</div></div></div>';
+}
+
+function viewSuppliers() {
+  const rows = SUPPLIER_DIR.map(function (s) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td><b>' + esc(s.name) + "</b></td>" +
+      "<td>" + esc(s.partnerStatus) + "</td>" +
+      "<td>" + esc(s.type) + "</td>" +
+      "<td>" + esc(s.status) + "</td>" +
+      '<td class="td-muted">' + esc(s.score) + "</td>" +
+      '<td class="td-muted">' + esc(s.brandId) + "</td>" +
+      '<td><span class="cell-clip" style="max-width:200px" title="' + esc(s.address) + '">' + esc(s.address) + "</span></td>" +
+      "<td>" + esc(s.city) + "</td>" +
+      '<td class="td-muted">' + esc(s.state) + "</td>" +
+      '<td class="td-muted">' + esc(s.postal) + "</td>" +
+      "<td>" + esc(s.country) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Suppliers</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Supplier">+ NEW</button></div></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>NAME</th><th>PARTNER STATUS</th><th>TYPE</th><th>STATUS</th><th>SCORE</th><th>BRAND SUPPLIER ID</th><th>ADDRESS</th><th>CITY</th><th>STATE/PROVINCE</th><th>POSTAL CODE</th><th>COUNTRY</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(SUPPLIER_DIR.length) + "</div>";
+}
+
+function viewSupplierUsers() {
+  const rows = SUPPLIER_USERS.map(function (u) {
+    return "<tr>" +
+      '<td><input type="checkbox"></td>' +
+      '<td><b>' + esc(u.fullName) + "</b></td>" +
+      '<td class="td-muted">' + esc(u.email) + "</td>" +
+      "<td>" + esc(u.status) + "</td>" +
+      "<td>" + esc(u.role) + "</td>" +
+      '<td class="td-muted">' + esc(u.notified) + "</td>" +
+      "<td>" + esc(u.company) + "</td>" +
+      '<td class="td-muted">' + esc(u.org) + "</td>" +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Supplier Users</div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Supplier User">+ NEW</button></div></div>' +
+    '<div class="page-sub" style="margin-bottom:12px">Use the Brand, Supplier or Lab grids to export the organizational data, including Users.</div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>Full Name</th><th>Email</th><th>Status</th><th>Role</th><th>Notified?</th><th>Supplier Company</th><th>Organization AU</th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + pager(SUPPLIER_USERS.length) + "</div>";
+}
+
+function viewProtocols() {
+  const sel = state.moduleFilter.protocols || GSTAR_PROTOCOL_NAMES[0];
+  const proto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0] || GSTAR_PROTOCOLS[0];
+  const tabs = GSTAR_PROTOCOLS.map(function (p) {
+    const active = p === proto;
+    return '<button class="proto-tab' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
+      '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.split(" - ")[0].replace(/^[\d.]+\s*/, "")) + "</button>";
+  }).join("");
+  const secs = proto.sections.map(function (sec) {
+    const head = sec.headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") +
+      '<th class="th-ms">Mandatory</th><th class="th-ms">Specific</th>';
+    const body = sec.rows.map(function (r) {
+      const cells = r.c.map(function (cell) { return "<td>" + esc(cell).replace(/\n/g, "<br>") + "</td>"; }).join("");
+      return "<tr>" + cells + '<td class="td-ms">' + (r.m ? "&#10004;" : "") + "</td>" +
+        '<td class="td-ms">' + (r.s ? "&#10004;" : "") + "</td></tr>";
+    }).join("");
+    const note = sec.note ? '<div class="proto-note">' + esc(sec.note).replace(/\n/g, "<br>") + "</div>" : "";
+    return '<div class="card table-wrap proto-card"><div class="proto-sec">' + esc(sec.title) + "</div>" +
+      '<table class="data proto-table"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table>" + note + "</div>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">G-Star Protocols</div>' +
+    '<div class="page-sub">' + esc(proto.name) + " (" + esc(proto.standard) + ") &middot; " + esc(proto.source) + "</div></div></div>" +
+    '<div class="proto-tabs">' + tabs + "</div>" + secs;
+}
+
+function viewTestPackage() {
+  const isParam = state.moduleFilter.testpkg === "Parameter / Test Group";
+  const searched = state.testPkgSearched;
+  const comp = state.testPkgComponent || TEST_PKG_COMPONENTS[0];
+  let result;
+  if (!searched) {
+    result = '<div class="card"><div class="no-data"><div class="big">&#128230;</div>Search for Test Packages<div class="sub">Select the criteria on the left and press SEARCH TEST PACKAGES.</div></div></div>';
+  } else {
+    const body = TEST_GROUPS.map(function (g) {
+      return "<tr><td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
+    }).join("");
+    result = '<div class="card table-wrap"><table class="data"><thead><tr><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' + body + "</tbody></table></div>";
+  }
+  const compItems = TEST_PKG_COMPONENTS.map(function (c, i) {
+    return '<button class="drop-item" data-action="set-testpkg-component" data-value="' + esc(c) + '">' + (i + 1) + " - " + esc(c) + "</button>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Test Package</div>' +
+    '<div class="page-sub">Search the test package library &middot; Search Type: <b>' + esc(state.moduleFilter.testpkg) + "</b></div></div>" +
+    '<div class="toolbar"><div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testpkgCompMenu"><span class="drop-label">Components</span><strong>' +
+    (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
+    '<div class="drop-menu" id="testpkgCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div></div></div>" +
+    result;
+}
+
+function viewNotifications() {
+  const f = state.moduleFilter.notifications || "All";
+  let content = "";
+  if (["All Issues", "Needs Attention", "No Action Needed", "Closed Issues"].indexOf(f) !== -1) {
+    const rows = state.requests.filter(function (r) { return (r.issues || "").trim() !== ""; });
+    const body = rows.map(function (r) {
+      return "<tr>" +
+        '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+        "<td>" + chip(r.status) + "</td>" +
+        '<td><span class="cell-clip" style="max-width:320px" title="' + esc(r.issues) + '">' + esc(r.issues) + "</span></td>" +
+        '<td class="td-muted">' + esc(r.supplier) + "</td>" +
+        '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Open</button></td>' +
+        "</tr>";
+    }).join("");
+    content = '<div class="card table-wrap"><table class="data"><thead><tr><th>Request</th><th>Status</th><th>Issue</th><th>Supplier</th><th></th></tr></thead><tbody>' +
+      (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#9989;</div>No issues in this category.</div></td></tr>') + "</tbody></table></div>";
+  } else if (["All Tasks", "Open Tasks", "Closed Tasks"].indexOf(f) !== -1) {
+    const open = f !== "Closed Tasks";
+    const rows = state.requests.filter(function (r) { return open ? (r.status === "Draft" || r.status === "Submitted By Requester") : (r.status === "Completed"); });
+    const body = rows.map(function (r) {
+      return "<tr>" +
+        '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+        "<td>" + chip(r.status) + "</td>" +
+        '<td><span class="cell-clip">' + esc(r.testPlan) + "</span></td>" +
+        '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
+        '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Open</button></td>' +
+        "</tr>";
+    }).join("");
+    content = '<div class="card table-wrap"><table class="data"><thead><tr><th>Request</th><th>Status</th><th>Test Plan</th><th>Report Due</th><th></th></tr></thead><tbody>' +
+      (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#9989;</div>No tasks in this category.</div></td></tr>') + "</tbody></table></div>";
+  } else {
+    const rows = NOTIFICATIONS_SEED.filter(function (n) { return f === "All" || (f === "Unread" ? !n.read : n.read); });
+    const body = rows.map(function (n) {
+      return '<tr' + (n.read ? '' : ' style="font-weight:600;background:#f5f9ff"') + ">" +
+        "<td>" + (n.read ? "&#128338;" : "&#128276; <b>New</b>") + "</td>" +
+        "<td>" + esc(n.kind) + "</td>" +
+        '<td><span class="cell-clip" style="max-width:260px" title="' + esc(n.subject) + '">' + esc(n.subject) + "</span></td>" +
+        '<td class="td-muted"><span class="cell-clip" style="max-width:280px">' + esc(n.body) + "</span></td>" +
+        '<td class="td-muted">' + esc(n.date) + "</td>" +
+        "</tr>";
+    }).join("");
+    content = '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>Type</th><th>Subject</th><th>Body</th><th>Date</th></tr></thead><tbody>' +
+      (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#128276;</div>No notifications in this category.</div></td></tr>') + "</tbody></table></div>";
+  }
+  return '<div class="page-head"><div><div class="page-title">Notifications and Messages</div>' +
+    '<div class="page-sub">Category: <b>' + esc(f) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Message">+ NEW</button></div></div>' +
+    '<div class="page-sub" style="margin-bottom:12px"><b>&#8505;</b> Notifications are auto-deleted after 30 days from create date.</div>' +
+    content;
+}
+
+function viewPartnerPlan() {
+  const tab = state.moduleFilter.partnerplan || "Partner Plan Overview";
+  let body = "";
+  if (tab === "Partner Plan Overview") {
+    const rows = PARTNER_SECTIONS.map(function (s) {
+      return '<div class="doc-row" data-action="partner-toggle"><div class="doc-name">&#9662; ' + esc(s) + '</div><div class="doc-meta">Included in plan</div></div>';
+    }).join("");
+    body = '<div class="page-head"><div><div class="page-title">Advanced Automation - Partner Plan Overview</div>' +
+      '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>Not Applicable</b></div></div></div>" +
+      '<div class="section-block"><div class="section-title">Partner Plan</div><div class="section-desc">Everything included in your Green Arrow Labs partner plan.</div>' + rows + "</div>" +
+      '<button class="btn btn-success" data-action="partner-tab" data-value="Subscribe">CONTINUE TO SUBSCRIBE &#8594;</button>' +
+      '<div class="page-sub" style="margin-top:22px">&copy; 2026 GREEN ARROW LABS</div>';
+  } else if (tab === "Subscribe") {
+    body = '<div class="page-head"><div><div class="page-title">Subscribe</div>' +
+      '<div class="page-sub">Choose a partner plan</div></div></div>' +
+      '<div class="section-block"><div class="section-title">Submitter with In-House Lab</div>' +
+      '<div class="section-desc">Full test request workflow with in-house lab processing.</div>' +
+      '<div class="page-title" style="font-size:26px">$2,400.00 <span style="font-size:12px;color:var(--gray)">/ year</span></div>' +
+      '<div style="margin-top:14px"><button class="btn btn-success" data-action="partner-subscribe">SUBSCRIBE NOW &#8594;</button></div></div>' +
+      '<div class="page-sub">&copy; 2026 GREEN ARROW LABS</div>';
+  } else if (tab === "Manage Subscription") {
+    body = '<div class="page-head"><div><div class="page-title">Manage Subscription</div>' +
+      '<div class="page-sub">Current plan: <b>Submitter with In-House Lab</b> &middot; Term: 12/19/2026 - 12/18/2027</div></div></div>' +
+      '<div class="section-block"><div class="section-title">Subscription</div><div class="section-desc">Status: <b style="color:var(--orange)">Awaiting wire, due December 24, 2026</b></div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-outline" data-action="partner-tab" data-value="Invoices">VIEW INVOICES</button>' +
+      '<button class="btn btn-danger" data-action="partner-cancel">CANCEL SUBSCRIPTION</button></div></div>' +
+      '<div class="page-sub">&copy; 2026 GREEN ARROW LABS</div>';
+  } else if (tab === "Invoices") {
+    const selCount = Object.keys(state.invoiceSel).filter(function (k) { return state.invoiceSel[k]; }).length;
+    const rows = INVOICES.map(function (inv, i) {
+      return "<tr>" +
+        '<td><input type="checkbox" data-invoice="' + i + '"' + (state.invoiceSel[i] ? " checked" : "") + "></td>" +
+        '<td class="td-id">' + esc(inv.no) + "</td>" +
+        "<td>" + esc(inv.date) + "</td>" +
+        "<td>" + esc(inv.type) + "</td>" +
+        "<td>" + esc(inv.plan) + "</td>" +
+        '<td class="td-muted">' + esc(inv.term) + "</td>" +
+        "<td>" + esc(inv.amount) + "</td>" +
+        '<td>' + (inv.status === "Paid" ? '<span class="conclusion-pass">Paid</span>' : inv.status.indexOf("Void") === 0 ? '<span class="conclusion-na">' + esc(inv.status) + "</span>" : esc(inv.status)) + "</td>" +
+        '<td class="td-muted">' + esc(inv.prev) + "</td>" +
+        "</tr>";
+    }).join("");
+    body = '<div class="page-head"><div><div class="page-title">Invoices</div></div>' +
+      '<div class="toolbar"><input class="search-input" placeholder="Search invoices...">' +
+      '<button class="btn btn-outline" data-action="inv-select-all">SELECT ALL</button>' +
+      '<button class="btn btn-outline" data-action="inv-download">DOWNLOAD SELECTED (' + selCount + ")</button></div></div>" +
+      '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>INVOICE #</th><th>INVOICE DATE</th><th>TYPE</th><th>PLAN</th><th>TERM</th><th>AMOUNT</th><th>STATUS</th><th>PREVIOUS INVOICE</th></tr></thead><tbody>' +
+      rows + "</tbody></table></div>" +
+      '<div class="page-sub" style="margin-top:16px">&copy; 2026 GREEN ARROW LABS</div>';
+  } else {
+    body = '<div class="page-head"><div><div class="page-title">Business Records - Green Arrow Labs, Inc</div></div></div>' +
+      '<div class="section-block"><div class="section-title">Corporate Records</div>' +
+      '<div class="section-desc">W-9, Certificate of Insurance and banking forms are available on request.</div>' +
+      '<div class="doc-row"><div class="doc-name">&#128196; W-9 Form (2026)</div><div class="doc-meta">PDF</div></div>' +
+      '<div class="doc-row"><div class="doc-name">&#128196; Certificate of Insurance</div><div class="doc-meta">PDF</div></div>' +
+      '<div class="doc-row"><div class="doc-name">&#128196; Wire Transfer Instructions</div><div class="doc-meta">PDF</div></div>' +
+      "</div>" +
+      '<div class="page-sub">Requests for completing corporate/accounting forms or records not included above may be submitted to partnerplan@greenarrowlabs.com. Additional charges may apply.</div>' +
+      '<div class="page-sub" style="margin-top:12px">&copy; 2026 GREEN ARROW LABS</div>';
+  }
+  return body;
+}
+
+function viewDashboard() {
+  const rows = state.requests.filter(function (r) { return r.division === state.division; });
+  const total = rows.length;
+  const inProgress = rows.filter(function (r) { return ["Submitted By Requester", "Received By Lab", "Started Testing", "Scheduled"].indexOf(r.status) >= 0; }).length;
+  const completed = rows.filter(function (r) { return r.status === "Completed"; }).length;
+  const passed = rows.filter(function (r) { return r.conclusion === "Pass"; }).length;
+  const passRate = completed ? Math.round(passed / completed * 100) : 0;
+
+  const bars = STATUSES.map(function (s) {
+    const n = rows.filter(function (r) { return r.status === s; }).length;
+    const pct = total ? Math.round(n / total * 100) : 0;
+    return '<div class="bar-row"><div class="bar-label">' + esc(s) + '</div><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div><div class="bar-count">' + n + "</div></div>";
+  }).join("");
+
+  const recent = rows.slice().sort(function (a, b) { return b.id - a.id; }).slice(0, 6).map(function (r) {
+    return "<tr>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
+      '<td><span class="cell-clip">' + esc(r.supplier) + "</span></td>" +
+      '<td class="td-muted">' + esc(r.createdAt) + "</td></tr>";
+  }).join("");
+
+  const expiring = rows.filter(function (r) { return r.validUntil && new Date(r.validUntil) <= new Date(Date.now() + 45 * 864e5); })
+    .sort(function (a, b) { return new Date(a.validUntil) - new Date(b.validUntil); }).slice(0, 5);
+
+  return '<div class="page-head"><div><div class="page-title">Dashboard</div>' +
+    '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b></div></div>" +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="goto-new">+ NEW TEST REQUEST</button></div></div>' +
+    '<div class="stat-grid">' +
+    '<div class="stat-card"><div class="label">Total Requests</div><div class="value">' + total + '</div><div class="hint">in current division</div></div>' +
+    '<div class="stat-card"><div class="label">In Progress</div><div class="value">' + inProgress + '</div><div class="hint">scheduled to testing</div></div>' +
+    '<div class="stat-card"><div class="label">Completed</div><div class="value">' + completed + '</div><div class="hint">' + passed + " passed</div></div>" +
+    '<div class="stat-card"><div class="label">Pass Rate</div><div class="value">' + passRate + '%</div><div class="hint">of completed tests</div></div>' +
+    "</div>" +
+    '<div class="section-block"><div class="section-title">Requests by Status</div>' + bars + "</div>" +
+    '<div class="section-block"><div class="section-title">Recent Requests</div><div class="table-wrap"><table class="data">' +
+    "<thead><tr><th>#</th><th>Status</th><th>Conclusion</th><th>Supplier</th><th>Created</th></tr></thead><tbody>" +
+    (recent || '<tr><td colspan="5" class="empty-state">No requests yet.</td></tr>') + "</tbody></table></div></div>" +
+    '<div class="section-block"><div class="section-title">Validity Expiring Soon (45 days)</div>' +
+    (expiring.length ? expiring.map(function (r) {
+      return '<div class="doc-row"><div><div class="doc-name"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a> &mdash; " + esc(r.supplier) + '</div><div class="doc-meta">Valid until ' + esc(r.validUntil) + "</div></div>" + chip(r.status) + "</div>";
+    }).join("") : '<div class="doc-meta">No certificates expiring soon.</div>') + "</div>";
+}
+
+function asciiOnly(s) { return String(s == null ? "" : s).replace(/[\u2013\u2014]/g, "-").replace(/\u2265/g, ">=").replace(/\u2264/g, "<=").replace(/\u00b1/g, "+/-").replace(/[^\x20-\x7E]/g, "?"); }
+function pdfEsc(s) { return asciiOnly(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+function truncStr(s, n) { s = asciiOnly(s); return s.length > n ? s.slice(0, n - 1) + "..." : s; }
+function buildReportPdf(req) {
+  const pr = req.paramResults || {};
+  const selTests = (req.testSelSaved ? (req.testSel || []) : []);
+  const comp = (typeof TEST_PKG_COMPONENTS !== "undefined" && (req.testSetupComp || TEST_PKG_COMPONENTS[0])) || "Component 1";
+  const repNo = req.id + ".1";
+  const today = new Date().toISOString().slice(0, 10);
+  const pkgLine = asciiOnly(req.testPlan || "") + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + asciiOnly(req.category || "") + " - Finished Product - 11.5 - 12.9 oz/yd2: Others";
+  function groupParams(name) { return (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }]; }
+  function groupConc(name) {
+    let anyF = false, anyP = false;
+    groupParams(name).forEach(function (pa, i) {
+      const c = (pr[name + "::" + i] || {}).conclusion;
+      if (c === "Fail") anyF = true;
+      if (c === "Pass") anyP = true;
+    });
+    return anyF ? "FAIL" : anyP ? "PASS" : "NONE";
+  }
+  const overall = selTests.length ? (selTests.some(function (n) { return groupConc(n) === "FAIL"; }) ? "FAIL" : "PASS") : "NONE";
+  const pages = [];
+  let cur = [], y = 758;
+  let kvSec = "";
+  function newPageF() { pages.push(cur.join("\n")); cur = []; y = 758; }
+  function cell(x, size, bold, str, by, col) { cur.push((col ? col + " rg " : "") + "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET" + (col ? " 0 0 0 rg" : "")); }
+  function wrapText(s, maxChars) {
+    const words = asciiOnly(s).split(/\s+/).filter(Boolean);
+    const out = []; let line = "";
+    words.forEach(function (w) {
+      if ((line + " " + w).trim().length > maxChars) { if (line) out.push(line.trim()); line = w; }
+      else line = (line ? line + " " : "") + w;
+    });
+    if (line.trim()) out.push(line.trim());
+    return out.length ? out : [""];
+  }
+  function section(title) {
+    flushCustomKv();
+    if (y < 95) newPageF();
+    cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re f 0 0 0 rg 0.55 0.55 0.55 RG 0.6 w 40 " + (y - 4) + " 532 0.6 re S 40 " + (y + 12) + " 532 0.6 re S 0 0 0 RG");
+    cell(46, 9, true, title, y + 1);
+    y -= 26;
+  }
+  function kvRow(pairs) {
+    pairs = pairs.filter(function (p) { return !fieldHidden(kvSec, p.label); });
+    if (!pairs.length) return;
+    kvRowBase(pairs);
+  }
+  function flushCustomKv() {
+    const cd = (req && req.customData) || {};
+    const cs = fieldCfg.custom[kvSec] || [];
+    cs.forEach(function (cf) { kvRowBase([{ x: 46, w: 160, label: cf.label, value: cd["cf_" + cf.id] || "" }]); });
+    if (kvSec === "rep_sample") {
+      // custom boxes added to New Request form sections are also printed in the report
+      Object.keys(fieldCfg.custom).forEach(function (k) {
+        if (k.charAt(0) !== "w") return;
+        (fieldCfg.custom[k] || []).forEach(function (cf) {
+          if ((fieldCfg.custom.rep_sample || []).some(function (x) { return x.id === cf.id; })) return;
+          kvRowBase([{ x: 46, w: 160, label: cf.label, value: cd["cf_" + cf.id] || "" }]);
+        });
+      });
+    }
+  }
+  function kvRowBase(pairs) {
+    if (y < 95) newPageF();
+    let maxL = 1;
+    const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
+    cols.forEach(function (c) { maxL = Math.max(maxL, c.lines.length); });
+    const lh = 13, bh = lh + 5 + maxL * 10;
+    cur.push("0.87 0.87 0.87 rg 40 " + (y + 4 - lh) + " 532 " + lh + " re f 0 0 0 rg");
+    cur.push("0.55 0.55 0.55 RG 0.6 w 40 " + (y + 4 - bh) + " 532 " + bh + " re S 40 " + (y + 4 - lh) + " 532 0.6 re S 0 0 0 RG");
+    [210, 380].forEach(function (sx) { cur.push("0.55 0.55 0.55 RG " + sx + " " + (y + 4 - bh) + " 0.6 " + bh + " re S 0 0 0 RG"); });
+    cols.forEach(function (c) {
+      cell(c.x, 6.5, true, c.label, y - 7);
+      let by = y + 4 - lh - 9;
+      c.lines.forEach(function (ln) { cell(c.x, 8, false, ln, by); by -= 10; });
+    });
+    y -= bh + 4;
+  }
+  function tableRow(cols, header) {
+    if (y < 95) newPageF();
+    const wrapped = cols.map(function (c) { return wrapText(c.text || "", Math.max(3, Math.floor(c.w / 4.0))); });
+    let maxL = 1;
+    wrapped.forEach(function (l) { maxL = Math.max(maxL, l.length); });
+    const rh = maxL * 9 + 6;
+    if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re f 0 0 0 rg");
+    cols.forEach(function (c) {
+      cur.push("0.55 0.55 0.55 RG 0.6 w " + c.x + " " + (y + 4 - rh) + " " + c.w + " " + rh + " re S 0 0 0 RG");
+    });
+    wrapped.forEach(function (lines, ci) {
+      const c = cols[ci];
+      let by = y - 8;
+      lines.forEach(function (ln) { cell(c.x, 7.5, header || c.bold, ln, by); by -= 9; });
+    });
+    y -= rh;
+  }
+  function labelValue(label, value, vsize) {
+    if (y < 95) newPageF();
+    cell(46, 8, true, label, y - 6);
+    cell(190, vsize || 8, false, value || "", y - 6);
+    y -= 13;
+  }
+  cell(40, 14, true, "TECHNICAL REPORT #" + repNo, y - 8);
+  cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
+  const badgeCol = overall === "PASS" ? "0.13 0.62 0.29" : overall === "FAIL" ? "0.78 0.16 0.16" : "0.55 0.55 0.55";
+  cur.push(badgeCol + " rg 430 " + (y - 46) + " 130 20 re f 1 1 1 rg");
+  cell(466, 10, true, overall, y - 40);
+  cur.push("0 0 0 rg");
+  let hy = y - 28;
+  ["Division: " + (req.division || state.division || "Levi's"), "Program: " + (req.program || state.program || "Global Standards"), "Requested By: " + (req.requestedBy || req.labContact || req.assignee || ""), "Reported Date: " + today, "Valid Until: " + (req.validUntil || "")].forEach(function (l) { cell(40, 8, false, l, hy); hy -= 12; });
+  y = hy - 6;
+  cur.push("0.55 0.55 0.55 RG 0.8 w 40 " + y + " 532 0.8 re S 0 0 0 RG");
+  y -= 12;
+  section("APPLICANT CONTACT");
+  kvSec = "rep_contact";
+  kvRow([{ x: 46, w: 160, label: "FULL NAME", value: req.assignee }, { x: 216, w: 160, label: "COMPANY", value: req.supplier }, { x: 386, w: 176, label: "EMAIL", value: req.labContact }]);
+  kvRow([{ x: 46, w: 160, label: "PHONE NUMBER", value: "" }, { x: 216, w: 160, label: "ADDRESS LINE 1", value: "" }, { x: 386, w: 176, label: "ADDRESS LINE 2", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "CITY", value: "" }, { x: 216, w: 160, label: "STATE/PROVINCE/TERRITORY", value: "" }, { x: 386, w: 176, label: "POSTAL CODE", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "COUNTRY", value: "Bangladesh" }, { x: 216, w: 160, label: "LATITUDE", value: "" }, { x: 386, w: 176, label: "LONGITUDE", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "REGION", value: "Southern Asia" }]);
+  section("SAMPLE INFORMATION");
+  kvSec = "rep_sample";
+  kvRow([{ x: 46, w: 160, label: "SUPPLIER", value: req.supplier }, { x: 216, w: 160, label: "ASSIGNEE", value: req.assignee }, { x: 386, w: 176, label: "MILL STYLE / SAMPLE STYLE", value: (req.millStyle || "") + (req.sampleStyle ? " / " + req.sampleStyle : "") }]);
+  kvRow([{ x: 46, w: 160, label: "REPORT CATEGORY", value: req.reportCategory }, { x: 216, w: 160, label: "SUB-BRAND", value: req.subBrand || "" }, { x: 386, w: 176, label: "FULL TEST", value: req.fullTest ? "Yes" : "No" }]);
+  kvRow([{ x: 46, w: 160, label: "FA CODE", value: req.faCode }, { x: 216, w: 160, label: "MARKET", value: req.market }, { x: 386, w: 176, label: "MARKET REMARKS", value: req.marketRemarks }]);
+  kvRow([{ x: 46, w: 160, label: "TEST TYPE", value: req.testType }, { x: 216, w: 160, label: "TEST NATURE", value: req.testNature }, { x: 386, w: 176, label: "CONSUMER GROUP", value: req.consumerGroup }]);
+  kvRow([{ x: 46, w: 160, label: "FABRIC TYPE", value: req.fabricType }, { x: 216, w: 160, label: "FABRIC PURCH. WT. (DECLARED)", value: req.fabricPurchWt }, { x: 386, w: 176, label: "FABRIC 3HL WT. (DECLARED)", value: req.fabric3hlWt }]);
+  kvRow([{ x: 46, w: 160, label: "FIBER CONTENT", value: req.fiberContent }, { x: 216, w: 160, label: "ELONGATION (DECLARED)", value: req.elongation }, { x: 386, w: 176, label: "MODULUS (DECLARED)", value: req.modulus }]);
+  kvRow([{ x: 46, w: 160, label: "GARMENT VENDOR", value: req.garmentVendor }, { x: 216, w: 160, label: "FINISH NAME/LOOK NAME", value: req.finishName }, { x: 386, w: 176, label: "FABRIC WIDTH (DECLARED)", value: req.fabricWidth }]);
+  kvRow([{ x: 46, w: 160, label: "PRODUCT CODE", value: req.productCode || "" }, { x: 216, w: 160, label: "FFC (5 DIGIT)/LOOK CODE", value: req.ffcLookCode || "" }, { x: 386, w: 176, label: "COLOR NAME", value: req.colorName || "" }]);
+  kvRow([{ x: 46, w: 160, label: "GARMENT FINISH CATEGORY", value: req.garmentFinishCategory || "" }, { x: 216, w: 160, label: "GARMENT FINISH DETAIL", value: req.garmentFinishDetail || "" }, { x: 386, w: 176, label: "SEASON", value: req.season || "" }]);
+  kvRow([{ x: 46, w: 160, label: "PO NUMBER", value: req.poNumber || "" }, { x: 216, w: 160, label: "PO QUANTITY", value: req.poQty || "" }, { x: 386, w: 176, label: "END USE", value: req.endUse || "" }]);
+  kvRow([{ x: 46, w: 160, label: "# OF SAMPLES", value: req.sampleCount || req.sampleQty || "" }, { x: 216, w: 160, label: "SIZE", value: req.sampleSize || "" }, { x: 386, w: 176, label: "MANUFACTURE DATE", value: req.manufactureDate || "" }]);
+  kvRow([{ x: 46, w: 160, label: "FABRIC FINISH", value: req.fabricFinish || "" }, { x: 216, w: 160, label: "DYEING METHOD", value: req.dyeingMethod || "" }, { x: 386, w: 176, label: "DYE TYPE", value: req.dyeType || "" }]);
+  kvRow([{ x: 46, w: 160, label: "WEAVE TYPE", value: req.weaveType || "" }, { x: 216, w: 160, label: "ENDS/WALES", value: req.endsWales || "" }, { x: 386, w: 176, label: "PICKS/COURSES", value: req.picksCourses || "" }]);
+  kvRow([{ x: 46, w: 160, label: "YARN COUNT (SIZE) WARP", value: req.yarnCountWarp || "" }, { x: 216, w: 160, label: "YARN COUNT (SIZE) WEFT", value: req.yarnCountWeft || "" }, { x: 386, w: 176, label: "YARN TYPE", value: req.yarnType || "" }]);
+  kvRow([{ x: 46, w: 160, label: "NOMINATED SUPPLIER", value: req.nominatedSupplier || "" }, { x: 216, w: 160, label: "SUPPLIER TYPE", value: req.supplierType || "" }, { x: 386, w: 176, label: "SUPPLIER TYPE REMARKS", value: req.supplierTypeRemarks || "" }]);
+  kvRow([{ x: 46, w: 160, label: "RECYCLED MATERIALS", value: req.recycledMaterials || "" }, { x: 216, w: 160, label: "RECYCLED MATERIALS REMARKS", value: req.recycledMaterialsRemarks || "" }, { x: 386, w: 176, label: "PRODUCT CATEGORY/TYPE", value: req.productCategoryType || "" }]);
+  kvRow([{ x: 46, w: 160, label: "VENDOR SOURCED SUNDRY/FABRIC", value: req.vendorSourcedSundry || "" }, { x: 216, w: 160, label: "VENDORS SOURCED SUNDRY/FABRIC", value: req.vendorsSourcedSundry || "" }, { x: 386, w: 176, label: "CPSC********TYPE", value: req.cpscType || "" }]);
+  kvRow([{ x: 46, w: 160, label: "DESCRIPTION", value: req.description || "" }, { x: 216, w: 160, label: "REMARKS", value: req.remarks || "" }, { x: 386, w: 176, label: "SUNDRY REFERENCE CODE", value: req.sundryRefCode || "" }]);
+  kvRow([{ x: 46, w: 160, label: "SUNDRY ITEM LOCATION", value: req.sundryItemLocation || "" }, { x: 216, w: 160, label: "AWB#", value: req.awbNumber || "" }, { x: 386, w: 176, label: "COURIER", value: req.courier || "" }]);
+  kvRow([{ x: 46, w: 160, label: "AWB DATE RECEIVED", value: req.awbDateReceived || "" }, { x: 216, w: 160, label: "LAUNDER CONDITION EXCEPTION", value: req.launderConditionException || "" }]);
+  section("LABORATORY");
+  kvSec = "rep_lab";
+  kvRow([{ x: 46, w: 160, label: "TESTING LAB", value: req.lab }, { x: 216, w: 160, label: "TESTING LAB SITE", value: req.labSite }, { x: 386, w: 176, label: "REPORT NEEDED BY", value: req.reportNeededBy }]);
+  kvRow([{ x: 46, w: 160, label: "LAB SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "LAB CONTACT/EMAIL (EXTERNAL)", value: req.labContact }, { x: 386, w: 176, label: "LAB CONTACT/EMAIL (INTERNAL)", value: "" }]);
+  kvRow([{ x: 46, w: 160, label: "DATE OF TESTING", value: (req.resultsSavedAt || "").split(",")[0] }, { x: 216, w: 160, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }, { x: 386, w: 176, label: "RELATED LAB REPORT", value: "-" }]);
+  section("TEST GUIDELINES");
+  kvSec = "";
+  labelValue("TEST PACKAGES REQUESTED", selTests.length ? "" : "No Test Packages Requested");
+  if (selTests.length) { const pl = wrapText(pkgLine, 120); pl.forEach(function (ln) { cell(52, 8, false, ln, y - 6); y -= 11; }); y -= 4; }
+  section("COMPONENT LIST");
+  tableRow([{ x: 46, w: 120, text: "COMPONENT # / NAME" }, { x: 170, w: 80, text: "COLOR" }, { x: 254, w: 318, text: "TEST PACKAGES SELECTED" }], true);
+  tableRow([{ x: 46, w: 120, text: "1 / " + comp }, { x: 170, w: 80, text: "" }, { x: 254, w: 318, text: pkgLine }]);
+  section("COMPONENT RESULTS SUMMARY");
+  tableRow([{ x: 46, w: 160, text: "COMPONENT # / NAME" }, { x: 210, w: 250, text: "FAILING TEST GROUPS/PARAMETERS" }, { x: 464, w: 108, text: "COMPONENT CONCLUSION" }], true);
+  const failing = selTests.filter(function (n) { return groupConc(n) === "FAIL"; }).join(", ");
+  tableRow([{ x: 46, w: 160, text: "1 / " + comp }, { x: 210, w: 250, text: failing }, { x: 464, w: 108, text: overall }]);
+  section("TEST GROUP RESULTS SUMMARY");
+  tableRow([{ x: 46, w: 250, text: "TEST GROUP" }, { x: 300, w: 210, text: "FAILING COMPONENTS/PARAMETERS" }, { x: 514, w: 58, text: "CONCLUSION" }], true);
+  selTests.forEach(function (name) {
+    tableRow([{ x: 46, w: 250, text: name }, { x: 300, w: 210, text: groupConc(name) === "FAIL" ? "1 / " + comp : "" }, { x: 514, w: 58, text: groupConc(name) }]);
+  });
+  selTests.forEach(function (name) {
+    if (y < 160) newPageF();
+    y -= 6;
+    cell(46, 10, true, "TEST GROUP " + name, y - 6); y -= 16;
+    labelValue("METHOD", (TEST_GROUPS.filter(function (g) { return g.name === name; })[0] || {}).method || "");
+    labelValue("COMPONENT # / NAME / DESCRIPTION", "1 / " + comp + " /");
+    labelValue("TEST GROUP CONCLUSION", groupConc(name));
+    tableRow([{ x: 46, w: 110, text: "PARAMETER" }, { x: 160, w: 42, text: "PARAM ID" }, { x: 206, w: 96, text: "LIMIT" }, { x: 306, w: 52, text: "RESULT" }, { x: 362, w: 28, text: "RL" }, { x: 394, w: 110, text: "LAB NOTES" }, { x: 508, w: 64, text: "CONCLUSION" }], true);
+    groupParams(name).forEach(function (pa, i) {
+      const sv = pr[name + "::" + i] || {};
+      tableRow([
+        { x: 46, w: 110, text: pa.p },
+        { x: 160, w: 42, text: pa.ref },
+        { x: 206, w: 96, text: pa.limit },
+        { x: 306, w: 52, text: sv.result || "" },
+        { x: 362, w: 28, text: sv.rl || pa.rl },
+        { x: 394, w: 110, text: sv.labNote || sv.notes || "" },
+        { x: 508, w: 64, text: (sv.conclusion || concludeFromLimit(pa.limit, sv.result) || "NONE").toUpperCase() }
+      ]);
+    });
+    y -= 8;
+  });
+  if (y < 200) newPageF();
+  section("PREPARED BY");
+  tableRow([{ x: 46, w: 200, text: "REPORT PREPARED BY" }, { x: 250, w: 180, text: "PREPARER SIGNATURE" }, { x: 434, w: 138, text: "DATE" }], true);
+  tableRow([{ x: 46, w: 200, text: req.assignee || "" }, { x: 250, w: 180, text: "" }, { x: 434, w: 138, text: today }]);
+  tableRow([{ x: 46, w: 200, text: "ORIGINAL TEST REQUEST" }, { x: 250, w: 180, text: "ORIGINAL TEST REQUEST CONCLUSION" }, { x: 434, w: 138, text: "ORIGINAL TEST REQUEST DATE" }], true);
+  tableRow([{ x: 46, w: 200, text: String(req.id) }, { x: 250, w: 180, text: overall }, { x: 434, w: 138, text: today }]);
+  y -= 8;
+  wrapText("The conclusion and results on this test report apply only to the items tested and the requirements specified on the date of testing.", 125).forEach(function (ln) { cell(46, 7.5, false, ln, y - 6); y -= 10; });
+  pages.push(cur.join("\n"));
+  const np = pages.length;
+  const kids = pages.map(function (_, i) { return (5 + 2 * i) + " 0 R"; }).join(" ");
+  const objs = [];
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = "<< /Type /Pages /Kids [" + kids + "] /Count " + np + " >>";
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  pages.forEach(function (content, i) {
+    const footer = "BT /F2 8 Tf 1 0 0 1 40 26 Tm (" + pdfEsc("TECHNICAL REPORT #" + repNo) + ") Tj ET\nBT /F1 8 Tf 1 0 0 1 490 26 Tm (" + pdfEsc("Page " + (i + 1) + " of " + np) + ") Tj ET";
+    const full = content + "\n" + footer;
+    objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>";
+    objs[6 + 2 * i] = "<< /Length " + full.length + " >>\nstream\n" + full + "\nendstream";
+  });
+  let buf = "%PDF-1.4\n";
+  const offs = [];
+  const total = 4 + 2 * np;
+  for (let i = 1; i <= total; i++) { offs[i] = buf.length; buf += i + " 0 obj\n" + objs[i] + "\nendobj\n"; }
+  const xref = buf.length;
+  buf += "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
+  for (let i = 1; i <= total; i++) buf += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+  buf += "trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  return new Blob([buf], { type: "application/pdf" });
+}
+function downloadReportPdf(req) {
+  const blob = buildReportPdf(req);
+  if (window.URL && window.URL.createObjectURL) {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "TestReport_" + req.id + ".pdf";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
+    toast("Report PDF downloaded.", "success");
+  } else {
+    toast("PDF download is not supported in this browser.", "");
+  }
+}
+
+function toast(msg, kind) {
+  const root = document.getElementById("toastRoot");
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(function () { el.remove(); }, 3200);
+}
+
+function confirmModal(title, text, okLabel, onOk) {
+  const root = document.getElementById("modalRoot");
+  root.style.display = "flex";
+  root.innerHTML = '<div class="modal"><h3>' + esc(title) + "</h3><p>" + esc(text) + "</p>" +
+    '<div class="actions"><button class="btn btn-outline" data-action="modal-cancel">Cancel</button>' +
+    '<button class="btn btn-primary" id="modalOk">' + esc(okLabel) + "</button></div></div>";
+  document.getElementById("modalOk").onclick = function () { closeModal(); onOk(); };
+}
+
+function closeModal() {
+  const root = document.getElementById("modalRoot");
+  root.style.display = "none";
+  root.innerHTML = "";
+}
+
+function setDivision(v) {
+  state.division = v;
+  state.filter = "All Test Requests";
+  state.specialFilter = null;
+  const cur = state.view === "detail" ? getReq(state.detailId) : null;
+  if (cur && cur.division !== v) state.view = "list";
+  render();
+}
+
+function advance(id, to) {
+  const r = getReq(id);
+  if (!r) return;
+  r.status = to;
+  r.history = r.history || [];
+  r.history.push({ at: new Date().toLocaleString(), action: "Status changed to " + to });
+  saveRequests();
+  toast("#" + id + " > " + to, "success");
+  render();
+}
+
+function fakeFile(kind) {
+  const names = {
+    packages: ["LS&Co Physical Test Package v4.2.pdf", "RSL Package Data Sheet.pdf", "Colorfastness Package v1.8.pdf"],
+    documents: ["Fabric Mill Certificate.pdf", "Sample Photos.zip", "PO Reference.pdf", "Previous TRF Report.pdf"]
+  };
+  const pool = names[kind];
+  return { name: pool[Math.floor(Math.random() * pool.length)], size: (Math.random() * 3 + 0.2).toFixed(1) + " MB" };
+}
+
+function parseLimitRange(limit) {
+  const m = String(limit || "").match(/-?\d+(?:\.\d+)?/g);
+  if (!m || !m.length) return null;
+  if (m.length >= 2) {
+    const a = parseFloat(m[0]), b = parseFloat(m[1]);
+    return isNaN(a) || isNaN(b) ? null : { min: Math.min(a, b), max: Math.max(a, b) };
+  }
+  const t = parseFloat(m[0]);
+  return isNaN(t) ? null : { min: t, max: null };
+}
+function concludeFromLimit(limit, value) {
+  const range = parseLimitRange(limit);
+  if (!range || String(value).trim() === "") return null;
+  const v = parseFloat(String(value).replace(",", "."));
+  if (isNaN(v)) return null;
+  if (range.max === null) return v >= range.min ? "Pass" : "Fail";
+  return v >= range.min && v <= range.max ? "Pass" : "Fail";
+}
+function treResultChanged(el) {
+  try { persistEntryField(el); } catch (e) { /* keep typing working even if persistence fails */ }
+}
+function autoConclusion(el) {
+  if (!el.getAttribute || el.getAttribute("data-f") !== "result") return;
+  const conc = concludeFromLimit(el.getAttribute("data-limit"), el.value);
+  if (!conc) return;
+  const row = el.closest ? el.closest("tr") : null;
+  const sel = row ? row.querySelector('select[data-f="conclusion"]') : null;
+  if (sel) {
+    sel.value = conc;
+    sel.style.fontWeight = "700";
+    sel.style.color = conc === "Pass" ? "var(--green)" : "var(--red)";
+  }
+  const req = getReq(state.detailId);
+  if (req) {
+    const key = el.getAttribute("data-pk");
+    if (req.paramResults && req.paramResults[key]) req.paramResults[key].conclusion = conc;
+  }
+}
+function persistEntryField(el) {
+  if (!el.getAttribute || !el.getAttribute("data-pk")) return;
+  const req = getReq(state.detailId);
+  if (!req) return;
+  const key = el.getAttribute("data-pk");
+  req.paramResults = req.paramResults || {};
+  req.paramResults[key] = req.paramResults[key] || {};
+  req.paramResults[key][el.getAttribute("data-f")] = el.value;
+  autoConclusion(el);
+  saveRequests();
+}
+document.addEventListener("input", function (ev) { persistEntryField(ev.target); });
+document.addEventListener("change", function (ev) { persistEntryField(ev.target); });
+document.addEventListener("keyup", function (ev) {
+  if (ev.target && ev.target.getAttribute && ev.target.getAttribute("data-f") === "result") persistEntryField(ev.target);
+});
+
+document.addEventListener("click", function (ev) {
+  const t = ev.target.closest("[data-action]");
+  if (!t) {
+    document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(ev.target)) m.style.display = "none"; });
+    if (state.kebabId) { state.kebabId = null; render(); }
+    return;
+  }
+  const a = t.getAttribute("data-action");
+  if (a !== "kebab-open" && a !== "kebab-item" && state.kebabId) { state.kebabId = null; render(); }
+  if (a !== "toggle-dropdown") {
+    document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(t)) m.style.display = "none"; });
+  }
+
+  switch (a) {
+    case "toggle-dropdown": {
+      const menu = document.getElementById(t.getAttribute("data-target"));
+      menu.style.display = menu.style.display === "none" ? "block" : "none";
+      break;
+    }
+    case "set-division": setDivision(t.getAttribute("data-value")); break;
+    case "set-program":
+      state.program = t.getAttribute("data-value");
+      render();
+      break;
+    case "goto-new": startWizard(); break;
+    case "goto-import": toast("Schedule Import - upload a spreadsheet of requests (demo)", ""); break;
+    case "toggle-sidebar": state.sidebarOpen = !state.sidebarOpen; render(); break;
+    case "goto-dashboard": state.view = "dashboard"; render(); break;
+    case "goto-list": state.view = "list"; state.specialFilter = null; render(); break;
+    case "goto-lab": state.view = "lab"; render(); break;
+    case "goto-reports": state.view = "reports"; render(); break;
+    case "goto-docs": state.view = "docs"; render(); break;
+    case "goto-approvals": state.view = "approvals"; render(); break;
+    case "goto-contacts": state.view = "contacts"; render(); break;
+    case "goto-track": state.view = "track"; render(); break;
+    case "goto-compliance": state.view = "compliance"; render(); break;
+    case "goto-surveys": state.view = "surveys"; render(); break;
+    case "goto-shareddocs": state.view = "shareddocs"; render(); break;
+    case "goto-orders": state.view = "orders"; render(); break;
+    case "goto-products": state.view = "products"; render(); break;
+    case "goto-inventory": state.view = "inventory"; render(); break;
+    case "goto-suppliers": state.view = "suppliers"; render(); break;
+    case "goto-supplierusers": state.view = "supplierusers"; render(); break;
+    case "goto-testpkg": state.view = "testpkg"; render(); break;
+    case "goto-fieldmgr": state.view = "fieldmgr"; render(); break;
+    case "fm-toggle": {
+      const fsec = t.getAttribute("data-sec"), flb = normLb(t.getAttribute("data-label"));
+      if (!fieldCfg.hidden[fsec]) fieldCfg.hidden[fsec] = {};
+      if (t.checked) delete fieldCfg.hidden[fsec][flb]; else fieldCfg.hidden[fsec][flb] = 1;
+      saveFieldCfg();
+      toast('Box "' + flb + '" ' + (t.checked ? "restored" : "removed"), "success");
+      render();
+      break;
+    }
+    case "fm-addcustom": {
+      const csec = document.getElementById("fmSec") ? document.getElementById("fmSec").value : "";
+      const clb = normLb(document.getElementById("fmLabel") ? document.getElementById("fmLabel").value : "");
+      if (!clb) { toast("Enter a label for the new box", "error"); break; }
+      if (!fieldCfg.custom[csec]) fieldCfg.custom[csec] = [];
+      fieldCfg.custom[csec].push({ id: Date.now().toString(36) + Math.floor(Math.random() * 1000), label: clb });
+      saveFieldCfg();
+      toast('Box "' + clb + '" added', "success");
+      render();
+      break;
+    }
+    case "fm-delcustom": {
+      const dsec = t.getAttribute("data-sec"), did = t.getAttribute("data-id");
+      fieldCfg.custom[dsec] = (fieldCfg.custom[dsec] || []).filter(function (cf) { return cf.id !== did; });
+      saveFieldCfg();
+      render();
+      break;
+    }
+    case "fm-reset":
+      fieldCfg = { hidden: {}, custom: {}, known: fieldCfg.known };
+      saveFieldCfg();
+      toast("All boxes restored to default", "success");
+      render();
+      break;
+    case "goto-notifications": state.view = "notifications"; render(); break;
+    case "goto-partnerplan": state.view = "partnerplan"; render(); break;
+    case "goto-protocols": state.view = "protocols"; render(); break;
+    case "module-filter":
+      state.moduleFilter[t.getAttribute("data-view")] = t.getAttribute("data-value");
+      render();
+      break;
+    case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;
+    case "search-testpkg": state.testPkgSearched = true; render(); break;
+    case "detail-tab": state.detailTab = t.getAttribute("data-value"); render(); break;
+    case "toggle-testsel": {
+      const req = getReq(state.detailId);
+      if (req) {
+        const name = t.getAttribute("data-name");
+        req.testSel = req.testSel || [];
+        const i = req.testSel.indexOf(name);
+        if (i === -1) req.testSel.push(name); else req.testSel.splice(i, 1);
+        saveRequests();
+      }
+      render();
+      break;
+    }
+    case "testsel-all": {
+      const req = getReq(state.detailId);
+      if (req) {
+        req.testSel = t.getAttribute("data-on") === "1" ? TEST_GROUPS.map(function (g) { return g.name; }) : [];
+        saveRequests();
+      }
+      render();
+      break;
+    }
+    case "set-testpkg-component": state.testPkgComponent = t.getAttribute("data-value"); render(); break;
+    case "param-labnote": {
+      const req = getReq(state.detailId);
+      const pk = t.getAttribute("data-pk");
+      if (req && pk) {
+        const cur = (req.paramResults && req.paramResults[pk] && req.paramResults[pk].labNote) || "";
+        const v = window.prompt("Lab note for this parameter:", cur);
+        if (v !== null) {
+          req.paramResults = req.paramResults || {};
+          req.paramResults[pk] = req.paramResults[pk] || {};
+          req.paramResults[pk].labNote = v;
+          saveRequests();
+          render();
+        }
+      }
+      break;
+    }
+    case "download-report": {
+      const req = getReq(state.detailId);
+      if (req) downloadReportPdf(req);
+      break;
+    }
+    case "save-results": {
+      const req = getReq(state.detailId);
+      if (req) {
+        document.querySelectorAll('#main input[data-f="result"]').forEach(function (inp) { autoConclusion(inp); });
+        const pr = {};
+        const els = document.querySelectorAll("#main [data-pk]");
+        for (let i = 0; i < els.length; i++) {
+          const key = els[i].getAttribute("data-pk");
+          pr[key] = pr[key] || {};
+          pr[key][els[i].getAttribute("data-f")] = els[i].value;
+        }
+        req.paramResults = pr;
+        req.resultsSavedAt = new Date().toLocaleString();
+        saveRequests();
+        toast("Test results saved for " + (req.testSel || []).length + " test group(s).", "success");
+      }
+      const sy = window.scrollY;
+      render();
+      window.scrollTo(0, sy);
+      break;
+    }
+    case "testsel-save": {
+      const req = getReq(state.detailId);
+      if (req) {
+        const sel = req.testSel || [];
+        if (!sel.length) { toast("Please select at least one test group before saving.", "error"); render(); break; }
+        req.testSelSaved = true;
+        req.testSelSavedAt = new Date().toLocaleString();
+        saveRequests();
+        toast("Test selection saved - only the selected " + sel.length + " test group(s) will be tested and reported.", "success");
+      }
+      const sy2 = window.scrollY;
+      render();
+      window.scrollTo(0, sy2);
+      break;
+    }
+    case "set-testsetup-component": {
+      const req = getReq(state.detailId);
+      if (req) {
+        req.testSetupComp = t.getAttribute("data-value");
+        saveRequests();
+      }
+      render();
+      break;
+    }
+    case "partner-toggle": break;
+    case "partner-tab":
+      state.moduleFilter.partnerplan = t.getAttribute("data-value");
+      render();
+      break;
+    case "partner-subscribe": toast("Subscription checkout - demo only, no payment is processed", "success"); break;
+    case "partner-cancel": toast("Subscription cancellation - demo only", ""); break;
+    case "inv-select-all": {
+      const all = INVOICES.every(function (inv, i) { return state.invoiceSel[i]; });
+      INVOICES.forEach(function (inv, i) { state.invoiceSel[i] = !all; });
+      render();
+      break;
+    }
+    case "inv-download": {
+      const n = Object.keys(state.invoiceSel).filter(function (k) { return state.invoiceSel[k]; }).length;
+      toast(n ? "Downloading " + n + " invoice(s) (demo)" : "Select at least one invoice first", n ? "success" : "");
+      break;
+    }
+    case "logout":
+      localStorage.removeItem(LS_SESSION_KEY);
+      document.getElementById("app").style.display = "none";
+      document.getElementById("loginScreen").style.display = "flex";
+      break;
+    case "set-filter": {
+      const f = t.getAttribute("data-filter");
+      if (f === "dueWeek" || f === "overdue" || f === "issues") { state.specialFilter = f; state.filter = "All Test Requests"; }
+      else { state.filter = f; state.specialFilter = null; }
+      state.view = "list";
+      render();
+      break;
+    }
+    case "clear-special": state.specialFilter = null; render(); break;
+    case "kebab-open": {
+      const kid = Number(t.getAttribute("data-id"));
+      state.kebabId = state.kebabId === kid ? null : kid;
+      render();
+      break;
+    }
+    case "kebab-item": {
+      const kopt = t.getAttribute("data-opt");
+      const kid2 = Number(t.getAttribute("data-id"));
+      state.kebabId = null;
+      if (kopt === "summary" || kopt === "open") { state.view = "detail"; state.detailId = kid2; render(); break; }
+      if (kopt === "pdf") { const kreq = getReq(kid2); if (kreq) { downloadReportPdf(kreq); } else toast("Request not found", ""); break; }
+      if (kopt === "related") { startWizard(); break; }
+      if (kopt === "cancel") { confirmModal("Cancel Test Request", "Cancel request #" + kid2 + "? This cannot be undone.", "CANCEL", function () { toast("Request #" + kid2 + " cancelled (demo)", ""); render(); }); render(); break; }
+      const labels = { newtab: "Opened in new tab (demo)", trf: "TRF download started (demo)", lab: "Laboratory Interface (demo)", tech: "Technical Report download started (demo)", master: "Master Report download started (demo)", issue: "Issue creation form (demo)", retest: "Retest request created (demo)", hold: "Request #" + kid2 + " put on hold (demo)" };
+      toast(labels[kopt] || "Action (demo)", "");
+      render();
+      break;
+    }
+    case "open-detail":
+      ev.preventDefault();
+      state.detailId = Number(t.getAttribute("data-id"));
+      state.view = "detail";
+      render();
+      break;
+    case "back-to-list": state.view = "list"; render(); break;
+    case "wizard-tab":
+      state.wizard.tab = t.getAttribute("data-tab");
+      render();
+      break;
+    case "wizard-goto": {
+      const target = Number(t.getAttribute("data-step"));
+      if (target > state.wizard.step && !wizardValidate(state.wizard.step)) { render(); toast("Please complete the required fields", "error"); break; }
+      state.wizard.step = target;
+      render();
+      break;
+    }
+    case "wizard-next": {
+      if (!wizardValidate(state.wizard.step)) { render(); toast("Please complete the required fields", "error"); break; }
+      state.wizard.step = Math.min(state.wizard.step + 1, WIZARD_STEPS.length - 1);
+      render();
+      break;
+    }
+    case "wizard-back":
+      state.wizard.step = Math.max(state.wizard.step - 1, 0);
+      render();
+      break;
+    case "wizard-draft": wizardSaveDraft(); break;
+    case "wizard-submit": wizardSubmit(); break;
+    case "wizard-cancel":
+      confirmModal("Discard Test Request?", "All entered information for this new Test Request will be lost.", "Discard", function () {
+        state.wizard = null;
+        state.view = "list";
+        render();
+      });
+      break;
+    case "wizard-from-product": toast("Product/Material picker - select a product to prefill the request (demo)", ""); break;
+    case "wizard-set":
+      state.wizard.data[t.getAttribute("data-bind")] = t.getAttribute("data-value");
+      render();
+      break;
+    case "wizard-check": {
+      const d = state.wizard.data;
+      const key = t.getAttribute("data-bind");
+      d[key] = !d[key];
+      if (key === "fullTest" && d.fullTest) d.partialTest = false;
+      if (key === "partialTest" && d.partialTest) d.fullTest = false;
+      render();
+      break;
+    }
+    case "wizard-add-package": state.wizard.data.packages.push(fakeFile("packages")); render(); break;
+    case "wizard-add-document": state.wizard.data.documents.push(fakeFile("documents")); render(); break;
+    case "wizard-add-cert": {
+      const cd = state.wizard.data;
+      if (!cd.certId) { toast("Enter a Certificate ID first", "error"); break; }
+      cd.certificates.push({ type: cd.certType || "Oeke-Tex", id: cd.certId, exp: cd.certExpDate || "-" });
+      cd.certId = "";
+      cd.certExpDate = "";
+      render();
+      break;
+    }
+    case "wizard-rm-cert":
+      state.wizard.data.certificates.splice(Number(t.getAttribute("data-index")), 1);
+      render();
+      break;
+    case "wizard-rm-file": {
+      const kind = t.getAttribute("data-kind");
+      state.wizard.data[kind].splice(Number(t.getAttribute("data-index")), 1);
+      render();
+      break;
+    }
+    case "advance": advance(state.detailId, t.getAttribute("data-to")); break;
+    case "complete-prompt": {
+      const id = state.detailId;
+      confirmModal("Record Testing Result", "Set the conclusion for Test Request #" + id + ". Use OK for Pass.", "Pass", function () {
+        const r = getReq(id);
+        r.status = "Completed";
+        r.conclusion = "Pass";
+        r.validUntil = daysFromNow(365);
+        r.history.push({ at: new Date().toLocaleString(), action: "Testing completed - Conclusion: Pass" });
+        saveRequests();
+        toast("#" + id + " completed - Pass", "success");
+        render();
+      });
+      break;
+    }
+    case "reopen": {
+      const id = state.detailId;
+      confirmModal("Reopen Test Request", "Request #" + id + " will be reopened for additional testing.", "Reopen", function () {
+        const r = getReq(id);
+        r.status = "Reopened";
+        r.issues = "Reopened - additional testing required.";
+        r.conclusion = "-";
+        r.history.push({ at: new Date().toLocaleString(), action: "Status changed to Reopened" });
+        saveRequests();
+        toast("#" + id + " reopened", "success");
+        render();
+      });
+      break;
+    }
+    case "modal-cancel": closeModal(); break;
+  }
+});
+
+document.addEventListener("input", function (ev) {
+  if (ev.target.id === "searchBox") {
+    state.search = ev.target.value;
+    render();
+    const box = document.getElementById("searchBox");
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
+  if (ev.target.id === "trackBox") {
+    state.trackQuery = ev.target.value;
+    render();
+    const tbox = document.getElementById("trackBox");
+    tbox.focus();
+    tbox.setSelectionRange(tbox.value.length, tbox.value.length);
+  }
+});
+
+document.addEventListener("change", function (ev) {
+  if (ev.target.matches && ev.target.matches('#main input[type="checkbox"][data-invoice]')) {
+    state.invoiceSel[ev.target.getAttribute("data-invoice")] = ev.target.checked;
+    const n = Object.keys(state.invoiceSel).filter(function (k) { return state.invoiceSel[k]; }).length;
+    const btn = document.getElementById("main");
+    const dl = Array.prototype.filter.call(btn.querySelectorAll("button"), function (b) { return b.getAttribute("data-action") === "inv-download"; })[0];
+    if (dl) dl.textContent = "DOWNLOAD SELECTED (" + n + ")";
+    return;
+  }
+  if (!state.wizard || state.view !== "new") return;
+  if (!ev.target.matches || !ev.target.matches("#main [data-bind]")) return;
+  const key = ev.target.getAttribute("data-bind");
+  const d = state.wizard.data;
+  if (key === "includeDataSheet") d[key] = ev.target.value === "Yes";
+  else if (key === "fullTestSelect") d.fullTest = ev.target.value === "Yes";
+  else if (key === "certType") d.certType = ev.target.value;
+  else d[key] = ev.target.value;
+});
+
+document.addEventListener("submit", function (ev) {
+  if (ev.target.id !== "loginForm") return;
+  ev.preventDefault();
+  const u = document.getElementById("loginUser").value.trim();
+  const p = document.getElementById("loginPass").value;
+  if ((u === "admin" && p === "admin123") || (u === "superadmin" && p === "super123")) {
+    localStorage.setItem(LS_SESSION_KEY, u);
+    document.getElementById("loginError").style.display = "none";
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    state.view = "list";
+    loadRequests();
+    render();
+  } else {
+    document.getElementById("loginError").style.display = "block";
+  }
+});
+
+(function boot() {
+  const menu = document.getElementById("divisionMenu");
+  if (menu && menu.querySelectorAll) {
+    const current = Array.prototype.map.call(menu.querySelectorAll(".drop-item"), function (b) { return b.getAttribute("data-value"); });
+    const missing = DIVISIONS.filter(function (d) { return current.indexOf(d) === -1; });
+    if (missing.length) {
+      missing.forEach(function (d) {
+        const b = document.createElement("button");
+        b.className = "drop-item";
+        b.setAttribute("data-action", "set-division");
+        b.setAttribute("data-value", d);
+        b.textContent = d;
+        menu.appendChild(b);
+      });
+    }
+  }
+  loadRequests();
+  document.querySelectorAll(".app-version").forEach(function (el) { el.textContent = "Version " + APP_VERSION; });
+  discoverWizardFields();
+  syncFieldMgrNav();
+  if (localStorage.getItem(LS_SESSION_KEY) === "admin" || localStorage.getItem(LS_SESSION_KEY) === "superadmin") {
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    render();
+  }
+})();

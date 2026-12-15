@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Request ERP — Global Standards</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-circle">TS</div>
+      <h1>Test Request <span>ERP</span></h1>
+      <p>Global Standards · Laboratory Testing Management</p>
+    </div>
+    <ul class="login-features">
+      <li>সকল ডিভিশনের টেস্ট রিকোয়েস্ট ম্যানেজমেন্ট</li>
+      <li>৬-ধাপের নতুন রিকোয়েস্ট ফর্ম (Laboratory &amp; Testing)</li>
+      <li>স্ট্যাটাস ট্র্যাকিং ও ল্যাব ওয়ার্কফ্লো</li>
+      <li>ড্যাশবোর্ড ও Pass Rate রিপোর্ট</li>
+    </ul>
+    <form id="loginForm">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="admin" value="admin" required>
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="••••••••" value="admin123" required>
+      <div id="loginError" class="login-error" style="display:none">Wrong username or password!</div>
+      <button type="submit" class="btn btn-primary btn-block">লগইন করুন</button>
+    </form>
+    <div class="login-hint">ডেমো লগইন: <b>admin</b> / <b>admin123</b></div>
+    <div class="app-version" style="text-align:center;font-size:11px;color:#888;margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="app" style="display:none">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-circle small">TS</div>
+      <div class="company">
+        <div class="company-name">LEVI STRAUSS &amp; CO.</div>
+        <div class="company-sub">Test Request Management</div>
+      </div>
+      <div class="divider-v"></div>
+      <div class="dropdown" id="divisionDrop">
+        <button class="drop-toggle" data-action="toggle-dropdown" data-target="divisionMenu">
+          <span class="drop-label">Division</span>
+          <strong id="divisionCurrent">Levi's</strong>
+          <span class="caret">▾</span>
+        </button>
+        <div class="drop-menu" id="divisionMenu" style="display:none">
+          <div class="drop-head">My Divisions</div>
+          <button class="drop-item" data-action="set-division" data-value="Levi's">Levi's</button>
+          <button class="drop-item" data-action="set-division" data-value="Dockers">Dockers</button>
+          <button class="drop-item" data-action="set-division" data-value="Beyond Yoga">Beyond Yoga</button>
+          <button class="drop-item" data-action="set-division" data-value="Signature by Levi Strauss">Signature by Levi Strauss</button>
+          <button class="drop-item" data-action="set-division" data-value="dENiZEN">dENiZEN</button>
+          <button class="drop-item" data-action="set-division" data-value="Competitor">Competitor</button>
+          <button class="drop-item" data-action="set-division" data-value="G-Star Raw">G-Star Raw</button>
+        </div>
+      </div>
+      <div class="dropdown" id="programDrop">
+        <button class="drop-toggle" data-action="toggle-dropdown" data-target="programMenu">
+          <span class="drop-label">Program</span>
+          <strong id="programCurrent">Global Standards</strong>
+          <span class="caret">▾</span>
+        </button>
+        <div class="drop-menu" id="programMenu" style="display:none">
+          <div class="drop-head">My Programs</div>
+          <button class="drop-item" data-action="set-program" data-value="Global Standards">Global Standards</button>
+          <button class="drop-item" data-action="set-program" data-value="Product Integrity">Product Integrity</button>
+          <button class="drop-item" data-action="set-program" data-value="Sandbox">Sandbox</button>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="dropdown">
+        <button class="btn btn-primary" data-action="toggle-dropdown" data-target="newMenu">+ NEW <span class="caret">▾</span></button>
+        <div class="drop-menu right" id="newMenu" style="display:none">
+          <button class="drop-item" data-action="goto-new">Test Request</button>
+          <button class="drop-item" data-action="goto-import">Schedule Import</button>
+        </div>
+      </div>
+      <div class="dropdown">
+        <button class="avatar-btn" data-action="toggle-dropdown" data-target="userMenu">A</button>
+        <div class="drop-menu right" id="userMenu" style="display:none">
+          <div class="drop-head">admin@lsco.com</div>
+          <button class="drop-item" data-action="goto-dashboard">Dashboard</button>
+          <button class="drop-item" data-action="logout">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Icon rail -->
+    <nav class="icon-rail" id="iconRail">
+      <button class="rail-btn" data-action="toggle-sidebar" data-view="menu" title="Menu"><span class="rail-ico">&#9776;</span></button>
+      <button class="rail-btn" data-action="goto-dashboard" data-view="dashboard" title="Dashboard"><span class="rail-ico">&#128202;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-approvals" data-view="approvals" title="Approvals"><span class="rail-ico">&#128203;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-reports" data-view="reports" title="Reports"><span class="rail-ico">&#128196;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-docs" data-view="docs" title="Documents"><span class="rail-ico">&#128193;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-list" data-view="list" title="Test Requests"><span class="rail-ico">&#128209;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-lab" data-view="lab" title="Laboratory"><span class="rail-ico">&#129514;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-contacts" data-view="contacts" title="Contacts"><span class="rail-ico">&#128101;</span></button>
+      <button class="rail-btn" data-action="goto-track" data-view="track" title="Track"><span class="rail-ico">&#128269;</span><span class="rail-badge">NEW</span></button>
+      <div class="rail-divider"></div>
+      <button class="rail-btn" data-action="goto-compliance" data-view="compliance" title="Compliance Records"><span class="rail-ico">&#128220;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-surveys" data-view="surveys" title="Surveys/Assessments"><span class="rail-ico">&#128221;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-shareddocs" data-view="shareddocs" title="Shared Documents"><span class="rail-ico">&#128462;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-orders" data-view="orders" title="Orders"><span class="rail-ico">&#129534;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-products" data-view="products" title="Products/Materials"><span class="rail-ico">&#128085;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-inventory" data-view="inventory" title="Inventory"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-suppliers" data-view="suppliers" title="Suppliers"><span class="rail-ico">&#127986;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-supplierusers" data-view="supplierusers" title="Supplier Users"><span class="rail-ico">&#129485;</span><span class="rail-badge">NEW</span></button>
+      <div class="rail-divider"></div>
+      <button class="rail-btn" data-action="goto-testpkg" data-view="testpkg" title="Test Package Search"><span class="rail-ico">&#128230;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-notifications" data-view="notifications" title="Notifications and Messages"><span class="rail-ico">&#128276;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-partnerplan" data-view="partnerplan" title="Advanced Automation - Partner Plan"><span class="rail-ico">&#9889;</span><span class="rail-badge">NEW</span></button>
+      <button class="rail-btn" data-action="goto-protocols" data-view="protocols" title="G-Star Protocols"><span class="rail-ico">&#128213;</span><span class="rail-badge">NEW</span></button>
+    </nav>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-section">
+        <div class="sb-title">DIVISION</div>
+        <div class="sb-value" id="sbDivision">Levi's</div>
+      </div>
+      <div id="listFilters">
+        <div class="sb-section">
+          <div class="sb-title">STATUS</div>
+          <nav id="statusNav" class="sb-nav"></nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">DUE DATE</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="dueWeek">This Week</button>
+            <button class="sb-item" data-action="set-filter" data-filter="overdue">Overdue</button>
+          </nav>
+        </div>
+        <div class="sb-section" id="fieldMgrSection" style="display:none">
+          <div class="sb-title">ADMIN</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="goto-fieldmgr">&#9881; Field Manager (Super Admin)</button>
+          </nav>
+        </div>
+        <div class="sb-section">
+          <div class="sb-title">ISSUES</div>
+          <nav class="sb-nav">
+            <button class="sb-item" data-action="set-filter" data-filter="issues">Has Issues</button>
+          </nav>
+        </div>
+      </div>
+      <div id="moduleNav" style="display:none"></div>
+      <div class="sb-section">
+        <nav class="sb-nav">
+          <button class="sb-item" data-action="goto-dashboard">📊 Dashboard</button>
+        </nav>
+      </div>
+      <div class="app-version" style="padding:8px 12px;font-size:11px;color:#888"></div>
+    </aside>
+
+    <!-- Main -->
+    <main id="main" class="main"></main>
+  </div>
+</div>
+
+<!-- Modal root -->
+<div id="modalRoot" class="modal-root" style="display:none"></div>
+<!-- Toast root -->
+<div id="toastRoot" class="toast-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/testparams.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
