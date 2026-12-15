@@ -1397,6 +1397,17 @@ function buildReportPdf(req) {
     cell(190, vsize || 8, false, value || "", y - 6);
     y -= 13;
   }
+  cell(40, 14, true, "TECHNICAL REPORT #" + repNo, y - 8);
+  cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8);
+  const badgeCol = overall === "PASS" ? "0.13 0.62 0.29" : overall === "FAIL" ? "0.78 0.16 0.16" : "0.55 0.55 0.55";
+  cur.push(badgeCol + " rg 430 " + (y - 46) + " 130 20 re f 1 1 1 rg");
+  cell(466, 10, true, overall, y - 40);
+  cur.push("0 0 0 rg");
+  let hy = y - 28;
+  ["Division: " + (req.division || state.division || "Levi's"), "Program: " + (req.program || state.program || "Global Standards"), "Requested By: " + (req.requestedBy || req.labContact || req.assignee || ""), "Reported Date: " + today, "Valid Until: " + (req.validUntil || "")].forEach(function (l) { cell(40, 8, false, l, hy); hy -= 12; });
+  y = hy - 6;
+  cur.push("0.55 0.55 0.55 RG 0.8 w 40 " + y + " 532 0.8 re S 0 0 0 RG");
+  y -= 12;
   section("APPLICANT CONTACT");
   kvRow([{ x: 46, w: 160, label: "FULL NAME", value: req.assignee }, { x: 216, w: 160, label: "COMPANY", value: req.supplier }, { x: 386, w: 176, label: "EMAIL", value: req.labContact }]);
   kvRow([{ x: 46, w: 160, label: "PHONE NUMBER", value: "" }, { x: 216, w: 160, label: "ADDRESS LINE 1", value: "" }, { x: 386, w: 176, label: "ADDRESS LINE 2", value: "" }]);
