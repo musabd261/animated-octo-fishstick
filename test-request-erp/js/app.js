@@ -351,6 +351,33 @@ function postProcessWizardFields() {
   }
 }
 
+function viewSettings() {
+  const u = sessionUser() || { name: "Administrator", username: "admin" };
+  const role = sessionRole() || "admin";
+  const rmeta = ROLES.filter(function (r) { return r.id === role; })[0] || { name: role, access: "", desc: "" };
+  const accRow = function (k, v) { return "<tr><td>" + esc(k) + "</td><td><b>" + esc(v) + "</b></td></tr>"; };
+  return '<div class="page-head"><div><div class="page-title">&#9881; Settings</div>' +
+    '<div class="page-sub">Account, access level and application information.</div></div></div>' +
+    '<div class="section-block"><div class="section-title">&#128100; Account &amp; Access</div>' +
+    '<div class="table-wrap"><table class="data"><tbody>' +
+    accRow("Name", u.name) + accRow("Username", u.username) + accRow("Role", rmeta.name) +
+    accRow("Access Level", rmeta.access || "-") + accRow("Description", rmeta.desc || "-") +
+    "</tbody></table></div>" +
+    (isSuperAdmin() ? '<div style="margin-top:10px"><button class="btn btn-primary" data-action="goto-fieldmgr">&#128101; Open Access Panel (Roles, Users, Field Manager)</button></div>' : '<div class="doc-meta" style="margin-top:8px">&#128274; Access Panel (Roles &amp; Users, Field Manager) শুধু Super Admin / Owner দেখতে পাবে।</div>') +
+    "</div>" +
+    '<div class="section-block"><div class="section-title">&#128187; Application</div>' +
+    '<div class="table-wrap"><table class="data"><tbody>' +
+    accRow("Application", "Test Request ERP") + accRow("Version", APP_VERSION) +
+    accRow("Current Division", state.division) + accRow("Current Program", state.program) +
+    "</tbody></table></div></div>" +
+    '<div class="section-block"><div class="section-title">&#128279; Quick Links</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn btn-outline" data-action="goto-dashboard">&#128202; Dashboard</button>' +
+    '<button class="btn btn-outline" data-action="goto-protocols">&#128196; Protocols</button>' +
+    '<button class="btn btn-outline" data-action="goto-new">+ New Test Request</button>' +
+    "</div></div>";
+}
+
 function viewFieldMgr() {
   if (!isSuperAdmin()) return '<div class="section-block"><div class="section-title">&#128274; Super Admin Only</div><div class="doc-meta">Access Panel (Field Manager) শুধু Super Admin / Owner ব্যবহার করতে পারবে।<br><b>কীভাবে ঢুকবেন:</b> Sign Out করে <b>superadmin / super123</b> দিয়ে লগইন করুন — তারপর বাম sidebar-এর ADMIN সেকশনে &#9881; Access Panel দেখা যাবে।</div></div>';
   const secs = [];
@@ -474,6 +501,7 @@ function render() {
   else if (state.view === "partnerplan") main.innerHTML = viewPartnerPlan();
   else if (state.view === "protocols") main.innerHTML = viewProtocols();
   else if (state.view === "fieldmgr") main.innerHTML = viewFieldMgr();
+  else if (state.view === "settings") main.innerHTML = viewSettings();
   else main.innerHTML = viewDashboard();
   if (state.view === "new") postProcessWizardFields();
   renderRail();
@@ -2122,6 +2150,7 @@ document.addEventListener("click", function (ev) {
     case "goto-import": toast("Schedule Import - upload a spreadsheet of requests (demo)", ""); break;
     case "toggle-sidebar": state.sidebarOpen = !state.sidebarOpen; render(); break;
     case "goto-dashboard": state.view = "dashboard"; render(); break;
+    case "goto-settings": state.view = "settings"; render(); break;
     case "goto-list": state.view = "list"; state.specialFilter = null; render(); break;
     case "goto-lab": state.view = "lab"; render(); break;
     case "goto-reports": state.view = "reports"; render(); break;

@@ -77,6 +77,19 @@
           <button class="drop-item" data-action="set-program" data-value="Sandbox">Sandbox</button>
         </div>
       </div>
+      <div class="dropdown" id="settingsDrop">
+        <button class="drop-toggle" data-action="toggle-dropdown" data-target="settingsMenu">
+          <span class="drop-label">Settings</span>
+          <strong>&#9881;</strong>
+          <span class="caret">&#9662;</span>
+        </button>
+        <div class="drop-menu" id="settingsMenu" style="display:none">
+          <div class="drop-head">Settings</div>
+          <button class="drop-item" data-action="goto-settings">&#9881; Open Settings</button>
+          <button class="drop-item" data-action="goto-fieldmgr">&#128101; Access Panel / Roles</button>
+          <button class="drop-item" data-action="goto-protocols">&#128196; Protocols</button>
+        </div>
+      </div>
     </div>
     <div class="topbar-right">
       <div class="dropdown">
@@ -101,6 +114,7 @@
     <!-- Icon rail -->
     <nav class="icon-rail" id="iconRail">
       <button class="rail-btn" data-action="toggle-sidebar" data-view="menu" title="Menu"><span class="rail-ico">&#9776;</span><span class="rail-label">Menu</span></button>
+      <button class="rail-btn" data-action="goto-settings" data-view="settings" title="Settings"><span class="rail-ico">&#9881;</span><span class="rail-label">Settings</span></button>
       <button class="rail-btn" data-action="goto-dashboard" data-view="dashboard" title="Dashboard"><span class="rail-ico">&#128202;</span><span class="rail-label">Dashboard</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-approvals" data-view="approvals" title="Approvals"><span class="rail-ico">&#128203;</span><span class="rail-label">Approvals</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-reports" data-view="reports" title="Reports"><span class="rail-ico">&#128196;</span><span class="rail-label">Reports</span><span class="rail-badge">NEW</span></button>
