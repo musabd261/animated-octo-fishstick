@@ -1,8 +1,8 @@
 :root{
-  --blue:#155799;
-  --blue-dark:#0d3c6b;
-  --blue-light:#eaf2f9;
-  --accent:#1a73c7;
+  --blue:#089cac;
+  --blue-dark:#067a88;
+  --blue-light:#e4f4f6;
+  --accent:#0fb3c7;
   --green:#1e8e3e;
   --green-bg:#e6f4ea;
   --red:#c5221f;
@@ -24,7 +24,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--text)}
 a{color:var(--accent)}
 
 /* ---------- Login ---------- */
-.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0d3c6b 0%,#155799 60%,#1a73c7 100%)}
+.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#067a88 0%,#089cac 60%,#12c2d8 100%)}
 .login-card{background:#fff;border-radius:14px;padding:38px 34px;width:380px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .login-logo{text-align:center;margin-bottom:24px}
 .logo-circle{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--accent));color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;margin:0 auto 12px}
@@ -43,7 +43,7 @@ a{color:var(--accent)}
 .btn-block{width:100%;margin-top:16px}
 
 /* ---------- Topbar ---------- */
-.topbar{height:var(--topbar-h);background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;position:sticky;top:0;z-index:50}
+.topbar{height:var(--topbar-h);background:var(--blue-dark);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;position:sticky;top:0;z-index:50}
 .topbar-left,.topbar-right{display:flex;align-items:center;gap:14px}
 .company-name{font-weight:700;font-size:14.5px;letter-spacing:.4px}
 .company-sub{font-size:11px;opacity:.8}
@@ -61,12 +61,12 @@ a{color:var(--accent)}
 .avatar-btn{width:34px;height:34px;border-radius:50%;background:var(--accent);border:2px solid rgba(255,255,255,.6);color:#fff;font-weight:700}
 
 /* ---------- Icon rail ---------- */
-.icon-rail{width:74px;background:var(--blue-dark);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px;flex-shrink:0;overflow-y:auto}
+.icon-rail{width:74px;background:var(--blue);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px;flex-shrink:0;overflow-y:auto}
 .rail-btn{position:relative;width:66px;height:54px;border:0;background:none;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 2px}
 .rail-btn:hover{background:rgba(255,255,255,.14)}
 .rail-btn.active{background:rgba(255,255,255,.22)}
 .rail-ico{font-size:17px;line-height:1;filter:grayscale(1) brightness(2.2)}
-.rail-label{font-size:8.5px;color:#cfe0f0;letter-spacing:.2px;line-height:1.15;text-align:center;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'Segoe UI',system-ui,sans-serif}
+.rail-label{font-size:8.5px;color:#d6f2f5;letter-spacing:.2px;line-height:1.15;text-align:center;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'Segoe UI',system-ui,sans-serif}
 .rail-btn.active .rail-label{color:#fff;font-weight:600}
 .rail-btn.active .rail-ico{filter:none}
 .rail-badge{position:absolute;top:2px;right:2px;background:#e53935;color:#fff;font-size:7px;font-weight:700;padding:0 3px;border-radius:6px;letter-spacing:.4px;line-height:1.5}
