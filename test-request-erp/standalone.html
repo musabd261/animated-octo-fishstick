@@ -424,6 +424,9 @@ table.data tbody tr:hover{background:#f8fafc}
 .proto-tab.active{background:var(--blue-dark);border-color:var(--blue-dark);color:#fff;font-weight:600}
 .proto-tab-id{background:rgba(0,0,0,.08);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700}
 .proto-tab.active .proto-tab-id{background:rgba(255,255,255,.2)}
+.proto-tab-manual .proto-tab-id{background:#e8eafb;color:#3949ab}
+.proto-tab-manual.active .proto-tab-id{background:rgba(255,255,255,.3);color:#fff}
+.chip-blue{background:#e8eafb;color:#3949ab}
 .proto-card{margin-bottom:16px}
 .proto-sec{padding:10px 14px;font-weight:700;font-size:12px;letter-spacing:.5px;color:var(--blue-dark);background:var(--blue-light)}
 .proto-table th{white-space:normal;text-align:left;vertical-align:bottom}
@@ -473,7 +476,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.5.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -714,6 +717,12 @@ const WEAVE_TYPES = ["2/2 RHT", "3/1 LHT", "Plain", "Twill", "Satin"];
 const CERT_TYPES = ["Oeke-Tex", "REACH", "CPSIA", "GOTS", "BCI"];
 
 /* G-Star Testing Parameters Manual - April 2024, Version 4.2 (ISO Standard). */
+const LS_PROTO_KEY = "tre_manualprotos_v1";
+let manualProtos = (function () {
+  try { const a = JSON.parse(localStorage.getItem(LS_PROTO_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+})();
+function saveManualProtos() { try { localStorage.setItem(LS_PROTO_KEY, JSON.stringify(manualProtos)); return true; } catch (e) { return false; } }
+
 const GSTAR_PROTOCOLS = [
   {
     id: "2.1",
@@ -1933,8 +1942,22 @@ function viewFieldMgr() {
         : '<div class="doc-meta">No field boxes discovered for this section yet.</div>') + "</div>";
   }).join("");
   const secOpts = secs.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.title) + "</option>"; }).join("");
+  const protoRows = manualProtos.map(function (p) {
+    return "<tr><td><b>" + esc(p.name) + "</b><div class=\"doc-meta\">" + esc(p.standard) + " &middot; " + esc(p.fileName) + " &middot; " + (Math.round(p.size / 1024) || 0) + " KB &middot; " + esc(p.addedAt) + "</div></td>" +
+      '<td style="width:220px;text-align:right"><button class="btn btn-outline btn-sm" data-action="mp-dl" data-id="' + esc(p.id) + '">&#11015; Download</button> ' +
+      '<button class="btn btn-outline btn-sm" data-action="mp-view" data-name="' + esc(p.name) + '">&#128065; View</button> ' +
+      '<button class="btn btn-outline btn-sm" data-action="mp-del" data-id="' + esc(p.id) + '">&#10005; Remove</button></td></tr>';
+  }).join("");
   return '<div class="page-head"><div><div class="page-title">&#9881; Field Manager</div>' +
     '<div class="page-sub">Super Admin &mdash; add or remove any field box across the software. Changes apply instantly to the New Request form and the report PDF.</div></div></div>' +
+    '<div class="section-block"><div class="section-title">&#128228; Manual Protocol Upload</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="mpName" placeholder="Protocol name (e.g. Wash Protocol v2)" style="min-width:260px">' +
+    '<input id="mpStd" placeholder="Standard (e.g. ISO / Internal)" style="min-width:180px">' +
+    '<input id="mpFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg" style="min-width:240px">' +
+    '<button class="btn btn-primary" data-action="mp-upload">&#11014; Upload Protocol</button></div>' +
+    '<div class="doc-meta" style="margin-top:6px">Uploaded manual protocols appear as tabs on the G-Star Protocols page and can be viewed or downloaded from there. PDF files open directly in the browser. Max file size ~3.5 MB (browser storage limit).</div>' +
+    (protoRows ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th>Uploaded Manual Protocols</th><th style="width:220px"></th></tr></thead><tbody>' + protoRows + "</tbody></table></div>" : '<div class="doc-meta" style="margin-top:8px">No manual protocols uploaded yet.</div>') +
+    "</div>" +
     '<div class="section-block"><div class="section-title">Add a New Box (Custom Field)</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="fmSec" style="min-width:280px">' + secOpts + '</select>' +
     '<input id="fmLabel" placeholder="New box label (e.g. Order No)" style="min-width:220px">' +
@@ -2680,7 +2703,7 @@ function renderModuleNav() {
       { title: "TASKS", items: ["All Tasks", "Open Tasks", "Closed Tasks"] }
     ] },
     partnerplan: { sections: [{ title: "PARTNER PLAN", items: PARTNER_PLAN_TABS }] },
-    protocols: { sections: [{ title: "G-STAR PROTOCOLS", items: GSTAR_PROTOCOL_NAMES }] }
+    protocols: { sections: [{ title: "G-STAR PROTOCOLS", items: GSTAR_PROTOCOL_NAMES }].concat(manualProtos.length ? [{ title: "MANUAL PROTOCOLS", items: manualProtos.map(function (p) { return p.name; }) }] : []) }
   };
   const cfg = cfgs[state.view];
   const cur = state.moduleFilter[state.view] || (state.view === "protocols" ? GSTAR_PROTOCOL_NAMES[0] : "");
@@ -2862,13 +2885,33 @@ function viewSupplierUsers() {
 }
 
 function viewProtocols() {
-  const sel = state.moduleFilter.protocols || GSTAR_PROTOCOL_NAMES[0];
-  const proto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0] || GSTAR_PROTOCOLS[0];
-  const tabs = GSTAR_PROTOCOLS.map(function (p) {
-    const active = p === proto;
+  const sel = state.moduleFilter.protocols || "";
+  const mproto = manualProtos.filter(function (p) { return p.name === sel; })[0];
+  const proto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0] || (mproto ? null : GSTAR_PROTOCOLS[0]);
+  const gTabs = GSTAR_PROTOCOLS.map(function (p) {
+    const active = !mproto && p === proto;
     return '<button class="proto-tab' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
       '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.split(" - ")[0].replace(/^[\d.]+\s*/, "")) + "</button>";
-  }).join("");
+  });
+  const mTabs = manualProtos.map(function (p) {
+    const active = p === mproto;
+    return '<button class="proto-tab proto-tab-manual' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
+      '<span class="proto-tab-id">MANUAL</span>' + esc(p.name) + "</button>";
+  });
+  const tabs = gTabs.concat(mTabs).join("");
+  if (mproto) {
+    const isPdf = (mproto.fileType || "").indexOf("pdf") !== -1 || /\.pdf$/i.test(mproto.fileName || "");
+    const viewer = isPdf
+      ? '<object data="' + mproto.dataUrl + '" type="application/pdf" style="width:100%;height:680px;border:1px solid #c9d4de;background:#fff"><div class="doc-meta">Your browser cannot display this PDF inline. Use the download button below.</div></object>'
+      : '<div class="doc-meta">This file type cannot be displayed inline. Use the download button below to open it.</div>';
+    return '<div class="page-head"><div><div class="page-title">' + esc(mproto.name) + ' <span class="chip chip-blue">MANUAL</span></div>' +
+      '<div class="page-sub">' + esc(mproto.standard) + " &middot; " + esc(mproto.fileName) + " &middot; " + (Math.round(mproto.size / 1024) || 0) + " KB &middot; Uploaded: " + esc(mproto.addedAt) + "</div></div>" +
+      '<div class="toolbar">' +
+      '<button class="btn btn-primary" data-action="mp-dl" data-id="' + esc(mproto.id) + '">&#11015; Download</button> ' +
+      '<button class="btn btn-outline" data-action="mp-del" data-id="' + esc(mproto.id) + '">&#10005; Remove</button>' +
+      '</div></div>' + tabs +
+      '<div class="card">' + viewer + "</div>";
+  }
   const secs = proto.sections.map(function (sec) {
     const head = sec.headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") +
       '<th class="th-ms">Mandatory</th><th class="th-ms">Specific</th>';
@@ -2882,7 +2925,10 @@ function viewProtocols() {
       '<table class="data proto-table"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table>" + note + "</div>";
   }).join("");
   return '<div class="page-head"><div><div class="page-title">G-Star Protocols</div>' +
-    '<div class="page-sub">' + esc(proto.name) + " (" + esc(proto.standard) + ") &middot; " + esc(proto.source) + "</div></div></div>" +
+    '<div class="page-sub">' + esc(proto.name) + " (" + esc(proto.standard) + ") &middot; " + esc(proto.source) + "</div></div>" +
+    '<div class="toolbar">' +
+    '<button class="btn btn-primary" data-action="mp-goto-upload">&#11014; Upload Manual Protocol</button>' +
+    '</div></div>' +
     '<div class="proto-tabs">' + tabs + "</div>" + secs;
 }
 
@@ -3487,6 +3533,61 @@ document.addEventListener("click", function (ev) {
       fieldCfg = { hidden: {}, custom: {}, known: fieldCfg.known };
       saveFieldCfg();
       toast("All boxes restored to default", "success");
+      render();
+      break;
+    case "mp-upload": {
+      if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; }
+      const nm = document.getElementById("mpName") ? document.getElementById("mpName").value.trim() : "";
+      const std = document.getElementById("mpStd") ? document.getElementById("mpStd").value.trim() : "";
+      const fileEl = document.getElementById("mpFile");
+      const f = fileEl && fileEl.files && fileEl.files[0];
+      if (!nm) { toast("Enter a protocol name", "error"); break; }
+      if (!f) { toast("Choose a file to upload", "error"); break; }
+      if (f.size > 3.5 * 1024 * 1024) { toast("File too large (max ~3.5 MB)", "error"); break; }
+      if (manualProtos.some(function (p) { return p.name === nm; })) { toast('A protocol named "' + nm + '" already exists', "error"); break; }
+      const rd = new FileReader();
+      rd.onload = function () {
+        manualProtos.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 1000), name: nm, standard: std || "Manual", fileName: f.name, fileType: f.type || "application/octet-stream", size: f.size, dataUrl: rd.result, addedAt: new Date().toLocaleString() });
+        if (!saveManualProtos()) { manualProtos.pop(); toast("Storage full - could not save this file", "error"); render(); return; }
+        toast('Manual protocol "' + nm + '" uploaded', "success");
+        state.moduleFilter.protocols = nm;
+        state.view = "protocols";
+        render();
+      };
+      rd.onerror = function () { toast("Could not read the file", "error"); };
+      rd.readAsDataURL(f);
+      break;
+    }
+    case "mp-del": {
+      if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; }
+      const pid = t.getAttribute("data-id");
+      const pdel = manualProtos.filter(function (p) { return p.id === pid; })[0];
+      manualProtos = manualProtos.filter(function (p) { return p.id !== pid; });
+      saveManualProtos();
+      if (pdel && state.moduleFilter.protocols === pdel.name) state.moduleFilter.protocols = GSTAR_PROTOCOL_NAMES[0];
+      toast('Protocol "' + (pdel ? pdel.name : "") + '" removed', "success");
+      render();
+      break;
+    }
+    case "mp-dl": {
+      const pdl = manualProtos.filter(function (p) { return p.id === t.getAttribute("data-id"); })[0];
+      if (!pdl) break;
+      const a = document.createElement("a");
+      a.href = pdl.dataUrl;
+      a.download = pdl.fileName || (pdl.name + ".pdf");
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      break;
+    }
+    case "mp-view":
+      state.moduleFilter.protocols = t.getAttribute("data-name");
+      state.view = "protocols";
+      render();
+      break;
+    case "mp-goto-upload":
+      if (!isSuperAdmin()) { toast("Manual protocol upload is a Super Admin option (login: superadmin)", "error"); break; }
+      state.view = "fieldmgr";
       render();
       break;
     case "goto-notifications": state.view = "notifications"; render(); break;

@@ -1,7 +1,7 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.5.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -242,6 +242,12 @@ const WEAVE_TYPES = ["2/2 RHT", "3/1 LHT", "Plain", "Twill", "Satin"];
 const CERT_TYPES = ["Oeke-Tex", "REACH", "CPSIA", "GOTS", "BCI"];
 
 /* G-Star Testing Parameters Manual - April 2024, Version 4.2 (ISO Standard). */
+const LS_PROTO_KEY = "tre_manualprotos_v1";
+let manualProtos = (function () {
+  try { const a = JSON.parse(localStorage.getItem(LS_PROTO_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+})();
+function saveManualProtos() { try { localStorage.setItem(LS_PROTO_KEY, JSON.stringify(manualProtos)); return true; } catch (e) { return false; } }
+
 const GSTAR_PROTOCOLS = [
   {
     id: "2.1",
