@@ -267,12 +267,7 @@ function buildRequestFromWizard(d, status) {
 function isSuperAdmin() { return sessionRole() === "superadmin"; }
 
 function syncFieldMgrNav() {
-  const el = document.getElementById("fieldMgrSection");
-  if (!el) return;
-  const logged = !!sessionRole();
-  el.style.display = logged ? "block" : "none";
-  const btn = document.getElementById("accessPanelBtn");
-  if (btn) btn.innerHTML = isSuperAdmin() ? "&#9881; Access Panel" : "&#128274; Access Panel (Super Admin)";
+  /* Access Panel moved into the Settings page — sidebar ADMIN section removed */
 }
 
 function syncUserMenu() {
