@@ -246,6 +246,8 @@ table.data tbody tr:hover{background:#f8fafc}
 .proto-tab.active{background:var(--blue-dark);border-color:var(--blue-dark);color:#fff;font-weight:600}
 .proto-tab-id{background:rgba(0,0,0,.08);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700}
 .proto-tab.active .proto-tab-id{background:rgba(255,255,255,.2)}
+.proto-tab-levis .proto-tab-id{background:#fdeaea;color:#c22}
+.proto-tab-levis.active .proto-tab-id{background:rgba(255,255,255,.3);color:#fff}
 .proto-tab-manual .proto-tab-id{background:#e8eafb;color:#3949ab}
 .proto-tab-manual.active .proto-tab-id{background:rgba(255,255,255,.3);color:#fff}
 .chip-blue{background:#e8eafb;color:#3949ab}
