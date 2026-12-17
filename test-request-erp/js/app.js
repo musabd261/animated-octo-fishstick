@@ -378,6 +378,10 @@ function viewSettings() {
     '<button class="btn btn-outline" data-action="goto-protocols">&#128213; Protocols</button>' +
     '<button class="btn btn-outline" data-action="goto-testpkg">&#128230; Test Package Search</button>' +
     '<button class="btn btn-outline" data-action="goto-supplierusers">&#129485; Supplier Users</button>' +
+    '<button class="btn btn-outline" data-action="goto-products">&#128085; Products/Materials</button>' +
+    '<button class="btn btn-outline" data-action="goto-orders">&#129534; Orders</button>' +
+    '<button class="btn btn-outline" data-action="goto-contacts">&#128101; Contacts</button>' +
+    '<button class="btn btn-outline" data-action="goto-lab">&#129514; Laboratory</button>' +
     "</div></div>" +
     '<div class="section-block"><div class="section-title">&#128279; Quick Links</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
