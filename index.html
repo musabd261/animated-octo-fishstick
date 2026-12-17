@@ -77,6 +77,19 @@
           <button class="drop-item" data-action="set-program" data-value="Sandbox">Sandbox</button>
         </div>
       </div>
+      <div class="dropdown" id="settingsDrop">
+        <button class="drop-toggle" data-action="toggle-dropdown" data-target="settingsMenu">
+          <span class="drop-label">Settings</span>
+          <strong>&#9881;</strong>
+          <span class="caret">&#9662;</span>
+        </button>
+        <div class="drop-menu" id="settingsMenu" style="display:none">
+          <div class="drop-head">Settings</div>
+          <button class="drop-item" data-action="goto-settings">&#9881; Open Settings</button>
+          <button class="drop-item" data-action="goto-fieldmgr">&#128101; Access Panel / Roles</button>
+          <button class="drop-item" data-action="goto-protocols">&#128196; Protocols</button>
+        </div>
+      </div>
     </div>
     <div class="topbar-right">
       <div class="dropdown">
@@ -101,6 +114,7 @@
     <!-- Icon rail -->
     <nav class="icon-rail" id="iconRail">
       <button class="rail-btn" data-action="toggle-sidebar" data-view="menu" title="Menu"><span class="rail-ico">&#9776;</span><span class="rail-label">Menu</span></button>
+      <button class="rail-btn" data-action="goto-settings" data-view="settings" title="Settings"><span class="rail-ico">&#9881;</span><span class="rail-label">Settings</span></button>
       <button class="rail-btn" data-action="goto-dashboard" data-view="dashboard" title="Dashboard"><span class="rail-ico">&#128202;</span><span class="rail-label">Dashboard</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-approvals" data-view="approvals" title="Approvals"><span class="rail-ico">&#128203;</span><span class="rail-label">Approvals</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-reports" data-view="reports" title="Reports"><span class="rail-ico">&#128196;</span><span class="rail-label">Reports</span><span class="rail-badge">NEW</span></button>
@@ -479,7 +493,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.10.1";
+const APP_VERSION = "1.11.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -3513,6 +3527,33 @@ function postProcessWizardFields() {
   }
 }
 
+function viewSettings() {
+  const u = sessionUser() || { name: "Administrator", username: "admin" };
+  const role = sessionRole() || "admin";
+  const rmeta = ROLES.filter(function (r) { return r.id === role; })[0] || { name: role, access: "", desc: "" };
+  const accRow = function (k, v) { return "<tr><td>" + esc(k) + "</td><td><b>" + esc(v) + "</b></td></tr>"; };
+  return '<div class="page-head"><div><div class="page-title">&#9881; Settings</div>' +
+    '<div class="page-sub">Account, access level and application information.</div></div></div>' +
+    '<div class="section-block"><div class="section-title">&#128100; Account &amp; Access</div>' +
+    '<div class="table-wrap"><table class="data"><tbody>' +
+    accRow("Name", u.name) + accRow("Username", u.username) + accRow("Role", rmeta.name) +
+    accRow("Access Level", rmeta.access || "-") + accRow("Description", rmeta.desc || "-") +
+    "</tbody></table></div>" +
+    (isSuperAdmin() ? '<div style="margin-top:10px"><button class="btn btn-primary" data-action="goto-fieldmgr">&#128101; Open Access Panel (Roles, Users, Field Manager)</button></div>' : '<div class="doc-meta" style="margin-top:8px">&#128274; Access Panel (Roles &amp; Users, Field Manager) শুধু Super Admin / Owner দেখতে পাবে।</div>') +
+    "</div>" +
+    '<div class="section-block"><div class="section-title">&#128187; Application</div>' +
+    '<div class="table-wrap"><table class="data"><tbody>' +
+    accRow("Application", "Test Request ERP") + accRow("Version", APP_VERSION) +
+    accRow("Current Division", state.division) + accRow("Current Program", state.program) +
+    "</tbody></table></div></div>" +
+    '<div class="section-block"><div class="section-title">&#128279; Quick Links</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn btn-outline" data-action="goto-dashboard">&#128202; Dashboard</button>' +
+    '<button class="btn btn-outline" data-action="goto-protocols">&#128196; Protocols</button>' +
+    '<button class="btn btn-outline" data-action="goto-new">+ New Test Request</button>' +
+    "</div></div>";
+}
+
 function viewFieldMgr() {
   if (!isSuperAdmin()) return '<div class="section-block"><div class="section-title">&#128274; Super Admin Only</div><div class="doc-meta">Access Panel (Field Manager) শুধু Super Admin / Owner ব্যবহার করতে পারবে।<br><b>কীভাবে ঢুকবেন:</b> Sign Out করে <b>superadmin / super123</b> দিয়ে লগইন করুন — তারপর বাম sidebar-এর ADMIN সেকশনে &#9881; Access Panel দেখা যাবে।</div></div>';
   const secs = [];
@@ -3636,6 +3677,7 @@ function render() {
   else if (state.view === "partnerplan") main.innerHTML = viewPartnerPlan();
   else if (state.view === "protocols") main.innerHTML = viewProtocols();
   else if (state.view === "fieldmgr") main.innerHTML = viewFieldMgr();
+  else if (state.view === "settings") main.innerHTML = viewSettings();
   else main.innerHTML = viewDashboard();
   if (state.view === "new") postProcessWizardFields();
   renderRail();
@@ -5284,6 +5326,7 @@ document.addEventListener("click", function (ev) {
     case "goto-import": toast("Schedule Import - upload a spreadsheet of requests (demo)", ""); break;
     case "toggle-sidebar": state.sidebarOpen = !state.sidebarOpen; render(); break;
     case "goto-dashboard": state.view = "dashboard"; render(); break;
+    case "goto-settings": state.view = "settings"; render(); break;
     case "goto-list": state.view = "list"; state.specialFilter = null; render(); break;
     case "goto-lab": state.view = "lab"; render(); break;
     case "goto-reports": state.view = "reports"; render(); break;
