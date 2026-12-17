@@ -268,7 +268,11 @@ function isSuperAdmin() { return sessionRole() === "superadmin"; }
 
 function syncFieldMgrNav() {
   const el = document.getElementById("fieldMgrSection");
-  if (el) el.style.display = isSuperAdmin() ? "block" : "none";
+  if (!el) return;
+  const logged = !!sessionRole();
+  el.style.display = logged ? "block" : "none";
+  const btn = document.getElementById("accessPanelBtn");
+  if (btn) btn.innerHTML = isSuperAdmin() ? "&#9881; Access Panel" : "&#128274; Access Panel (Super Admin)";
 }
 
 function syncUserMenu() {
@@ -348,7 +352,7 @@ function postProcessWizardFields() {
 }
 
 function viewFieldMgr() {
-  if (!isSuperAdmin()) return '<div class="section-block"><div class="section-title">&#128274; Super Admin Only</div><div class="doc-meta">This section is available only for the Super Admin account (login: superadmin).</div></div>';
+  if (!isSuperAdmin()) return '<div class="section-block"><div class="section-title">&#128274; Super Admin Only</div><div class="doc-meta">Access Panel (Field Manager) শুধু Super Admin / Owner ব্যবহার করতে পারবে।<br><b>কীভাবে ঢুকবেন:</b> Sign Out করে <b>superadmin / super123</b> দিয়ে লগইন করুন — তারপর বাম sidebar-এর ADMIN সেকশনে &#9881; Access Panel দেখা যাবে।</div></div>';
   const secs = [];
   WIZARD_STEPS.forEach(function (t, i) { secs.push({ key: "w" + i, title: "New Request — Step " + (i + 1) + ": " + t }); });
   Object.keys(REPORT_SECTIONS).forEach(function (k) { secs.push({ key: k, title: REPORT_SECTIONS[k].title }); });
@@ -393,8 +397,8 @@ function viewFieldMgr() {
       '<td><select data-action="ru-role" data-i="' + i + '"' + (isOwner || isSelf ? " disabled" : "") + ">" + uOpts + "</select></td>" +
       '<td style="text-align:right">' + (isOwner || isSelf ? '<span class="doc-meta">' + (isOwner ? "Owner" : "Logged in") + "</span>" : '<button class="btn btn-outline btn-sm" data-action="ru-del" data-i="' + i + '">&#10005; Remove</button>') + "</td></tr>";
   }).join("");
-  return '<div class="page-head"><div><div class="page-title">&#9881; Field Manager</div>' +
-    '<div class="page-sub">Super Admin &mdash; add or remove any field box across the software. Changes apply instantly to the New Request form and the report PDF.</div></div></div>' +
+  return '<div class="page-head"><div><div class="page-title">&#9881; Access Panel</div>' +
+    '<div class="page-sub">Super Admin / Owner &mdash; Roles &amp; User Access, Manual Protocol Upload এবং সব field box নিয়ন্ত্রণ (Field Manager)। পরিবর্তন সাথে সাথে New Request form ও report PDF-এ প্রযোজ্য হয়।</div></div></div>' +
     '<div class="section-block"><div class="section-title">&#128228; Manual Protocol Upload</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="mpName" placeholder="Protocol name (e.g. Wash Protocol v2)" style="min-width:260px">' +
     '<input id="mpStd" placeholder="Standard (e.g. ISO / Internal)" style="min-width:180px">' +
