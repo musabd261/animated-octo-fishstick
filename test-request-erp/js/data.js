@@ -1,7 +1,7 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.6.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -53,7 +53,9 @@ const STATUS_META = {
   "Started Testing": { cls: "chip-testing",    step: 3 },
   "Completed":           { cls: "chip-completed",  step: 4 },
   "Reopened":            { cls: "chip-reopened",   step: 3 },
-  "Expiration Alert":    { cls: "chip-expiration", step: 4 }
+  "Expiration Alert":    { cls: "chip-expiration", step: 4 },
+  "Cancelled":           { cls: "chip-draft",      step: 0 },
+  "On Hold":             { cls: "chip-scheduled",  step: 0 }
 };
 
 const STATUS_FILTERS = ["All Test Requests"].concat(STATUSES);

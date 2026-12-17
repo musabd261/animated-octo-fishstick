@@ -412,7 +412,7 @@ table.data tbody tr:hover{background:#f8fafc}
 .kebab-td{position:relative;white-space:nowrap}
 .kebab-btn{border:0;background:none;font-size:18px;line-height:1;color:var(--accent);padding:2px 6px;border-radius:4px;font-weight:700}
 .kebab-btn:hover{background:var(--blue-light)}
-.kebab-menu{position:absolute;top:100%;left:0;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 34px rgba(0,0,0,.25);min-width:230px;z-index:80;padding:4px 0}
+.kebab-menu{position:fixed;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 34px rgba(0,0,0,.25);min-width:230px;max-height:70vh;overflow-y:auto;z-index:200;padding:4px 0}
 .kebab-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px 14px;font-size:13px;color:var(--text)}
 .kebab-item:hover{background:var(--blue-light)}
 .ki-icon{width:18px;text-align:center;color:var(--gray);flex-shrink:0}
@@ -476,7 +476,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.6.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -528,7 +528,9 @@ const STATUS_META = {
   "Started Testing": { cls: "chip-testing",    step: 3 },
   "Completed":           { cls: "chip-completed",  step: 4 },
   "Reopened":            { cls: "chip-reopened",   step: 3 },
-  "Expiration Alert":    { cls: "chip-expiration", step: 4 }
+  "Expiration Alert":    { cls: "chip-expiration", step: 4 },
+  "Cancelled":           { cls: "chip-draft",      step: 0 },
+  "On Hold":             { cls: "chip-scheduled",  step: 0 }
 };
 
 const STATUS_FILTERS = ["All Test Requests"].concat(STATUSES);
@@ -3332,21 +3334,141 @@ function buildReportPdf(req) {
   buf += "trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
   return new Blob([buf], { type: "application/pdf" });
 }
-function downloadReportPdf(req) {
-  const blob = buildReportPdf(req);
+function downloadBlob(blob, name) {
   if (window.URL && window.URL.createObjectURL) {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "TestReport_" + req.id + ".pdf";
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
-    toast("Report PDF downloaded.", "success");
-  } else {
-    toast("PDF download is not supported in this browser.", "");
+    return true;
   }
+  toast("PDF download is not supported in this browser.", "");
+  return false;
+}
+function downloadReportPdf(req, fname) {
+  const blob = buildReportPdf(req);
+  if (downloadBlob(blob, fname || ("TestReport_" + req.id + ".pdf"))) toast("Report PDF downloaded.", "success");
+}
+function positionKebabMenu(br) {
+  const menu = document.querySelector(".kebab-menu");
+  if (!menu || !br) return;
+  const mw = menu.offsetWidth || 240, mh = menu.offsetHeight || 320;
+  let left = Math.min(br.left, window.innerWidth - mw - 8);
+  if (left < 8) left = 8;
+  let top = br.bottom + 4;
+  if (top + mh > window.innerHeight - 8) top = Math.max(8, br.top - mh - 4);
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+}
+function buildTrfPdf(req) {
+  const today = new Date().toISOString().slice(0, 10);
+  const selTests = (req.testSelSaved ? (req.testSel || []) : []);
+  const pages = [];
+  let cur = [], y = 758;
+  function newPageF() { pages.push(cur.join("\n")); cur = []; y = 758; }
+  function cell(x, size, bold, str, by, col) { cur.push((col ? col + " rg " : "") + "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET" + (col ? " 0 0 0 rg" : "")); }
+  function wrapText(s, maxChars) {
+    const words = asciiOnly(s).split(/\s+/).filter(Boolean);
+    const out = []; let line = "";
+    words.forEach(function (w) {
+      if ((line + " " + w).trim().length > maxChars) { if (line) out.push(line.trim()); line = w; }
+      else line = (line ? line + " " : "") + w;
+    });
+    if (line.trim()) out.push(line.trim());
+    return out.length ? out : [""];
+  }
+  function section(title) {
+    if (y < 95) newPageF();
+    cur.push("0.87 0.87 0.87 rg 40 " + (y - 4) + " 532 16 re f 0 0 0 rg 0.55 0.55 0.55 RG 0.6 w 40 " + (y - 4) + " 532 0.6 re S 40 " + (y + 12) + " 532 0.6 re S 0 0 0 RG");
+    cell(46, 9, true, title, y + 1);
+    y -= 26;
+  }
+  function kvRow(pairs) {
+    if (y < 95) newPageF();
+    let maxL = 1;
+    const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
+    cols.forEach(function (c) { maxL = Math.max(maxL, c.lines.length); });
+    const lh = 13, bh = lh + 5 + maxL * 10;
+    cur.push("0.87 0.87 0.87 rg 40 " + (y + 4 - lh) + " 532 " + lh + " re f 0 0 0 rg");
+    cur.push("0.55 0.55 0.55 RG 0.6 w 40 " + (y + 4 - bh) + " 532 " + bh + " re S 40 " + (y + 4 - lh) + " 532 0.6 re S 0 0 0 RG");
+    [210, 380].forEach(function (sx) { cur.push("0.55 0.55 0.55 RG " + sx + " " + (y + 4 - bh) + " 0.6 " + bh + " re S 0 0 0 RG"); });
+    cols.forEach(function (c) {
+      cell(c.x, 6.5, true, c.label, y - 7);
+      let by = y + 4 - lh - 9;
+      c.lines.forEach(function (ln) { cell(c.x, 8, false, ln, by); by -= 10; });
+    });
+    y -= bh + 4;
+  }
+  function tableRow(cols, header) {
+    if (y < 95) newPageF();
+    const wrapped = cols.map(function (c) { return wrapText(c.text || "", Math.max(3, Math.floor(c.w / 4.0))); });
+    let maxL = 1;
+    wrapped.forEach(function (l) { maxL = Math.max(maxL, l.length); });
+    const rh = maxL * 9 + 6;
+    if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re f 0 0 0 rg");
+    cols.forEach(function (c) { cur.push("0.55 0.55 0.55 RG 0.6 w " + c.x + " " + (y + 4 - rh) + " " + c.w + " " + rh + " re S 0 0 0 RG"); });
+    wrapped.forEach(function (lines, ci) {
+      const c = cols[ci];
+      let by = y - 8;
+      lines.forEach(function (ln) { cell(c.x, 7.5, header || c.bold, ln, by); by -= 9; });
+    });
+    y -= rh;
+  }
+  cell(40, 14, true, "TEST REQUEST FORM #" + req.id, y - 8);
+  cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
+  let hy = y - 28;
+  ["Status: " + (req.status || ""), "Division: " + (req.division || state.division || "Levi's"), "Requested By: " + (req.assignee || ""), "Date Issued: " + today].forEach(function (l) { cell(40, 8, false, l, hy); hy -= 12; });
+  y = hy - 6;
+  cur.push("0.55 0.55 0.55 RG 0.8 w 40 " + y + " 532 0.8 re S 0 0 0 RG");
+  y -= 12;
+  section("APPLICANT CONTACT");
+  kvRow([{ x: 46, w: 160, label: "FULL NAME", value: req.assignee }, { x: 216, w: 160, label: "COMPANY", value: req.supplier }, { x: 386, w: 176, label: "EMAIL", value: req.labContact }]);
+  section("SAMPLE INFORMATION");
+  kvRow([{ x: 46, w: 160, label: "DIVISION", value: req.division }, { x: 216, w: 160, label: "CATEGORY", value: req.category }, { x: 386, w: 176, label: "TEST PLAN", value: req.testPlan }]);
+  kvRow([{ x: 46, w: 160, label: "FA CODE", value: req.faCode }, { x: 216, w: 160, label: "MARKET", value: req.market }, { x: 386, w: 176, label: "MILL/SAMPLE STYLE", value: (req.millStyle || "") + (req.sampleStyle ? " / " + req.sampleStyle : "") }]);
+  section("LABORATORY");
+  kvRow([{ x: 46, w: 160, label: "TESTING LAB", value: req.lab }, { x: 216, w: 160, label: "LAB SITE", value: req.labSite }, { x: 386, w: 176, label: "REPORT NEEDED BY", value: req.reportNeededBy }]);
+  kvRow([{ x: 46, w: 160, label: "SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }, { x: 386, w: 176, label: "LAB CONTACT", value: req.labContact }]);
+  section("TEST SELECTION");
+  if (!selTests.length) { cell(46, 8, false, "No Test Packages Selected yet.", y - 6); y -= 16; }
+  else {
+    tableRow([{ x: 46, w: 260, text: "TEST GROUP" }, { x: 310, w: 130, text: "METHOD" }, { x: 444, w: 128, text: "SELECTED" }], true);
+    selTests.forEach(function (name) {
+      const g = (typeof TEST_GROUPS !== "undefined" && TEST_GROUPS.filter(function (x) { return x.name === name; })[0]) || {};
+      tableRow([{ x: 46, w: 260, text: name }, { x: 310, w: 130, text: g.method || "" }, { x: 444, w: 128, text: "Yes" }]);
+    });
+  }
+  if (y < 200) newPageF();
+  section("REQUESTED BY");
+  tableRow([{ x: 46, w: 200, text: "REQUESTED BY" }, { x: 250, w: 180, text: "SIGNATURE" }, { x: 434, w: 138, text: "DATE" }], true);
+  tableRow([{ x: 46, w: 200, text: req.assignee || "" }, { x: 250, w: 180, text: "" }, { x: 434, w: 138, text: today }]);
+  pages.push(cur.join("\n"));
+  const np = pages.length;
+  const kids = pages.map(function (_, i) { return (5 + 2 * i) + " 0 R"; }).join(" ");
+  const objs = [];
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = "<< /Type /Pages /Kids [" + kids + "] /Count " + np + " >>";
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  pages.forEach(function (content, i) {
+    const footer = "BT /F2 8 Tf 1 0 0 1 40 26 Tm (" + pdfEsc("TEST REQUEST FORM #" + req.id) + ") Tj ET\nBT /F1 8 Tf 1 0 0 1 490 26 Tm (" + pdfEsc("Page " + (i + 1) + " of " + np) + ") Tj ET";
+    const full = content + "\n" + footer;
+    objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>";
+    objs[6 + 2 * i] = "<< /Length " + full.length + " >>\nstream\n" + full + "\nendstream";
+  });
+  let buf = "%PDF-1.4\n";
+  const offs = [];
+  const total = 4 + 2 * np;
+  for (let i = 1; i <= total; i++) { offs[i] = buf.length; buf += i + " 0 obj\n" + objs[i] + "\nendobj\n"; }
+  const xref = buf.length;
+  buf += "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
+  for (let i = 1; i <= total; i++) buf += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+  buf += "trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  return new Blob([buf], { type: "application/pdf" });
 }
 
 function toast(msg, kind) {
@@ -3723,19 +3845,47 @@ document.addEventListener("click", function (ev) {
     case "kebab-open": {
       const kid = Number(t.getAttribute("data-id"));
       state.kebabId = state.kebabId === kid ? null : kid;
+      const br = t.getBoundingClientRect();
       render();
+      positionKebabMenu(br);
       break;
     }
     case "kebab-item": {
       const kopt = t.getAttribute("data-opt");
       const kid2 = Number(t.getAttribute("data-id"));
       state.kebabId = null;
+      const kreq = getReq(kid2);
       if (kopt === "summary" || kopt === "open") { state.view = "detail"; state.detailId = kid2; render(); break; }
-      if (kopt === "pdf") { const kreq = getReq(kid2); if (kreq) { downloadReportPdf(kreq); } else toast("Request not found", ""); break; }
-      if (kopt === "related") { startWizard(); break; }
-      if (kopt === "cancel") { confirmModal("Cancel Test Request", "Cancel request #" + kid2 + "? This cannot be undone.", "CANCEL", function () { toast("Request #" + kid2 + " cancelled (demo)", ""); render(); }); render(); break; }
-      const labels = { newtab: "Opened in new tab (demo)", trf: "TRF download started (demo)", lab: "Laboratory Interface (demo)", tech: "Technical Report download started (demo)", master: "Master Report download started (demo)", issue: "Issue creation form (demo)", retest: "Retest request created (demo)", hold: "Request #" + kid2 + " put on hold (demo)" };
-      toast(labels[kopt] || "Action (demo)", "");
+      if (kopt === "pdf") { if (kreq) downloadReportPdf(kreq, "TestReport_" + kid2 + ".pdf"); else toast("Request not found", "error"); render(); break; }
+      if (kopt === "newtab") { window.open(location.href.split("#")[0] + "#" + kid2, "_blank"); toast("Opened request #" + kid2 + " in a new tab", "success"); render(); break; }
+      if (kopt === "trf") { if (kreq && downloadBlob(buildTrfPdf(kreq), "TRF_" + kid2 + ".pdf")) toast("TRF downloaded.", "success"); render(); break; }
+      if (kopt === "lab") { state.view = "detail"; state.detailId = kid2; state.detailTab = "TEST SETUP"; render(); break; }
+      if (kopt === "tech") { if (kreq && downloadBlob(buildReportPdf(kreq), "TechnicalReport_" + kid2 + ".pdf")) toast("Technical Report downloaded.", "success"); render(); break; }
+      if (kopt === "master") { if (kreq && downloadBlob(buildReportPdf(kreq), "MasterReport_" + kid2 + ".pdf")) toast("Master Report downloaded.", "success"); render(); break; }
+      if (kopt === "issue") {
+        const itxt = window.prompt("Describe the issue for request #" + kid2 + ":", (kreq && kreq.issues) || "");
+        if (itxt && itxt.trim() && kreq) { kreq.issues = itxt.trim(); saveRequests(); toast("Issue created for request #" + kid2, "success"); }
+        render();
+        break;
+      }
+      if (kopt === "retest") {
+        if (kreq) {
+          const nid = Math.max.apply(null, state.requests.map(function (r) { return r.id; })) + 1;
+          const copy = JSON.parse(JSON.stringify(kreq));
+          copy.id = nid; copy.status = "Received By Lab"; copy.retestOf = kid2;
+          copy.paramResults = {}; copy.conclusion = ""; copy.testSel = copy.testSel || []; copy.testSelSaved = false;
+          copy.issues = "Retest of #" + kid2;
+          state.requests.unshift(copy); saveRequests();
+          state.view = "detail"; state.detailId = nid;
+          toast("Retest request #" + nid + " created from #" + kid2, "success");
+        }
+        render();
+        break;
+      }
+      if (kopt === "related") { state.relatedOf = kid2; startWizard(); break; }
+      if (kopt === "cancel") { confirmModal("Cancel Test Request", "Cancel request #" + kid2 + "? This cannot be undone.", "CANCEL", function () { if (kreq) { kreq.status = "Cancelled"; saveRequests(); toast("Request #" + kid2 + " cancelled", "success"); } render(); }); render(); break; }
+      if (kopt === "hold") { if (kreq) { kreq.status = "On Hold"; saveRequests(); toast("Request #" + kid2 + " put on hold", "success"); } render(); break; }
+      toast("Action (demo)", "");
       render();
       break;
     }
@@ -3921,6 +4071,8 @@ document.addEventListener("submit", function (ev) {
   if (localStorage.getItem(LS_SESSION_KEY) === "admin" || localStorage.getItem(LS_SESSION_KEY) === "superadmin") {
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
+    const hm = (location.hash || "").match(/^#(\d+)$/);
+    if (hm && getReq(Number(hm[1]))) { state.view = "detail"; state.detailId = Number(hm[1]); }
     render();
   }
 })();

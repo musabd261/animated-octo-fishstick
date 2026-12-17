@@ -234,7 +234,7 @@ table.data tbody tr:hover{background:#f8fafc}
 .kebab-td{position:relative;white-space:nowrap}
 .kebab-btn{border:0;background:none;font-size:18px;line-height:1;color:var(--accent);padding:2px 6px;border-radius:4px;font-weight:700}
 .kebab-btn:hover{background:var(--blue-light)}
-.kebab-menu{position:absolute;top:100%;left:0;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 34px rgba(0,0,0,.25);min-width:230px;z-index:80;padding:4px 0}
+.kebab-menu{position:fixed;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 34px rgba(0,0,0,.25);min-width:230px;max-height:70vh;overflow-y:auto;z-index:200;padding:4px 0}
 .kebab-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px 14px;font-size:13px;color:var(--text)}
 .kebab-item:hover{background:var(--blue-light)}
 .ki-icon{width:18px;text-align:center;color:var(--gray);flex-shrink:0}
