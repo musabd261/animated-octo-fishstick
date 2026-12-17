@@ -370,6 +370,15 @@ function viewSettings() {
     accRow("Application", "Test Request ERP") + accRow("Version", APP_VERSION) +
     accRow("Current Division", state.division) + accRow("Current Program", state.program) +
     "</tbody></table></div></div>" +
+    '<div class="section-block"><div class="section-title">&#128194; Modules (Settings-এর ভিতরে)</div>' +
+    '<div class="doc-meta" style="margin-bottom:8px">এই মডিউলগুলো এখন Settings-এর ভিতরে — নিচের বাটন থেকে খুলুন।</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn btn-outline" data-action="goto-approvals">&#128203; Approvals</button>' +
+    '<button class="btn btn-outline" data-action="goto-docs">&#128193; Documents</button>' +
+    '<button class="btn btn-outline" data-action="goto-protocols">&#128213; Protocols</button>' +
+    '<button class="btn btn-outline" data-action="goto-testpkg">&#128230; Test Package Search</button>' +
+    '<button class="btn btn-outline" data-action="goto-supplierusers">&#129485; Supplier Users</button>' +
+    "</div></div>" +
     '<div class="section-block"><div class="section-title">&#128279; Quick Links</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
     '<button class="btn btn-outline" data-action="goto-dashboard">&#128202; Dashboard</button>' +

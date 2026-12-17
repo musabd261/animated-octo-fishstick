@@ -87,7 +87,6 @@
           <div class="drop-head">Settings</div>
           <button class="drop-item" data-action="goto-settings">&#9881; Open Settings</button>
           <button class="drop-item" data-action="goto-fieldmgr">&#128101; Access Panel / Roles</button>
-          <button class="drop-item" data-action="goto-protocols">&#128196; Protocols</button>
         </div>
       </div>
     </div>
@@ -116,9 +115,7 @@
       <button class="rail-btn" data-action="toggle-sidebar" data-view="menu" title="Menu"><span class="rail-ico">&#9776;</span><span class="rail-label">Menu</span></button>
       <button class="rail-btn" data-action="goto-settings" data-view="settings" title="Settings"><span class="rail-ico">&#9881;</span><span class="rail-label">Settings</span></button>
       <button class="rail-btn" data-action="goto-dashboard" data-view="dashboard" title="Dashboard"><span class="rail-ico">&#128202;</span><span class="rail-label">Dashboard</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-approvals" data-view="approvals" title="Approvals"><span class="rail-ico">&#128203;</span><span class="rail-label">Approvals</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-reports" data-view="reports" title="Reports"><span class="rail-ico">&#128196;</span><span class="rail-label">Reports</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-docs" data-view="docs" title="Documents"><span class="rail-ico">&#128193;</span><span class="rail-label">Documents</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-list" data-view="list" title="Test Requests"><span class="rail-ico">&#128209;</span><span class="rail-label">Requests</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-lab" data-view="lab" title="Laboratory"><span class="rail-ico">&#129514;</span><span class="rail-label">Laboratory</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-contacts" data-view="contacts" title="Contacts"><span class="rail-ico">&#128101;</span><span class="rail-label">Contacts</span></button>
@@ -131,12 +128,9 @@
       <button class="rail-btn" data-action="goto-products" data-view="products" title="Products/Materials"><span class="rail-ico">&#128085;</span><span class="rail-label">Products</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-inventory" data-view="inventory" title="Inventory"><span class="rail-ico">&#128230;</span><span class="rail-label">Inventory</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-suppliers" data-view="suppliers" title="Suppliers"><span class="rail-ico">&#127986;</span><span class="rail-label">Suppliers</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-supplierusers" data-view="supplierusers" title="Supplier Users"><span class="rail-ico">&#129485;</span><span class="rail-label">Supplier Users</span><span class="rail-badge">NEW</span></button>
       <div class="rail-divider"></div>
-      <button class="rail-btn" data-action="goto-testpkg" data-view="testpkg" title="Test Package Search"><span class="rail-ico">&#128230;</span><span class="rail-label">Test Package</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-notifications" data-view="notifications" title="Notifications and Messages"><span class="rail-ico">&#128276;</span><span class="rail-label">Notifications</span><span class="rail-badge">NEW</span></button>
       <button class="rail-btn" data-action="goto-partnerplan" data-view="partnerplan" title="Advanced Automation - Partner Plan"><span class="rail-ico">&#9889;</span><span class="rail-label">Partner Plan</span><span class="rail-badge">NEW</span></button>
-      <button class="rail-btn" data-action="goto-protocols" data-view="protocols" title="G-Star Protocols"><span class="rail-ico">&#128213;</span><span class="rail-label">Protocols</span><span class="rail-badge">NEW</span></button>
     </nav>
 
     <!-- Sidebar -->
@@ -493,7 +487,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.11.0";
+const APP_VERSION = "1.12.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -3546,6 +3540,15 @@ function viewSettings() {
     accRow("Application", "Test Request ERP") + accRow("Version", APP_VERSION) +
     accRow("Current Division", state.division) + accRow("Current Program", state.program) +
     "</tbody></table></div></div>" +
+    '<div class="section-block"><div class="section-title">&#128194; Modules (Settings-এর ভিতরে)</div>' +
+    '<div class="doc-meta" style="margin-bottom:8px">এই মডিউলগুলো এখন Settings-এর ভিতরে — নিচের বাটন থেকে খুলুন।</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    '<button class="btn btn-outline" data-action="goto-approvals">&#128203; Approvals</button>' +
+    '<button class="btn btn-outline" data-action="goto-docs">&#128193; Documents</button>' +
+    '<button class="btn btn-outline" data-action="goto-protocols">&#128213; Protocols</button>' +
+    '<button class="btn btn-outline" data-action="goto-testpkg">&#128230; Test Package Search</button>' +
+    '<button class="btn btn-outline" data-action="goto-supplierusers">&#129485; Supplier Users</button>' +
+    "</div></div>" +
     '<div class="section-block"><div class="section-title">&#128279; Quick Links</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
     '<button class="btn btn-outline" data-action="goto-dashboard">&#128202; Dashboard</button>' +
