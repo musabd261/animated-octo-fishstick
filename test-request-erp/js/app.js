@@ -1,5 +1,29 @@
 /* Test Request ERP — rendering and interaction logic. */
 
+const LS_LEVISEDIT_KEY = "tre_levisproto_v1";
+let levisProtos = (function () {
+  try {
+    const raw = localStorage.getItem(LS_LEVISEDIT_KEY);
+    if (raw) { const a = JSON.parse(raw); if (Array.isArray(a) && a.length) return a; }
+  } catch (e) {}
+  return (typeof LEVIS_PROTOCOLS !== "undefined") ? JSON.parse(JSON.stringify(LEVIS_PROTOCOLS)) : [];
+})();
+function saveLevisProtos() { try { localStorage.setItem(LS_LEVISEDIT_KEY, JSON.stringify(levisProtos)); return true; } catch (e) { return false; } }
+function levisProtoNames() { return levisProtos.map(function (p) { return p.name; }); }
+function peSet(el) {
+  const d = state.protoEdit;
+  if (!d) return;
+  const s = +el.getAttribute("data-s"), r = +el.getAttribute("data-r"), c = +el.getAttribute("data-c");
+  if (d.draft.sections[s] && d.draft.sections[s].rows[r]) d.draft.sections[s].rows[r].c[c] = el.value;
+}
+function peSetTitle(el) {
+  const d = state.protoEdit;
+  if (!d) return;
+  const s = +el.getAttribute("data-s");
+  if (d.draft.sections[s]) d.draft.sections[s].title = el.value;
+}
+if (typeof window !== "undefined") { window.peSet = peSet; window.peSetTitle = peSetTitle; }
+
 function filteredRequests() {
   let rows = state.requests.filter(function (r) { return r.division === state.division; });
   const f = state.specialFilter;
@@ -1057,11 +1081,11 @@ function renderModuleNav() {
       { title: "TASKS", items: ["All Tasks", "Open Tasks", "Closed Tasks"] }
     ] },
     partnerplan: { sections: [{ title: "PARTNER PLAN", items: PARTNER_PLAN_TABS }] },
-    protocols: { sections: [{ title: "LEVI'S PROTOCOLS", items: (typeof LEVIS_PROTOCOL_NAMES !== "undefined") ? LEVIS_PROTOCOL_NAMES : [] },
+    protocols: { sections: [{ title: "LEVI'S PROTOCOLS", items: levisProtoNames() },
       { title: "G-STAR PROTOCOLS", items: GSTAR_PROTOCOL_NAMES }].concat(manualProtos.length ? [{ title: "MANUAL PROTOCOLS", items: manualProtos.map(function (p) { return p.name; }) }] : []) }
   };
   const cfg = cfgs[state.view];
-  const cur = state.moduleFilter[state.view] || (state.view === "protocols" ? (typeof LEVIS_PROTOCOL_NAMES !== "undefined" ? LEVIS_PROTOCOL_NAMES[0] : GSTAR_PROTOCOL_NAMES[0]) : "");
+  const cur = state.moduleFilter[state.view] || (state.view === "protocols" ? (levisProtos[0] ? levisProtos[0].name : GSTAR_PROTOCOL_NAMES[0]) : "");
   const item = function (label) {
     const active = cur === label;
     return '<button class="sb-item' + (active ? " active" : "") + '" data-action="module-filter" data-view="' + state.view + '" data-value="' + esc(label) + '">' + esc(label) + "</button>";
@@ -1240,13 +1264,14 @@ function viewSupplierUsers() {
 }
 
 function viewProtocols() {
-  const sel = state.moduleFilter.protocols || (typeof LEVIS_PROTOCOL_NAMES !== "undefined" ? LEVIS_PROTOCOL_NAMES[0] : "");
+  const sel = state.moduleFilter.protocols || (levisProtos[0] ? levisProtos[0].name : "");
   const mproto = manualProtos.filter(function (p) { return p.name === sel; })[0];
-  const lproto = (typeof LEVIS_PROTOCOLS !== "undefined") ? LEVIS_PROTOCOLS.filter(function (p) { return p.name === sel; })[0] : null;
+  const lproto = levisProtos.filter(function (p) { return p.name === sel; })[0];
   const gproto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0];
-  const proto = gproto || lproto || (typeof LEVIS_PROTOCOLS !== "undefined" && LEVIS_PROTOCOLS[0]) || GSTAR_PROTOCOLS[0];
-  const isLevis = !mproto && proto === lproto;
-  const lTabs = (typeof LEVIS_PROTOCOLS !== "undefined" ? LEVIS_PROTOCOLS : []).map(function (p) {
+  const proto = gproto || lproto || levisProtos[0] || GSTAR_PROTOCOLS[0];
+  const isLevis = !mproto && !!lproto && proto === lproto;
+  if (isLevis && state.protoEdit && state.protoEdit.id === proto.id) return viewProtoEdit(proto);
+  const lTabs = levisProtos.map(function (p) {
     const active = !mproto && p === lproto;
     return '<button class="proto-tab proto-tab-levis' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
       '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.replace(/^[\dA-Z]+\s*/, "")) + "</button>";
@@ -1290,9 +1315,39 @@ function viewProtocols() {
   return '<div class="page-head"><div><div class="page-title">' + (isLevis ? "Levi&#39;s Protocols" : "G-Star Protocols") + "</div>" +
     '<div class="page-sub">' + esc(proto.name) + " (" + esc(proto.standard) + ") &middot; " + esc(proto.source) + "</div></div>" +
     '<div class="toolbar">' +
-    '<button class="btn btn-primary" data-action="mp-goto-upload">&#11014; Upload Manual Protocol</button>' +
+    (isLevis ? '<button class="btn btn-primary" data-action="proto-edit" data-id="' + esc(proto.id) + '">&#9998; Edit Protocol</button> ' : "") +
+    '<button class="btn btn-outline" data-action="mp-goto-upload">&#11014; Upload Manual Protocol</button>' +
+    (isLevis && hasLevisEdits() ? '<button class="btn btn-outline" data-action="proto-reset" data-id="' + esc(proto.id) + '">&#8635; Reset to Default</button>' : "") +
     '</div></div>' +
     '<div class="proto-tabs">' + tabs + "</div>" + secs;
+}
+
+function hasLevisEdits() {
+  try { return !!localStorage.getItem(LS_LEVISEDIT_KEY); } catch (e) { return false; }
+}
+
+function viewProtoEdit(proto) {
+  const d = state.protoEdit;
+  const sectionsHtml = d.draft.sections.map(function (sec, si) {
+    const headCells = sec.headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + '<th style="width:60px"></th>';
+    const bodyRows = sec.rows.map(function (r, ri) {
+      const cells = r.c.map(function (c, ci) {
+        return '<td style="padding:2px"><input class="pe-cell" style="width:100%;box-sizing:border-box;font-size:11.5px;padding:3px 5px;border:1px solid #c9d4de;border-radius:4px" data-s="' + si + '" data-r="' + ri + '" data-c="' + ci + '" value="' + esc(c) + '" oninput="peSet(this)"></td>';
+      }).join("");
+      return "<tr>" + cells + '<td style="text-align:center"><button class="btn btn-outline btn-sm" title="Delete row" data-action="pe-delrow" data-s="' + si + '" data-r="' + ri + '">&#10005;</button></td></tr>';
+    }).join("");
+    return '<div class="card table-wrap proto-card"><div class="proto-sec" style="display:flex;align-items:center;gap:10px">' +
+      '<input class="pe-title" style="flex:1;font-weight:700;border:1px solid #c9d4de;border-radius:4px;padding:4px 8px" data-s="' + si + '" value="' + esc(sec.title) + '" oninput="peSetTitle(this)">' +
+      '<button class="btn btn-outline btn-sm" data-action="pe-delsec" data-s="' + si + '">&#10005; Remove Section</button></div>' +
+      '<table class="data proto-table"><thead><tr>' + headCells + "</tr></thead><tbody>" + bodyRows + "</tbody></table>" +
+      '<div style="padding:8px"><button class="btn btn-outline btn-sm" data-action="pe-addrow" data-s="' + si + '">+ Add Row</button></div></div>';
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">&#9998; Editing: ' + esc(proto.name) + "</div>" +
+    '<div class="page-sub">Change any cell, add or remove rows/sections, then press <b>Save Changes</b>.</div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="pe-save">&#10004; Save Changes</button> ' +
+    '<button class="btn btn-outline" data-action="pe-cancel">Cancel</button></div></div>' +
+    '<div style="margin-bottom:10px"><button class="btn btn-outline btn-sm" data-action="pe-addsec">+ Add Section</button></div>' +
+    sectionsHtml;
 }
 
 function viewTestPackage() {
@@ -2047,7 +2102,7 @@ document.addEventListener("click", function (ev) {
       const pdel = manualProtos.filter(function (p) { return p.id === pid; })[0];
       manualProtos = manualProtos.filter(function (p) { return p.id !== pid; });
       saveManualProtos();
-      if (pdel && state.moduleFilter.protocols === pdel.name) state.moduleFilter.protocols = (typeof LEVIS_PROTOCOL_NAMES !== "undefined" ? LEVIS_PROTOCOL_NAMES[0] : GSTAR_PROTOCOL_NAMES[0]);
+      if (pdel && state.moduleFilter.protocols === pdel.name) state.moduleFilter.protocols = (levisProtos[0] ? levisProtos[0].name : GSTAR_PROTOCOL_NAMES[0]);
       toast('Protocol "' + (pdel ? pdel.name : "") + '" removed', "success");
       render();
       break;
@@ -2068,6 +2123,70 @@ document.addEventListener("click", function (ev) {
       state.view = "protocols";
       render();
       break;
+    case "proto-edit": {
+      const epid = t.getAttribute("data-id");
+      const ep = levisProtos.filter(function (p) { return p.id === epid; })[0];
+      if (!ep) { toast("Protocol not found", "error"); break; }
+      state.protoEdit = { id: ep.id, name: ep.name, draft: JSON.parse(JSON.stringify(ep)) };
+      render();
+      break;
+    }
+    case "pe-save": {
+      const d = state.protoEdit;
+      if (!d) break;
+      const idx = levisProtos.findIndex(function (p) { return p.id === d.id; });
+      if (idx !== -1) levisProtos[idx] = d.draft;
+      if (!saveLevisProtos()) { toast("Storage full - changes could not be saved", "error"); break; }
+      state.protoEdit = null;
+      toast("Protocol changes saved", "success");
+      render();
+      break;
+    }
+    case "pe-cancel": state.protoEdit = null; render(); break;
+    case "pe-addrow": {
+      const d = state.protoEdit, s = +t.getAttribute("data-s");
+      if (!d || !d.draft.sections[s]) break;
+      d.draft.sections[s].rows.push({ c: d.draft.sections[s].headers.map(function () { return ""; }), m: false, s: false });
+      render();
+      break;
+    }
+    case "pe-delrow": {
+      const d = state.protoEdit, s = +t.getAttribute("data-s"), r = +t.getAttribute("data-r");
+      if (!d || !d.draft.sections[s]) break;
+      d.draft.sections[s].rows.splice(r, 1);
+      render();
+      break;
+    }
+    case "pe-addsec": {
+      const d = state.protoEdit;
+      if (!d) break;
+      const last = d.draft.sections[d.draft.sections.length - 1];
+      d.draft.sections.push({ title: "NEW SECTION", headers: last ? last.headers.slice() : ["TEST", "REQUIREMENTS", "UOM", "TEST METHOD", "TEST AS", "TEST NOTES"], rows: [], note: "" });
+      render();
+      break;
+    }
+    case "pe-delsec": {
+      const d = state.protoEdit, s = +t.getAttribute("data-s");
+      if (!d) break;
+      d.draft.sections.splice(s, 1);
+      render();
+      break;
+    }
+    case "proto-reset": {
+      const rid = t.getAttribute("data-id");
+      confirmModal("Reset Protocol", "Reset this protocol to the original extracted data? Your edits to this protocol will be lost.", "RESET", function () {
+        const base = (typeof LEVIS_PROTOCOLS !== "undefined") ? LEVIS_PROTOCOLS.filter(function (p) { return p.id === rid; })[0] : null;
+        if (base) {
+          const idx = levisProtos.findIndex(function (p) { return p.id === rid; });
+          if (idx !== -1) levisProtos[idx] = JSON.parse(JSON.stringify(base));
+          saveLevisProtos();
+          toast("Protocol reset to default", "success");
+        }
+        render();
+      });
+      render();
+      break;
+    }
     case "mp-goto-upload":
       if (!isSuperAdmin()) { toast("Manual protocol upload is a Super Admin option (login: superadmin)", "error"); break; }
       state.view = "fieldmgr";
@@ -2078,6 +2197,7 @@ document.addEventListener("click", function (ev) {
     case "goto-protocols": state.view = "protocols"; render(); break;
     case "module-filter":
       state.moduleFilter[t.getAttribute("data-view")] = t.getAttribute("data-value");
+      if (t.getAttribute("data-view") === "protocols") state.protoEdit = null;
       render();
       break;
     case "new-record": toast(t.getAttribute("data-what") + " creation - use + NEW > Test Request for the full flow (demo)", ""); break;

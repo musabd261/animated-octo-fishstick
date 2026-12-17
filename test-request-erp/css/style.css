@@ -294,3 +294,7 @@ table.data tbody tr:hover{background:#f8fafc}
 .clip-btn{background:none;border:none;cursor:pointer;font-size:14px;color:var(--gray);padding:2px 6px;border-radius:4px}
 .clip-btn:hover{background:var(--blue-light)}
 .clip-btn.has{color:var(--blue-dark);font-weight:700}
+
+/* Protocol editor */
+.pe-cell:focus,.pe-title:focus{outline:none;border-color:var(--accent)!important;background:#f6faff}
+.pe-cell:hover,.pe-title:hover{border-color:var(--accent)}
