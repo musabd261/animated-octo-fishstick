@@ -30,7 +30,7 @@
       <div id="loginError" class="login-error" style="display:none">Wrong username or password!</div>
       <button type="submit" class="btn btn-primary btn-block">লগইন করুন</button>
     </form>
-    <div class="login-hint">ডেমো লগইন: <b>admin</b> / <b>admin123</b></div>
+    <div class="login-hint">ডেমো লগইন: <b>admin</b> / <b>admin123</b> &nbsp;&middot;&nbsp; Super Admin: <b>superadmin</b> / <b>super123</b></div>
     <div class="app-version" style="text-align:center;font-size:11px;color:#888;margin-top:8px"></div>
   </div>
 </div>
@@ -89,7 +89,7 @@
       <div class="dropdown">
         <button class="avatar-btn" data-action="toggle-dropdown" data-target="userMenu">A</button>
         <div class="drop-menu right" id="userMenu" style="display:none">
-          <div class="drop-head">admin@lsco.com</div>
+          <div class="drop-head" id="userMenuHead">admin@lsco.com</div>
           <button class="drop-item" data-action="goto-dashboard">Dashboard</button>
           <button class="drop-item" data-action="logout">Sign Out</button>
         </div>
@@ -479,7 +479,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.9.1";
+const APP_VERSION = "1.10.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -3182,6 +3182,41 @@ let gstarProtos = (function () {
   return (typeof GSTAR_PROTOCOLS !== "undefined") ? JSON.parse(JSON.stringify(GSTAR_PROTOCOLS)) : [];
 })();
 function saveGstarProtos() { try { localStorage.setItem(LS_GSTAREDIT_KEY, JSON.stringify(gstarProtos)); return true; } catch (e) { return false; } }
+
+/* ---------- Roles & Users (Access Panel) ---------- */
+const LS_USERS_KEY = "tre_users_v1";
+const ROLES = [
+  { id: "superadmin", name: "Super Admin / Owner", level: 5, access: "All Access", desc: "সম্পূর্ণ নিয়ন্ত্রণ — Access Panel, Field Manager, Role Management, সব মডিউল" },
+  { id: "admin", name: "Admin", level: 4, access: "Full (no Access Panel)", desc: "সব মডিউল ব্যবহার ও পরিচালনা করতে পারবে, তবে Access Panel (Field Manager / Roles) নয়" },
+  { id: "manager", name: "Manager", level: 3, access: "Approve & Reports", desc: "Request approve, Reports, Dashboard, Documents — সব দেখা ও অনুমোদন করা" },
+  { id: "user", name: "User", level: 2, access: "Create & Track", desc: "নতুন Test Request তৈরি, নিজের request-এর status track করা" },
+  { id: "labtech", name: "Lab Technician", level: 1, access: "Lab Results", desc: "Laboratory-তে Test Result Entry, status update, lab documents" }
+];
+let usersList = (function () {
+  try {
+    const raw = localStorage.getItem(LS_USERS_KEY);
+    if (raw) { const a = JSON.parse(raw); if (Array.isArray(a) && a.length) return a; }
+  } catch (e) {}
+  return [
+    { username: "superadmin", password: "super123", name: "Owner", role: "superadmin" },
+    { username: "admin", password: "admin123", name: "Administrator", role: "admin" }
+  ];
+})();
+function saveUsers() { try { localStorage.setItem(LS_USERS_KEY, JSON.stringify(usersList)); return true; } catch (e) { return false; } }
+function sessionUser() {
+  const s = localStorage.getItem(LS_SESSION_KEY);
+  if (!s) return null;
+  return usersList.filter(function (u) { return u.username === s; })[0] || null;
+}
+function sessionRole() {
+  const u = sessionUser();
+  if (u) return u.role;
+  const s = localStorage.getItem(LS_SESSION_KEY);
+  if (s === "superadmin") return "superadmin";
+  if (s === "admin") return "admin";
+  return null;
+}
+function roleName(id) { const r = ROLES.filter(function (x) { return x.id === id; })[0]; return r ? r.name : (id || ""); }
 function peSet(el) {
   const d = state.protoEdit;
   if (!d) return;
@@ -3391,11 +3426,19 @@ function buildRequestFromWizard(d, status) {
   };
 }
 
-function isSuperAdmin() { return localStorage.getItem(LS_SESSION_KEY) === "superadmin"; }
+function isSuperAdmin() { return sessionRole() === "superadmin"; }
 
 function syncFieldMgrNav() {
   const el = document.getElementById("fieldMgrSection");
   if (el) el.style.display = isSuperAdmin() ? "block" : "none";
+}
+
+function syncUserMenu() {
+  const el = document.getElementById("userMenuHead");
+  if (!el) return;
+  const u = sessionUser();
+  if (u) el.textContent = u.name + " — " + roleName(u.role);
+  else el.textContent = "admin@lsco.com";
 }
 
 function discoverWizardFields() {
@@ -3498,6 +3541,20 @@ function viewFieldMgr() {
       '<button class="btn btn-outline btn-sm" data-action="mp-view" data-name="' + esc(p.name) + '">&#128065; View</button> ' +
       '<button class="btn btn-outline btn-sm" data-action="mp-del" data-id="' + esc(p.id) + '">&#10005; Remove</button></td></tr>';
   }).join("");
+  const curSess = localStorage.getItem(LS_SESSION_KEY);
+  const roleRows = ROLES.map(function (r) {
+    const cnt = usersList.filter(function (u) { return u.role === r.id; }).length;
+    return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.access) + "</td><td>" + esc(r.desc) + "</td><td style=\"text-align:center\">" + cnt + "</td></tr>";
+  }).join("");
+  const ruRoleOpts = ROLES.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.name) + "</option>"; }).join("");
+  const userRows = usersList.map(function (u, i) {
+    const uOpts = ROLES.map(function (r) { return '<option value="' + esc(r.id) + '"' + (u.role === r.id ? " selected" : "") + ">" + esc(r.name) + "</option>"; }).join("");
+    const isSelf = curSess === u.username;
+    const isOwner = u.username === "superadmin";
+    return "<tr><td><b>" + esc(u.name) + "</b>" + (isSelf ? ' <span class="chip chip-blue">You</span>' : "") + "</td><td>" + esc(u.username) + "</td>" +
+      '<td><select data-action="ru-role" data-i="' + i + '"' + (isOwner || isSelf ? " disabled" : "") + ">" + uOpts + "</select></td>" +
+      '<td style="text-align:right">' + (isOwner || isSelf ? '<span class="doc-meta">' + (isOwner ? "Owner" : "Logged in") + "</span>" : '<button class="btn btn-outline btn-sm" data-action="ru-del" data-i="' + i + '">&#10005; Remove</button>') + "</td></tr>";
+  }).join("");
   return '<div class="page-head"><div><div class="page-title">&#9881; Field Manager</div>' +
     '<div class="page-sub">Super Admin &mdash; add or remove any field box across the software. Changes apply instantly to the New Request form and the report PDF.</div></div></div>' +
     '<div class="section-block"><div class="section-title">&#128228; Manual Protocol Upload</div>' +
@@ -3507,6 +3564,16 @@ function viewFieldMgr() {
     '<button class="btn btn-primary" data-action="mp-upload">&#11014; Upload Protocol</button></div>' +
     '<div class="doc-meta" style="margin-top:6px">Uploaded manual protocols appear as tabs on the G-Star Protocols page and can be viewed or downloaded from there. PDF files open directly in the browser. Max file size ~3.5 MB (browser storage limit).</div>' +
     (protoRows ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th>Uploaded Manual Protocols</th><th style="width:220px"></th></tr></thead><tbody>' + protoRows + "</tbody></table></div>" : '<div class="doc-meta" style="margin-top:8px">No manual protocols uploaded yet.</div>') +
+    "</div>" +
+    '<div class="section-block"><div class="section-title">&#128101; Roles &amp; User Access</div>' +
+    '<div class="table-wrap"><table class="data"><thead><tr><th>Role</th><th style="width:190px">Access Level</th><th>Description</th><th style="width:70px">Users</th></tr></thead><tbody>' + roleRows + "</tbody></table></div>" +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><input id="ruName" placeholder="Full name" style="min-width:180px">' +
+    '<input id="ruUser" placeholder="Username (login)" style="min-width:170px">' +
+    '<input id="ruPass" type="password" placeholder="Password" style="min-width:150px">' +
+    '<select id="ruRole" style="min-width:200px">' + ruRoleOpts + "</select>" +
+    '<button class="btn btn-primary" data-action="ru-add">+ Add User</button></div>' +
+    (userRows ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th>User</th><th style="width:150px">Username</th><th style="width:230px">Role</th><th style="width:120px"></th></tr></thead><tbody>' + userRows + "</tbody></table></div>" : '<div class="doc-meta" style="margin-top:8px">No users yet.</div>') +
+    '<div class="doc-meta" style="margin-top:6px">Super Admin / Owner has All Access. Role পরিবর্তন করলে সাথে সাথে সেই user-এর পারমিশন বদলে যাবে। Owner (superadmin) account-এর role বদলানো যায় না এবং মুছে ফেলাও যায় না।</div>' +
     "</div>" +
     '<div class="section-block"><div class="section-title">Add a New Box (Custom Field)</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="fmSec" style="min-width:280px">' + secOpts + '</select>' +
@@ -3542,6 +3609,7 @@ function wizardSubmit() {
 function render() {
   const main = document.getElementById("main");
   syncFieldMgrNav();
+  syncUserMenu();
   if (state.view === "list") main.innerHTML = viewList();
   else if (state.view === "new") main.innerHTML = viewWizard();
   else if (state.view === "detail") main.innerHTML = viewDetail();
@@ -5167,6 +5235,19 @@ function persistEntryField(el) {
 }
 document.addEventListener("input", function (ev) { persistEntryField(ev.target); });
 document.addEventListener("change", function (ev) { persistEntryField(ev.target); });
+
+document.addEventListener("change", function (ev) {
+  const t = ev.target;
+  if (!t || !t.getAttribute || t.getAttribute("data-action") !== "ru-role") return;
+  if (!isSuperAdmin()) { toast("Super Admin only", "error"); return; }
+  const i = +t.getAttribute("data-i");
+  const u = usersList[i];
+  if (!u || u.username === "superadmin") return;
+  u.role = t.value;
+  if (!saveUsers()) { toast("Storage full - role not saved", "error"); return; }
+  toast("Role updated: " + u.name + " → " + roleName(u.role), "success");
+  render();
+});
 document.addEventListener("keyup", function (ev) {
   if (ev.target && ev.target.getAttribute && ev.target.getAttribute("data-f") === "result") persistEntryField(ev.target);
 });
@@ -5249,6 +5330,30 @@ document.addEventListener("click", function (ev) {
       toast("All boxes restored to default", "success");
       render();
       break;
+    case "ru-add": {
+      if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; }
+      const rName = document.getElementById("ruName") ? document.getElementById("ruName").value.trim() : "";
+      const rUser = document.getElementById("ruUser") ? document.getElementById("ruUser").value.trim() : "";
+      const rPass = document.getElementById("ruPass") ? document.getElementById("ruPass").value : "";
+      const rRole = document.getElementById("ruRole") ? document.getElementById("ruRole").value : "user";
+      if (!rName || !rUser || !rPass) { toast("Name, Username and Password are required", "error"); break; }
+      if (usersList.filter(function (x) { return x.username.toLowerCase() === rUser.toLowerCase(); }).length) { toast("Username already exists", "error"); break; }
+      usersList.push({ username: rUser, password: rPass, name: rName, role: rRole });
+      if (!saveUsers()) { usersList.pop(); toast("Storage full - user could not be saved", "error"); break; }
+      toast("User added: " + rName + " (" + roleName(rRole) + ")", "success");
+      render();
+      break;
+    }
+    case "ru-del": {
+      if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; }
+      const di = +t.getAttribute("data-i");
+      const du = usersList[di];
+      if (!du || du.username === "superadmin") { toast("Owner account cannot be removed", "error"); break; }
+      confirmModal("Remove User", "Remove user \"" + du.name + "\" (" + du.username + ")? They will no longer be able to log in.", "REMOVE", function () {
+        usersList.splice(di, 1); saveUsers(); toast("User removed", "success"); render();
+      });
+      break;
+    }
     case "mp-upload": {
       if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; }
       const nm = document.getElementById("mpName") ? document.getElementById("mpName").value.trim() : "";
@@ -5705,13 +5810,15 @@ document.addEventListener("submit", function (ev) {
   ev.preventDefault();
   const u = document.getElementById("loginUser").value.trim();
   const p = document.getElementById("loginPass").value;
-  if ((u === "admin" && p === "admin123") || (u === "superadmin" && p === "super123")) {
-    localStorage.setItem(LS_SESSION_KEY, u);
+  const mu = usersList.filter(function (x) { return x.username.toLowerCase() === u.toLowerCase() && x.password === p; })[0];
+  if (mu) {
+    localStorage.setItem(LS_SESSION_KEY, mu.username);
     document.getElementById("loginError").style.display = "none";
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
     state.view = "list";
     loadRequests();
+    syncUserMenu();
     render();
   } else {
     document.getElementById("loginError").style.display = "block";
@@ -5738,7 +5845,7 @@ document.addEventListener("submit", function (ev) {
   document.querySelectorAll(".app-version").forEach(function (el) { el.textContent = "Version " + APP_VERSION; });
   discoverWizardFields();
   syncFieldMgrNav();
-  if (localStorage.getItem(LS_SESSION_KEY) === "admin" || localStorage.getItem(LS_SESSION_KEY) === "superadmin") {
+  if (sessionRole()) {
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
     const hm = (location.hash || "").match(/^#(\d+)$/);
