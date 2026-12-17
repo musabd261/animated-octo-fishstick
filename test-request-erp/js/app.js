@@ -10,6 +10,16 @@ let levisProtos = (function () {
 })();
 function saveLevisProtos() { try { localStorage.setItem(LS_LEVISEDIT_KEY, JSON.stringify(levisProtos)); return true; } catch (e) { return false; } }
 function levisProtoNames() { return levisProtos.map(function (p) { return p.name; }); }
+
+const LS_GSTAREDIT_KEY = "tre_gstarproto_v1";
+let gstarProtos = (function () {
+  try {
+    const raw = localStorage.getItem(LS_GSTAREDIT_KEY);
+    if (raw) { const a = JSON.parse(raw); if (Array.isArray(a) && a.length) return a; }
+  } catch (e) {}
+  return (typeof GSTAR_PROTOCOLS !== "undefined") ? JSON.parse(JSON.stringify(GSTAR_PROTOCOLS)) : [];
+})();
+function saveGstarProtos() { try { localStorage.setItem(LS_GSTAREDIT_KEY, JSON.stringify(gstarProtos)); return true; } catch (e) { return false; } }
 function peSet(el) {
   const d = state.protoEdit;
   if (!d) return;
@@ -1267,16 +1277,17 @@ function viewProtocols() {
   const sel = state.moduleFilter.protocols || (levisProtos[0] ? levisProtos[0].name : "");
   const mproto = manualProtos.filter(function (p) { return p.name === sel; })[0];
   const lproto = levisProtos.filter(function (p) { return p.name === sel; })[0];
-  const gproto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0];
-  const proto = gproto || lproto || levisProtos[0] || GSTAR_PROTOCOLS[0];
+  const gproto = gstarProtos.filter(function (p) { return p.name === sel; })[0];
+  const proto = gproto || lproto || levisProtos[0] || gstarProtos[0] || GSTAR_PROTOCOLS[0];
   const isLevis = !mproto && !!lproto && proto === lproto;
-  if (isLevis && state.protoEdit && state.protoEdit.id === proto.id) return viewProtoEdit(proto);
+  const isGstar = !mproto && !isLevis && !!gproto && proto === gproto;
+  if ((isLevis || isGstar) && state.protoEdit && state.protoEdit.id === proto.id && ((isLevis && state.protoEdit.src === "levis") || (isGstar && state.protoEdit.src === "gstar"))) return viewProtoEdit(proto);
   const lTabs = levisProtos.map(function (p) {
     const active = !mproto && p === lproto;
     return '<button class="proto-tab proto-tab-levis' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
       '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.replace(/^[\dA-Z]+\s*/, "")) + "</button>";
   });
-  const gTabs = GSTAR_PROTOCOLS.map(function (p) {
+  const gTabs = gstarProtos.map(function (p) {
     const active = !mproto && !isLevis && p === proto;
     return '<button class="proto-tab' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
       '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.split(" - ")[0].replace(/^[\d.]+\s*/, "")) + "</button>";
@@ -1315,15 +1326,18 @@ function viewProtocols() {
   return '<div class="page-head"><div><div class="page-title">' + (isLevis ? "Levi&#39;s Protocols" : "G-Star Protocols") + "</div>" +
     '<div class="page-sub">' + esc(proto.name) + " (" + esc(proto.standard) + ") &middot; " + esc(proto.source) + "</div></div>" +
     '<div class="toolbar">' +
-    (isLevis ? '<button class="btn btn-primary" data-action="proto-edit" data-id="' + esc(proto.id) + '">&#9998; Edit Protocol</button> ' : "") +
+    ((isLevis || isGstar) ? '<button class="btn btn-primary" data-action="proto-edit" data-id="' + esc(proto.id) + '">&#9998; Edit Protocol</button> ' : "") +
     '<button class="btn btn-outline" data-action="mp-goto-upload">&#11014; Upload Manual Protocol</button>' +
-    (isLevis && hasLevisEdits() ? '<button class="btn btn-outline" data-action="proto-reset" data-id="' + esc(proto.id) + '">&#8635; Reset to Default</button>' : "") +
+    ((isLevis && hasLevisEdits()) || (isGstar && hasGstarEdits()) ? '<button class="btn btn-outline" data-action="proto-reset" data-id="' + esc(proto.id) + '">&#8635; Reset to Default</button>' : "") +
     '</div></div>' +
     '<div class="proto-tabs">' + tabs + "</div>" + secs;
 }
 
 function hasLevisEdits() {
   try { return !!localStorage.getItem(LS_LEVISEDIT_KEY); } catch (e) { return false; }
+}
+function hasGstarEdits() {
+  try { return !!localStorage.getItem(LS_GSTAREDIT_KEY); } catch (e) { return false; }
 }
 
 function viewProtoEdit(proto) {
@@ -2126,17 +2140,24 @@ document.addEventListener("click", function (ev) {
     case "proto-edit": {
       const epid = t.getAttribute("data-id");
       const ep = levisProtos.filter(function (p) { return p.id === epid; })[0];
-      if (!ep) { toast("Protocol not found", "error"); break; }
-      state.protoEdit = { id: ep.id, name: ep.name, draft: JSON.parse(JSON.stringify(ep)) };
-      render();
+      let esrc = "levis";
+      if (!ep) { const eg = gstarProtos.filter(function (p) { return p.id === epid; })[0]; if (eg) { state.protoEdit = { id: eg.id, name: eg.name, src: "gstar", draft: JSON.parse(JSON.stringify(eg)) }; render(); break; } }
+      else { state.protoEdit = { id: ep.id, name: ep.name, src: esrc, draft: JSON.parse(JSON.stringify(ep)) }; render(); break; }
+      toast("Protocol not found", "error");
       break;
     }
     case "pe-save": {
       const d = state.protoEdit;
       if (!d) break;
-      const idx = levisProtos.findIndex(function (p) { return p.id === d.id; });
-      if (idx !== -1) levisProtos[idx] = d.draft;
-      if (!saveLevisProtos()) { toast("Storage full - changes could not be saved", "error"); break; }
+      if (d.src === "gstar") {
+        const gidx = gstarProtos.findIndex(function (p) { return p.id === d.id; });
+        if (gidx !== -1) gstarProtos[gidx] = d.draft;
+        if (!saveGstarProtos()) { toast("Storage full - changes could not be saved", "error"); break; }
+      } else {
+        const idx = levisProtos.findIndex(function (p) { return p.id === d.id; });
+        if (idx !== -1) levisProtos[idx] = d.draft;
+        if (!saveLevisProtos()) { toast("Storage full - changes could not be saved", "error"); break; }
+      }
       state.protoEdit = null;
       toast("Protocol changes saved", "success");
       render();
@@ -2174,12 +2195,18 @@ document.addEventListener("click", function (ev) {
     }
     case "proto-reset": {
       const rid = t.getAttribute("data-id");
-      confirmModal("Reset Protocol", "Reset this protocol to the original extracted data? Your edits to this protocol will be lost.", "RESET", function () {
-        const base = (typeof LEVIS_PROTOCOLS !== "undefined") ? LEVIS_PROTOCOLS.filter(function (p) { return p.id === rid; })[0] : null;
-        if (base) {
+      confirmModal("Reset Protocol", "Reset this protocol to the original data? Your edits to this protocol will be lost.", "RESET", function () {
+        const lbase = (typeof LEVIS_PROTOCOLS !== "undefined") ? LEVIS_PROTOCOLS.filter(function (p) { return p.id === rid; })[0] : null;
+        const gbase = GSTAR_PROTOCOLS.filter(function (p) { return p.id === rid; })[0];
+        if (lbase) {
           const idx = levisProtos.findIndex(function (p) { return p.id === rid; });
-          if (idx !== -1) levisProtos[idx] = JSON.parse(JSON.stringify(base));
+          if (idx !== -1) levisProtos[idx] = JSON.parse(JSON.stringify(lbase));
           saveLevisProtos();
+          toast("Protocol reset to default", "success");
+        } else if (gbase) {
+          const gidx = gstarProtos.findIndex(function (p) { return p.id === rid; });
+          if (gidx !== -1) gstarProtos[gidx] = JSON.parse(JSON.stringify(gbase));
+          saveGstarProtos();
           toast("Protocol reset to default", "success");
         }
         render();
