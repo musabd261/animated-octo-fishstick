@@ -1057,10 +1057,11 @@ function renderModuleNav() {
       { title: "TASKS", items: ["All Tasks", "Open Tasks", "Closed Tasks"] }
     ] },
     partnerplan: { sections: [{ title: "PARTNER PLAN", items: PARTNER_PLAN_TABS }] },
-    protocols: { sections: [{ title: "G-STAR PROTOCOLS", items: GSTAR_PROTOCOL_NAMES }].concat(manualProtos.length ? [{ title: "MANUAL PROTOCOLS", items: manualProtos.map(function (p) { return p.name; }) }] : []) }
+    protocols: { sections: [{ title: "LEVI'S PROTOCOLS", items: (typeof LEVIS_PROTOCOL_NAMES !== "undefined") ? LEVIS_PROTOCOL_NAMES : [] },
+      { title: "G-STAR PROTOCOLS", items: GSTAR_PROTOCOL_NAMES }].concat(manualProtos.length ? [{ title: "MANUAL PROTOCOLS", items: manualProtos.map(function (p) { return p.name; }) }] : []) }
   };
   const cfg = cfgs[state.view];
-  const cur = state.moduleFilter[state.view] || (state.view === "protocols" ? GSTAR_PROTOCOL_NAMES[0] : "");
+  const cur = state.moduleFilter[state.view] || (state.view === "protocols" ? (typeof LEVIS_PROTOCOL_NAMES !== "undefined" ? LEVIS_PROTOCOL_NAMES[0] : GSTAR_PROTOCOL_NAMES[0]) : "");
   const item = function (label) {
     const active = cur === label;
     return '<button class="sb-item' + (active ? " active" : "") + '" data-action="module-filter" data-view="' + state.view + '" data-value="' + esc(label) + '">' + esc(label) + "</button>";
@@ -1239,11 +1240,19 @@ function viewSupplierUsers() {
 }
 
 function viewProtocols() {
-  const sel = state.moduleFilter.protocols || "";
+  const sel = state.moduleFilter.protocols || (typeof LEVIS_PROTOCOL_NAMES !== "undefined" ? LEVIS_PROTOCOL_NAMES[0] : "");
   const mproto = manualProtos.filter(function (p) { return p.name === sel; })[0];
-  const proto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0] || (mproto ? null : GSTAR_PROTOCOLS[0]);
+  const lproto = (typeof LEVIS_PROTOCOLS !== "undefined") ? LEVIS_PROTOCOLS.filter(function (p) { return p.name === sel; })[0] : null;
+  const gproto = GSTAR_PROTOCOLS.filter(function (p) { return p.name === sel; })[0];
+  const proto = gproto || lproto || (typeof LEVIS_PROTOCOLS !== "undefined" && LEVIS_PROTOCOLS[0]) || GSTAR_PROTOCOLS[0];
+  const isLevis = !mproto && proto === lproto;
+  const lTabs = (typeof LEVIS_PROTOCOLS !== "undefined" ? LEVIS_PROTOCOLS : []).map(function (p) {
+    const active = !mproto && p === lproto;
+    return '<button class="proto-tab proto-tab-levis' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
+      '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.replace(/^[\dA-Z]+\s*/, "")) + "</button>";
+  });
   const gTabs = GSTAR_PROTOCOLS.map(function (p) {
-    const active = !mproto && p === proto;
+    const active = !mproto && !isLevis && p === proto;
     return '<button class="proto-tab' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
       '<span class="proto-tab-id">' + esc(p.id) + '</span>' + esc(p.name.split(" - ")[0].replace(/^[\d.]+\s*/, "")) + "</button>";
   });
@@ -1252,7 +1261,7 @@ function viewProtocols() {
     return '<button class="proto-tab proto-tab-manual' + (active ? " active" : "") + '" data-action="module-filter" data-view="protocols" data-value="' + esc(p.name) + '">' +
       '<span class="proto-tab-id">MANUAL</span>' + esc(p.name) + "</button>";
   });
-  const tabs = gTabs.concat(mTabs).join("");
+  const tabs = lTabs.concat(gTabs).concat(mTabs).join("");
   if (mproto) {
     const isPdf = (mproto.fileType || "").indexOf("pdf") !== -1 || /\.pdf$/i.test(mproto.fileName || "");
     const viewer = isPdf
@@ -1278,7 +1287,7 @@ function viewProtocols() {
     return '<div class="card table-wrap proto-card"><div class="proto-sec">' + esc(sec.title) + "</div>" +
       '<table class="data proto-table"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table>" + note + "</div>";
   }).join("");
-  return '<div class="page-head"><div><div class="page-title">G-Star Protocols</div>' +
+  return '<div class="page-head"><div><div class="page-title">' + (isLevis ? "Levi&#39;s Protocols" : "G-Star Protocols") + "</div>" +
     '<div class="page-sub">' + esc(proto.name) + " (" + esc(proto.standard) + ") &middot; " + esc(proto.source) + "</div></div>" +
     '<div class="toolbar">' +
     '<button class="btn btn-primary" data-action="mp-goto-upload">&#11014; Upload Manual Protocol</button>' +
@@ -2038,7 +2047,7 @@ document.addEventListener("click", function (ev) {
       const pdel = manualProtos.filter(function (p) { return p.id === pid; })[0];
       manualProtos = manualProtos.filter(function (p) { return p.id !== pid; });
       saveManualProtos();
-      if (pdel && state.moduleFilter.protocols === pdel.name) state.moduleFilter.protocols = GSTAR_PROTOCOL_NAMES[0];
+      if (pdel && state.moduleFilter.protocols === pdel.name) state.moduleFilter.protocols = (typeof LEVIS_PROTOCOL_NAMES !== "undefined" ? LEVIS_PROTOCOL_NAMES[0] : GSTAR_PROTOCOL_NAMES[0]);
       toast('Protocol "' + (pdel ? pdel.name : "") + '" removed', "success");
       render();
       break;
