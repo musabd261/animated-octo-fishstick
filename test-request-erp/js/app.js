@@ -181,10 +181,17 @@ function startWizard() {
   render();
 }
 
+/* Submit lock — একবার Submit হয়ে গেলে (Draft ছাড়া যেকোনো status) request আর Edit করা যাবে না */
+function isReqLocked(req) {
+  return !!req && !!req.status && req.status !== "Draft";
+}
+
 /* Full-information edit: reopen an existing Test Request in the wizard (Settings → Test Requests) */
 function startEditWizard(id) {
   const req = state.requests.find(function (r) { return r.id === id; });
   if (!req) { toast("Request not found", "error"); render(); return; }
+  /* Submit lock: Draft ছাড়া অন্য status-এর request আর Edit করা যাবে না */
+  if (isReqLocked(req)) { toast("\u098f\u0987 Test Request Submit \u09b9\u09df\u09c7 \u0997\u09c7\u099b\u09c7 \u2014 \u098f\u0996\u09a8 \u0986\u09b0 Edit \u0995\u09b0\u09be \u09af\u09be\u09ac\u09c7 \u09a8\u09be", "error"); render(); return; }
   const d = newWizardData();
   Object.keys(d).forEach(function (k) { if (req[k] !== undefined && req[k] !== null) d[k] = req[k]; });
   d.fullTest = req.testType !== "Partial Test";
@@ -200,6 +207,8 @@ function wizardApplyEdit() {
   const d = state.wizard.data;
   const req = state.requests.find(function (r) { return r.id === state.editId; });
   if (!req) { state.wizard = null; state.editId = null; state.view = "list"; render(); return; }
+  /* defense: Submit হয়ে গেছে request আর সেভ হবে না */
+  if (isReqLocked(req)) { toast("এই Test Request Submit হয়ে গেছে — এখন আর Edit করা যাবে না", "error"); state.wizard = null; state.editId = null; state.view = "list"; render(); return; }
   const upd = buildRequestFromWizard(d, req.status);
   ["id", "status", "conclusion", "validUntil", "createdAt", "history", "testSel", "testSelSaved", "testSelSavedAt",
    "testSetupComp", "results", "attachments", "resultData", "labResults"].forEach(function (k) { upd[k] = req[k]; });
@@ -1327,12 +1336,14 @@ function viewReqMgmt() {
       "<td>" + esc(r.category) + "</td>" +
       '<td class="td-muted">' + esc(r.createdAt || "-") + "</td>" +
       '<td style="white-space:nowrap">' +
-      '<button class="btn btn-outline btn-sm" data-action="reqmgmt-edit" data-id="' + r.id + '">&#9998; Edit</button> ' +
+      (isReqLocked(r)
+        ? '<span title="এই request Submit হয়ে গেছে — Edit করা যাবে না" style="color:var(--gray);font-size:12px;font-weight:600">&#128274; Locked</span> '
+        : '<button class="btn btn-outline btn-sm" data-action="reqmgmt-edit" data-id="' + r.id + '">&#9998; Edit</button> ') +
       '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="reqmgmt-del" data-id="' + r.id + '">&#128465; Delete</button></td>' +
       "</tr>";
   }).join("");
   return '<div class="page-head"><div><div class="page-title">Test Requests &mdash; Edit / Delete</div>' +
-    '<div class="page-sub">যেকোনো Test Request-এর সম্পূর্ণ তথ্য Edit করুন (সব ধাপ খুলবে) অথবা Delete করুন</div></div></div>' +
+    '<div class="page-sub">যেকোনো Test Request-এর সম্পূর্ণ তথ্য Edit করুন (সব ধাপ খুলবে) অথবা Delete করুন &mdash; শুধুমাত্র <b>Draft</b> Edit করা যায়; একবার Submit হলে request আর Edit করা যাবে না (&#128274; Locked)</div></div></div>' +
     '<div class="toolbar"><input id="reqMgmtSearch" placeholder="Search by ID, Supplier, Status, Division..." value="' + esc(state.reqMgmtSearch || "") + '" style="max-width:340px">' +
     '<button class="btn btn-outline" data-action="goto-settings">&#9881; Back to Settings</button></div>' +
     '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Status</th><th>Supplier</th><th>Division</th><th>Category</th><th>Created</th><th>Actions</th></tr></thead><tbody>' +
