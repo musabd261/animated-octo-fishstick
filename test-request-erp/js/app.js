@@ -583,10 +583,21 @@ function wizardSubmit() {
   render();
 }
 
+/* Settings (এবং এর সব সাব-পেজ) শুধু Super Admin ও Admin-এর জন্য */
+function isSettingsAllowed() {
+  const r = sessionRole();
+  return r === "superadmin" || r === "admin";
+}
+
 function render() {
   const main = document.getElementById("main");
   syncFieldMgrNav();
   syncUserMenu();
+  /* Settings permission gate — Manager / User / Lab Technician can never open it */
+  if (!isSettingsAllowed() && (state.view === "settings" || state.view === "fieldmgr" || state.view === "lists" || state.view === "reqmgmt")) {
+    state.view = "dashboard";
+    toast("⚙ Settings শুধু Super Admin এবং Admin এর জন্য প্রযোজ্য", "error");
+  }
   if (state.view === "list") main.innerHTML = viewList();
   else if (state.view === "new") main.innerHTML = viewWizard();
   else if (state.view === "detail") main.innerHTML = viewDetail();
@@ -615,6 +626,7 @@ function render() {
   else main.innerHTML = viewDashboard();
   if (state.view === "new") postProcessWizardFields();
   syncDivisionMenu();
+  syncSettingsAccess();
   renderRail();
   renderModuleNav();
   if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
@@ -633,6 +645,15 @@ function render() {
     pSel.value = state.program;
     if (pSel.value !== state.program) pSel.value = PROGRAMS[0];
   }
+}
+
+/* hide every Settings entry (topbar dropdown + icon rail) for non-Admin roles */
+function syncSettingsAccess() {
+  const ok = isSettingsAllowed();
+  const drop = document.getElementById("settingsDrop");
+  if (drop) drop.style.display = ok ? "" : "none";
+  const rail = document.getElementById("settingsRailBtn");
+  if (rail) rail.style.display = ok ? "" : "none";
 }
 
 function renderRail() {
@@ -2419,7 +2440,9 @@ document.addEventListener("click", function (ev) {
     case "goto-import": toast("Schedule Import - upload a spreadsheet of requests (demo)", ""); break;
     case "toggle-sidebar": state.sidebarOpen = !state.sidebarOpen; render(); break;
     case "goto-dashboard": state.view = "dashboard"; render(); break;
-    case "goto-settings": state.view = "settings"; render(); break;
+    case "goto-settings":
+      if (!isSettingsAllowed()) { toast("⚙ Settings শুধু Super Admin এবং Admin এর জন্য প্রযোজ্য", "error"); break; }
+      state.view = "settings"; render(); break;
     case "goto-list": state.view = "list"; state.specialFilter = null; render(); break;
     case "goto-lab": state.view = "lab"; render(); break;
     case "goto-reports": state.view = "reports"; render(); break;
