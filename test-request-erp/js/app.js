@@ -3210,27 +3210,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "pkg-open": openPkgModal(); break;
-    case "pkg-field": {
-      const m = state.pkgModal;
-      if (!m) break;
-      const f = t.getAttribute("data-f");
-      m[f] = t.value;
-      if (f === "plan") { m.spec = ""; m.type = ""; m.category = ""; m.weight = ""; }
-      if (f === "spec") { m.type = ""; m.category = ""; m.weight = ""; }
-      if (f === "type") { m.category = ""; m.weight = ""; }
-      if (f === "category") { m.weight = ""; }
-      renderPkgModal();
-      break;
-    }
-    case "pkg-finish": {
-      const m2 = state.pkgModal;
-      if (!m2) break;
-      const v = t.getAttribute("data-v");
-      /* "select one" — আগেরটা uncheck হবে */
-      m2.finish = t.checked ? v : "";
-      renderPkgModal();
-      break;
-    }
+    /* pkg-field / pkg-finish — change event-এ হ্যান্ডল হয় (click-এ re-render করলে native dropdown বন্ধ হয়ে যায়) */
     case "pkg-select": pkgSelectAnd(false); break;
     case "pkg-select-another": pkgSelectAnd(true); break;
     case "pkg-clear": {
