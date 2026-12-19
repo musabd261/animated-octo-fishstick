@@ -349,6 +349,23 @@ function postProcessWizardFields() {
     if (!lab) return;
     if (fieldHidden(sec, lab.textContent)) el.parentNode.removeChild(el);
   });
+  /* every standard box gets a small ✕ — click to delete (hide) the box from this form.
+     Custom boxes (cf_) keep their own permanent Delete Box button. */
+  Array.prototype.forEach.call(main.querySelectorAll(".field"), function (el) {
+    const lab = el.querySelector("label");
+    if (!lab || el.querySelector(".fm-x")) return;
+    const ctl = el.querySelector("[data-bind]");
+    if (ctl && (ctl.getAttribute("data-bind") || "").indexOf("cf_") === 0) return;
+    const x = document.createElement("button");
+    x.className = "fm-x";
+    x.type = "button";
+    x.title = "Delete this box";
+    x.setAttribute("data-action", "fm-hide-field");
+    x.setAttribute("data-sec", sec);
+    x.setAttribute("data-label", lab.textContent.trim());
+    x.innerHTML = "&#10005;";
+    el.appendChild(x);
+  });
   const customs = fieldCfg.custom[sec] || [];
   if (customs.length) {
     let grid = null;
@@ -668,7 +685,8 @@ function wizardCustomBoxes(step) {
   return '<div class="section-block" style="border-style:dashed"><div class="section-title">Additional Information (Custom Boxes)</div>' +
     '<div class="section-desc">নতুন Box যোগ করুন (+ Add Box), তথ্য লিখুন, বা Box ডিলিট করুন — সব তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে।</div>' +
     '<div class="cbox-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">' + rows + "</div>" +
-    '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="wizard-addbox" data-step="' + step + '">&#10133; Add Box</button></div></div>';
+    '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="wizard-addbox" data-step="' + step + '">&#10133; Add Box</button> ' +
+    '<button class="btn btn-outline btn-sm" data-action="fm-restore-step" data-sec="w' + step + '">&#9851; Restore Deleted Boxes</button></div></div>';
 }
 
 function viewWizard() {
@@ -685,8 +703,9 @@ function viewWizard() {
   };
   const dropdown = function (key, opts) {
     const cur = d[key];
+    /* the first option clears the value (information delete) when a value is set */
     return '<select data-bind="' + key + '">' +
-      (cur ? "" : '<option value="" disabled selected>— Select —</option>') +
+      '<option value=""' + (cur ? "" : " disabled selected") + ">— Select —</option>" +
       sel(opts, cur) + "</select>";
   };
 
@@ -2716,6 +2735,25 @@ document.addEventListener("click", function (ev) {
         state.wizard.boxes.push({ id: "b" + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10), label: nbLabel.trim(), step: Number(t.getAttribute("data-step")) || 0 });
         toast("Box added: " + nbLabel.trim(), "success");
       }
+      render();
+      break;
+    }
+    case "fm-hide-field": {
+      const hxSec = t.getAttribute("data-sec");
+      const hxLabel = t.getAttribute("data-label");
+      confirmModal("Delete Box?", '"' + hxLabel + '" box will be removed from this form. You can restore it anytime with \u267b Restore Deleted Boxes or from Access Panel \u2192 Field Manager.', "Delete Box", function () {
+        fieldCfg.hidden[hxSec] = fieldCfg.hidden[hxSec] || {};
+        fieldCfg.hidden[hxSec][normLb(hxLabel)] = 1;
+        saveFieldCfg();
+        toast("Box deleted: " + hxLabel, "success");
+        render();
+      });
+      break;
+    }
+    case "fm-restore-step": {
+      const rsSec = t.getAttribute("data-sec");
+      if (fieldCfg.hidden[rsSec]) { delete fieldCfg.hidden[rsSec]; saveFieldCfg(); }
+      toast("All deleted boxes restored on this step", "success");
       render();
       break;
     }
