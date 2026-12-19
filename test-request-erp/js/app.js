@@ -477,9 +477,14 @@ function wizardSubmit() {
   state.requests.unshift(req);
   saveRequests();
   toast("Test Request #" + req.id + " submitted to laboratory", "success");
+  /* Final step complete — TRF PDF downloads automatically */
+  try {
+    if (downloadBlob(buildTrfPdf(req), "TRF_" + req.id + ".pdf")) toast("TRF PDF downloaded (all steps complete).", "success");
+  } catch (e) {}
   state.wizard = null;
   state.view = "detail";
   state.detailId = req.id;
+  state.detailTab = "APPLICANT CONTACT";
   render();
 }
 
@@ -858,13 +863,13 @@ function viewDetail() {
   if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
 
   actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
-  const tabs = ["CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST SELECTION", "RESULTS", "REPORTS"];
+  const tabs = ["APPLICANT CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST RESULT ENTRY", "REPORTED"];
   const selTests = r.testSel || [];
   const selSaved = !!r.testSelSaved;
   const started = ["Started Testing", "Completed", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
   const stageStep = r.resultsSavedAt ? 4 : selSaved ? 3 : started ? 2 : r.status === "Received By Lab" ? 1 : 0;
   const stageFlow = (function () {
-    const stages = ["Lab Received", "Started Testing", "Test Selection", "Test Result Entry"];
+    const stages = ["Lab Received", "Test Setup", "Test Result Entry", "Reported"];
     return '<div class="stage-flow">' + stages.map(function (s, i) {
       const cls = i < stageStep ? " done" : i === stageStep && stageStep < 4 ? " current" : "";
       return '<div class="stage-step' + cls + '"><span class="stage-dot">' + (i < stageStep ? "&#10003;" : i + 1) + '</span><span>' + s + "</span></div>";
@@ -875,7 +880,7 @@ function viewDetail() {
   const selTableRows = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).map(function (g) {
     return "<tr><td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
   }).join("");
-  if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "REQUEST";
+  if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "APPLICANT CONTACT";
   const files = (r.packages || []).concat(r.documents || []).map(function (f) {
     return '<div class="doc-row"><div><div class="doc-name">' + esc(f.name) + '</div><div class="doc-meta">' + esc(f.size) + "</div></div></div>";
   }).join("");
@@ -916,12 +921,12 @@ function viewDetail() {
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
         (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
         '<div class="drop-menu" id="testsetupCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div>" +
-        (started
-          ? '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>'
-          : '<span class="doc-meta" style="color:var(--red)">&#128274; Selection opens after Started Testing</span>') +
+        (!started ? '<span class="doc-meta" style="color:var(--red)">&#128274; Selection opens after Started Testing</span>' : "") +
         (selSaved ? '<span class="doc-meta" style="color:var(--green)">&#10003; Saved</span>' : "") + "</div></div>" +
-        '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
-        rows + "</tbody></table></div></div>" +
+        (!started
+          ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
+            rows + "</tbody></table></div>"
+          : "") + "</div>" +
         '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
         item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
         item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
@@ -996,7 +1001,7 @@ function viewDetail() {
         item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
         "</div>" +
         (r.status === "Completed"
-          ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTS tab for attachments.</div>'
+          ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTED tab for attachments.</div>'
           : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
         "</div>" +
         (selSaved && selTests.length
@@ -1010,7 +1015,7 @@ function viewDetail() {
             '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>"
           : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
-            '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SELECTION tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>") +
+            '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SETUP tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>") +
         '<div class="section-block"><div class="section-title">History</div>' +
         ((r.history || []).map(function (h) {
           return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
@@ -1023,7 +1028,7 @@ function viewDetail() {
       '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div>" +
       (selSaved && selTests.length
         ? '<div class="doc-meta" style="margin-top:8px">&#128196; Report will cover only the <b>' + selTests.length + "</b> saved test group(s) &middot; " + selParams + " parameters.</div></div>"
-        : '<div class="doc-meta" style="margin-top:8px;color:var(--red)">&#9888; No saved test selection &mdash; open the TEST SELECTION tab and save before testing.</div></div>')
+        : '<div class="doc-meta" style="margin-top:8px;color:var(--red)">&#9888; No saved test selection &mdash; open the TEST SETUP tab and save before testing.</div></div>')
   };
   const tabBar = '<div class="detail-tabs">' + tabs.map(function (t) {
     return '<button class="dtab' + (state.detailTab === t ? " active" : "") + '" data-action="detail-tab" data-value="' + t + '">' + t + "</button>";
@@ -1033,7 +1038,12 @@ function viewDetail() {
     '<div class="page-sub">Division: <b>' + esc(r.division) + "</b> &middot; Program: <b>" + esc(r.program) + "</b> &middot; Created: " + esc(r.createdAt) + "</div>" +
     timeline(r.status) + "</div>" +
     '<div class="toolbar">' + actions.join("") + "</div></div>" +
-    tabBar + sections[state.detailTab];
+    tabBar + (function () {
+    const key = { "APPLICANT CONTACT": "CONTACT", "REQUEST": "REQUEST", "SAMPLE": "SAMPLE", "TEST SETUP": "TEST SETUP", "TEST RESULT ENTRY": "RESULTS", "REPORTED": "REPORTS" }[state.detailTab];
+    let html = sections[key] || "";
+    if (state.detailTab === "TEST SETUP") html += sections["TEST SELECTION"] || "";
+    return html;
+  })();
 
 }
 
