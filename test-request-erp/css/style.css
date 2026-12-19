@@ -318,3 +318,7 @@ table.data tbody tr:hover{background:#f8fafc}
 .list-tools{display:flex;align-items:center;gap:10px;margin:0 0 10px}
 .ls-label{font-size:13px;color:var(--gray);white-space:nowrap}
 .preset-select{padding:7px 10px;border:1px solid var(--gray-light);border-radius:6px;font-size:13px;background:#fff;color:var(--text)}
+
+/* --- Settings Edit & Delete hub cards --- */
+.editcard{border:1px solid var(--gray-light);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.editcard .btn{margin-top:auto}

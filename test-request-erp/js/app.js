@@ -419,6 +419,20 @@ function viewSettings() {
   const accRow = function (k, v) { return "<tr><td>" + esc(k) + "</td><td><b>" + esc(v) + "</b></td></tr>"; };
   return '<div class="page-head"><div><div class="page-title">&#9881; Settings</div>' +
     '<div class="page-sub">Account, access level and application information.</div></div></div>' +
+    /* Edit & Delete hub — everything editable/deletable lives here, on top of Settings */
+    '<div class="section-block" style="border-color:var(--blue);border-width:2px"><div class="section-title">&#9998; Edit &amp; &#10005; Delete &mdash; প্রয়োজন হলে এখান থেকে করুন</div>' +
+    '<div class="doc-meta" style="margin-bottom:10px">Edit বা Delete করার প্রয়োজন হলে নিচের বাটন থেকে করুন — এই তিনটি জায়গাই Settings-এর ভিতরে:' +
+    (isSuperAdmin() ? "" : " (Box/Dropdown Edit শুধু <b>Super Admin / Owner</b> দেখবে)") + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">' +
+    '<div class="editcard"><b>&#128221; Test Requests</b><div class="doc-meta">যেকোনো Test Request-এর ফুল information Edit বা পুরো Request Delete</div>' +
+    '<button class="btn btn-primary btn-sm" data-action="goto-reqmgmt">Edit / Delete Requests</button></div>' +
+    (isSuperAdmin()
+      ? '<div class="editcard"><b>&#128230; Field Boxes (Form)</b><div class="doc-meta">Box Rename (✏), Delete (✕), Add, Restore — New Request form ও Report-এর সব box</div>' +
+        '<button class="btn btn-primary btn-sm" data-action="goto-fieldmgr">Edit / Delete Boxes</button></div>' +
+        '<div class="editcard"><b>&#128203; Dropdown Lists</b><div class="doc-meta">Division, Supplier, Lab ইত্যাদি dropdown-এর option Edit / Delete / Add</div>' +
+        '<button class="btn btn-primary btn-sm" data-action="goto-lists">Edit / Delete Options</button></div>'
+      : '<div class="editcard"><b>&#128274; Field Boxes &amp; Dropdown Lists</b><div class="doc-meta">Box ও Dropdown option Edit/Delete শুধু Super Admin / Owner করতে পারবে</div></div>') +
+    '</div></div>' +
     '<div class="section-block"><div class="section-title">&#128100; Account &amp; Access</div>' +
     '<div class="table-wrap"><table class="data"><tbody>' +
     accRow("Name", u.name) + accRow("Username", u.username) + accRow("Role", rmeta.name) +
