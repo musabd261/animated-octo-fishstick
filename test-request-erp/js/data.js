@@ -1,7 +1,7 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.19.0";
+const APP_VERSION = "1.20.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -11,9 +11,9 @@ const LS_FIELD_KEY = "tre_fieldcfg_v1";
 let fieldCfg = (function () {
   try {
     const raw = localStorage.getItem(LS_FIELD_KEY);
-    if (raw) { const c = JSON.parse(raw); return { hidden: c.hidden || {}, custom: c.custom || {}, known: c.known || {} }; }
+    if (raw) { const c = JSON.parse(raw); return { hidden: c.hidden || {}, custom: c.custom || {}, known: c.known || {}, renamed: c.renamed || {} }; }
   } catch (e) {}
-  return { hidden: {}, custom: {}, known: {} };
+  return { hidden: {}, custom: {}, known: {}, renamed: {} };
 })();
 function saveFieldCfg() { try { localStorage.setItem(LS_FIELD_KEY, JSON.stringify(fieldCfg)); } catch (e) {} }
 function normLb(s) { return (s || "").replace(/\s+/g, " ").replace(/\s*\*+\s*$/, "").trim(); }
@@ -44,6 +44,53 @@ const FABRIC_TYPES = ["100% Cotton", "Cotton/Spandex 98/2", "Cotton/Poly 60/40",
 const ASSIGN_TO = ["admin (You)", "S. Rahman - Coordinator", "P. Chowdhury - Coordinator", "M. Fernandes - Lab Liaison"];
 const REPORT_CATEGORIES = ["Annual Requirement", "Seasonal - SS", "Seasonal - FW", "Ad-hoc / Project"];
 const SUB_BRANDS = ["Levi's Mainline", "Made & Crafted", "Levi's Vintage Clothing", "-"];
+
+/* ===== Editable Dropdown Lists (Settings → Dropdown Lists) =====
+   Options can be added/renamed/deleted from the Settings page; changes are stored
+   in localStorage and spliced into these arrays in place, so every dropdown in the
+   app (wizard, filters, PDFs) reflects them immediately. */
+const LS_LISTS_KEY = "tre_lists_v1";
+const LIST_DEFS = {
+  DIVISIONS: { arr: DIVISIONS, title: "Division" },
+  PROGRAMS: { arr: PROGRAMS, title: "Program" },
+  SUPPLIERS: { arr: SUPPLIERS, title: "Supplier" },
+  LABS: { arr: LABS, title: "Testing Lab" },
+  LAB_SITES: { arr: LAB_SITES, title: "Lab Site" },
+  SERVICE_LEVELS: { arr: SERVICE_LEVELS, title: "Service Level" },
+  TEST_PLANS: { arr: TEST_PLANS, title: "Test Plan" },
+  SPECIFICATIONS: { arr: SPECIFICATIONS, title: "Specification" },
+  CATEGORIES: { arr: CATEGORIES, title: "Category" },
+  MARKETS: { arr: MARKETS, title: "Market" },
+  TEST_TYPES: { arr: TEST_TYPES, title: "Test Type" },
+  TEST_NATURES: { arr: TEST_NATURES, title: "Test Nature" },
+  CONSUMER_GROUPS: { arr: CONSUMER_GROUPS, title: "Consumer Group" },
+  FABRIC_TYPES: { arr: FABRIC_TYPES, title: "Fabric Type" },
+  ASSIGN_TO: { arr: ASSIGN_TO, title: "Assignee" },
+  REPORT_CATEGORIES: { arr: REPORT_CATEGORIES, title: "Report Category" },
+  SUB_BRANDS: { arr: SUB_BRANDS, title: "Sub-Brand" }
+};
+const LIST_DEFAULTS = {};
+Object.keys(LIST_DEFS).forEach(function (k) { LIST_DEFAULTS[k] = LIST_DEFS[k].arr.slice(); });
+function saveLists() {
+  try {
+    const o = {};
+    Object.keys(LIST_DEFS).forEach(function (k) { o[k] = LIST_DEFS[k].arr.slice(); });
+    localStorage.setItem(LS_LISTS_KEY, JSON.stringify(o));
+  } catch (e) {}
+}
+(function loadLists() {
+  try {
+    const raw = localStorage.getItem(LS_LISTS_KEY);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    Object.keys(LIST_DEFS).forEach(function (k) {
+      if (Array.isArray(o[k]) && o[k].length) {
+        const arr = LIST_DEFS[k].arr;
+        arr.splice.apply(arr, [0, arr.length].concat(o[k]));
+      }
+    });
+  } catch (e) {}
+})();
 
 const STATUS_META = {
   "Draft":               { cls: "chip-draft",      step: 0 },
