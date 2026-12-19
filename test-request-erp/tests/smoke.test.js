@@ -38,7 +38,7 @@ state.moduleFilter.protocols = GSTAR_PROTOCOL_NAMES[0];
 
 const list = viewList();
 assert(list.includes("#112573"), "list should show request #112573");
-assert(list.includes("Test Plan"), "list should have Test Plan column");
+assert(list.includes("TEST PLAN"), "list should have TEST PLAN column");
 
 startWizard();
 state.wizard.data.supplier = SUPPLIERS[0];

@@ -606,7 +606,19 @@ function render() {
   if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
   document.getElementById("divisionCurrent").textContent = state.division;
   document.getElementById("programCurrent").textContent = state.program;
-  document.getElementById("sbDivision").textContent = state.division;
+  /* Reference layout: sidebar Division + Program are dropdown filters (list view) */
+  const dSel = document.getElementById("divSelect");
+  if (dSel) {
+    dSel.innerHTML = DIVISIONS.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join("");
+    dSel.value = state.division;
+    if (dSel.value !== state.division) dSel.value = DIVISIONS[0];
+  }
+  const pSel = document.getElementById("progSelect");
+  if (pSel) {
+    pSel.innerHTML = PROGRAMS.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join("");
+    pSel.value = state.program;
+    if (pSel.value !== state.program) pSel.value = PROGRAMS[0];
+  }
 }
 
 function renderRail() {
@@ -630,14 +642,16 @@ function conclusionHtml(c) {
   return '<span class="conclusion-na">-</span>';
 }
 
+/* Reference layout: STATUS filters are checkboxes in the sidebar */
 function renderSidebarStatus() {
   const nav = document.getElementById("statusNav");
+  if (!nav) return;
   const base = state.requests.filter(function (r) { return r.division === state.division; });
   nav.innerHTML = STATUS_FILTERS.map(function (f) {
     const count = f === "All Test Requests" ? base.length : base.filter(function (r) { return r.status === f; }).length;
     const active = !state.specialFilter && state.filter === f;
-    return '<button class="sb-filter' + (active ? " active" : "") + '" data-action="set-filter" data-filter="' + esc(f) + '">' +
-      "<span>" + esc(f) + '</span><span class="sb-count">' + count + "</span></button>";
+    return '<label class="sb-check' + (active ? " active" : "") + '" data-action="set-filter" data-filter="' + esc(f) + '">' +
+      '<input type="checkbox"' + (active ? " checked" : "") + "><span>" + esc(f) + '</span><span class="sb-count">' + count + "</span></label>";
   }).join("");
 }
 
@@ -668,20 +682,22 @@ function kebabCell(r) {
 
 function viewList() {
   const rows = filteredRequests();
+  /* Reference layout: checkbox | # | triangle | STATUS | CONCLUSION | VALID UNTIL | TEST PLAN | SPECIFICATION | CATEGORY */
   const tableRows = rows.map(function (r) {
+    const tri = (r.issues || "").trim() !== ""
+      ? '<span class="row-warn" title="' + esc(r.issues) + '">&#9888;</span>'
+      : '<span class="row-tri">&#9656;</span>';
     return "<tr>" +
       '<td><input type="checkbox"></td>' +
-      kebabCell(r) +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
-      "<td>" + chip(r.status) + "</td>" +
+      "<td>" + tri + "</td>" +
+      "<td>" + esc(r.status) + "</td>" +
       "<td>" + conclusionHtml(r.conclusion) + "</td>" +
       '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
-      '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan) + "</span></td>" +
-      '<td><span class="cell-clip" title="' + esc(r.specification) + '">' + esc(r.specification) + "</span></td>" +
-      "<td>" + esc(r.category) + "</td>" +
-      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
-      '<td class="td-muted">' + esc(r.reportNeededBy || "-") + "</td>" +
-      '<td><button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">View</button></td>' +
+      '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan || "-") + "</span></td>" +
+      '<td><span class="cell-clip" title="' + esc(r.specification) + '">' + esc(r.specification || "-") + "</span></td>" +
+      "<td>" + esc(r.category || "-") + "</td>" +
+      kebabCell(r) +
       "</tr>";
   }).join("");
 
@@ -689,12 +705,21 @@ function viewList() {
 
   return '<div class="page-head"><div><div class="page-title">Test Requests</div>' +
     '<div class="page-sub">Division: <b>' + esc(state.division) + "</b> &middot; Program: <b>" + esc(state.program) + "</b> &middot; " + rows.length + " request(s)</div></div>" +
-    '<div class="toolbar"><input class="search-input" id="searchBox" placeholder="Search by #, supplier, category" value="' + esc(state.search) + '">' +
-    '<button class="btn btn-outline" data-action="goto-dashboard">Dashboard</button></div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="goto-new">+ NEW</button></div></div>' +
     (state.specialFilter ? '<div class="page-sub" style="margin-bottom:10px">Special filter active: <b>' + esc(state.specialFilter) + '</b> &mdash; <a href="#" data-action="clear-special">clear</a></div>' : "") +
-    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th></th><th>#</th><th>Status</th><th>Conclusion</th><th>Valid Until</th>' +
-    "<th>Test Plan</th><th>Specification</th><th>Category</th><th>Supplier</th><th>Report Due</th><th></th></tr></thead><tbody>" +
-    (rows.length ? tableRows : '<tr><td colspan="12">' + empty + "</td></tr>") + "</tbody></table></div>";
+    /* "Current Settings: My Default View" preset dropdown, like the reference */
+    '<div class="list-tools"><span class="ls-label">Current Settings:</span>' +
+    '<select id="viewPreset" class="preset-select">' +
+    (function () {
+      const preset = state.specialFilter || "default";
+      const pOpt = function (v, label) { return '<option value="' + v + '"' + (preset === v ? " selected" : "") + ">" + label + "</option>"; };
+      return pOpt("default", "My Default View") + pOpt("dueWeek", "Due This Week") + pOpt("overdue", "Overdue") + pOpt("issues", "Has Issues");
+    })() +
+    "</select>" +
+    '<input class="search-input" id="searchBox" placeholder="Search by #, supplier, category" value="' + esc(state.search) + '"></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th></th><th>STATUS</th><th>CONCLUSION</th><th>VALID UNTIL</th>' +
+    "<th>TEST PLAN</th><th>SPECIFICATION</th><th>CATEGORY</th><th></th></tr></thead><tbody>" +
+    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
 /* Custom information boxes inside the wizard: Add Box / Delete Box + add/delete information.
@@ -2978,6 +3003,16 @@ document.addEventListener("input", function (ev) {
 });
 
 document.addEventListener("change", function (ev) {
+  /* Reference layout: sidebar Division/Program dropdowns + "My Default View" preset */
+  if (ev.target.id === "divSelect") { setDivision(ev.target.value); return; }
+  if (ev.target.id === "progSelect") { state.program = ev.target.value; render(); return; }
+  if (ev.target.id === "viewPreset") {
+    const pv = ev.target.value;
+    if (pv === "default") { state.specialFilter = null; state.filter = "All Test Requests"; }
+    else { state.specialFilter = pv; state.filter = "All Test Requests"; }
+    render();
+    return;
+  }
   if (ev.target.matches && ev.target.matches('#main input[type="checkbox"][data-invoice]')) {
     state.invoiceSel[ev.target.getAttribute("data-invoice")] = ev.target.checked;
     const n = Object.keys(state.invoiceSel).filter(function (k) { return state.invoiceSel[k]; }).length;
