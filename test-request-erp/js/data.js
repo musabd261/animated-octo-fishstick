@@ -1,7 +1,7 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.16.0";
+const APP_VERSION = "1.17.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -148,6 +148,8 @@ let state = {
   requests: [],
   nextId: 112574,
   wizard: null,
+  editId: null,
+  reqMgmtSearch: "",
   detailId: null,
   moduleFilter: { surveys: "All", shareddocs: "All Shared Documents", products: "All", inventory: "Inventory Lists", testpkg: "Test Package", notifications: "All", partnerplan: "Partner Plan Overview", protocols: null },
   invoiceSel: {},

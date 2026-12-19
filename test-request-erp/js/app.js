@@ -91,11 +91,8 @@ function filteredRequests() {
   return rows.sort(function (a, b) { return b.id - a.id; });
 }
 
-function startWizard() {
-  state.wizard = {
-    step: 0,
-    tab: "REQUEST",
-    data: {
+function newWizardData() {
+  return {
       division: state.division,
       program: state.program,
       supplier: "",
@@ -174,10 +171,47 @@ function startWizard() {
       certificates: [],
       packages: [],
       documents: []
-    },
-    errors: {}
   };
+}
+
+function startWizard() {
+  state.wizard = { step: 0, tab: "REQUEST", data: newWizardData(), errors: {} };
+  state.editId = null;
   state.view = "new";
+  render();
+}
+
+/* Full-information edit: reopen an existing Test Request in the wizard (Settings → Test Requests) */
+function startEditWizard(id) {
+  const req = state.requests.find(function (r) { return r.id === id; });
+  if (!req) { toast("Request not found", "error"); render(); return; }
+  const d = newWizardData();
+  Object.keys(d).forEach(function (k) { if (req[k] !== undefined && req[k] !== null) d[k] = req[k]; });
+  d.fullTest = req.testType !== "Partial Test";
+  if (req.customData) Object.keys(req.customData).forEach(function (k) { d[k] = req.customData[k]; });
+  state.wizard = { step: 0, tab: "REQUEST", data: d, errors: {} };
+  state.editId = id;
+  state.view = "new";
+  render();
+}
+
+/* Apply wizard edits back onto the existing request, preserving id/status/history/results */
+function wizardApplyEdit() {
+  const d = state.wizard.data;
+  const req = state.requests.find(function (r) { return r.id === state.editId; });
+  if (!req) { state.wizard = null; state.editId = null; state.view = "list"; render(); return; }
+  const upd = buildRequestFromWizard(d, req.status);
+  ["id", "status", "conclusion", "validUntil", "createdAt", "history", "testSel", "testSelSaved", "testSelSavedAt",
+   "testSetupComp", "results", "attachments", "resultData", "labResults"].forEach(function (k) { upd[k] = req[k]; });
+  Object.keys(upd).forEach(function (k) { req[k] = upd[k]; });
+  (req.history = req.history || []).push({ at: new Date().toLocaleString(), action: "Full information updated (Settings \u2192 Test Requests)" });
+  saveRequests();
+  toast("Test Request #" + req.id + " updated", "success");
+  state.wizard = null;
+  state.editId = null;
+  state.view = "detail";
+  state.detailId = req.id;
+  state.detailTab = "APPLICANT CONTACT";
   render();
 }
 
@@ -372,6 +406,7 @@ function viewSettings() {
     '<button class="btn btn-outline" data-action="goto-docs">&#128193; Documents</button>' +
     '<button class="btn btn-outline" data-action="goto-protocols">&#128213; Protocols</button>' +
     '<button class="btn btn-outline" data-action="goto-testpkg">&#128230; Test Package Search</button>' +
+    '<button class="btn btn-outline" data-action="goto-reqmgmt">&#128221; Test Requests (Edit / Delete)</button>' +
     '<button class="btn btn-outline" data-action="goto-supplierusers">&#129485; Supplier Users</button>' +
     '<button class="btn btn-outline" data-action="goto-products">&#128085; Products/Materials</button>' +
     '<button class="btn btn-outline" data-action="goto-orders">&#129534; Orders</button>' +
@@ -461,6 +496,7 @@ function viewFieldMgr() {
 }
 
 function wizardSaveDraft() {
+  if (state.editId) { wizardApplyEdit(); return; }
   const req = buildRequestFromWizard(state.wizard.data, "Draft");
   state.requests.unshift(req);
   saveRequests();
@@ -473,6 +509,7 @@ function wizardSaveDraft() {
 
 function wizardSubmit() {
   if (!wizardValidate(state.wizard.step)) { render(); return; }
+  if (state.editId) { wizardApplyEdit(); return; }
   const req = buildRequestFromWizard(state.wizard.data, "Submitted By Requester");
   state.requests.unshift(req);
   saveRequests();
@@ -514,6 +551,7 @@ function render() {
   else if (state.view === "partnerplan") main.innerHTML = viewPartnerPlan();
   else if (state.view === "protocols") main.innerHTML = viewProtocols();
   else if (state.view === "fieldmgr") main.innerHTML = viewFieldMgr();
+  else if (state.view === "reqmgmt") main.innerHTML = viewReqMgmt();
   else if (state.view === "settings") main.innerHTML = viewSettings();
   else main.innerHTML = viewDashboard();
   if (state.view === "new") postProcessWizardFields();
@@ -686,8 +724,8 @@ function viewWizard() {
         "</div></div>";
     }
     foot = '<div class="left"><button class="btn btn-outline" data-action="wizard-cancel">CANCEL</button></div>' +
-      '<div class="right"><button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>' +
-      '<button class="btn btn-outline" data-action="wizard-from-product">CREATE FROM PRODUCT/MATERIAL</button>' +
+      '<div class="right">' + (state.editId ? "" : '<button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>' +
+      '<button class="btn btn-outline" data-action="wizard-from-product">CREATE FROM PRODUCT/MATERIAL</button>') +
       '<button class="btn btn-primary" data-action="wizard-next">NEXT</button></div>';
   } else {
     if (step === 1) {
@@ -826,9 +864,9 @@ function viewWizard() {
 
     const isLast = step === WIZARD_STEPS.length - 1;
     foot = '<div class="left"><button class="btn btn-outline" data-action="wizard-cancel">CANCEL</button></div>' +
-      '<div class="right"><button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>' +
+      '<div class="right">' + (state.editId ? "" : '<button class="btn btn-outline" data-action="wizard-draft">SAVE AS DRAFT</button>') +
       (step > 0 ? '<button class="btn btn-outline" data-action="wizard-back">BACK</button>' : "") +
-      '<button class="btn btn-primary" data-action="' + (isLast ? "wizard-submit" : "wizard-next") + '">' + (isLast ? "SUBMIT REQUEST" : "NEXT") + "</button></div>";
+      '<button class="btn btn-primary" data-action="' + (isLast ? "wizard-submit" : "wizard-next") + '">' + (isLast ? (state.editId ? "SAVE CHANGES" : "SUBMIT REQUEST") : "NEXT") + "</button></div>";
   }
 
   const stepsHtml = '<div class="sb-title" style="padding:0 12px 6px">RELATED TEST REQUEST</div>' + WIZARD_STEPS.map(function (s, i) {
@@ -836,7 +874,7 @@ function viewWizard() {
       '<span class="num">' + (i < step ? "&#10003;" : i + 1) + "</span> " + s + "</button>";
   }).join("");
 
-  return '<div class="page-head"><div><div class="page-title">New Test Request</div>' +
+  return '<div class="page-head"><div><div class="page-title">' + (state.editId ? "Edit Test Request #" + state.editId : "New Test Request") + '</div>' +
     '<div class="page-sub">Division: <b>' + esc(d.division) + "</b> &middot; Program: <b>" + esc(d.program) + "</b></div></div></div>" +
     '<div class="wizard"><div class="wizard-steps">' + stepsHtml + '</div><div class="wizard-body">' + body +
     '<div class="wizard-foot">' + foot + "</div></div></div>";
@@ -1115,6 +1153,36 @@ function viewDocs() {
     '<div class="page-sub">All test packages and documents &middot; " + items.length + " file(s)</div></div></div>' +
     '<div class="card table-wrap"><table class="data"><thead><tr><th>File Name</th><th>Type</th><th>Request</th><th>Size</th><th></th></tr></thead><tbody>' +
     (items.length ? tableRows : '<tr><td colspan="5">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+/* Settings → Test Requests: full-information Edit / Delete management */
+function viewReqMgmt() {
+  const q = (state.reqMgmtSearch || "").toLowerCase();
+  const list = state.requests.filter(function (r) {
+    if (!q) return true;
+    return String(r.id).indexOf(q) !== -1 || (r.supplier || "").toLowerCase().indexOf(q) !== -1 ||
+      (r.status || "").toLowerCase().indexOf(q) !== -1 || (r.division || "").toLowerCase().indexOf(q) !== -1;
+  });
+  const rows = list.map(function (r) {
+    return "<tr>" +
+      '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
+      "<td>" + chip(r.status) + "</td>" +
+      '<td><span class="cell-clip" title="' + esc(r.supplier) + '">' + esc(r.supplier) + "</span></td>" +
+      "<td>" + esc(r.division) + "</td>" +
+      "<td>" + esc(r.category) + "</td>" +
+      '<td class="td-muted">' + esc(r.createdAt || "-") + "</td>" +
+      '<td style="white-space:nowrap">' +
+      '<button class="btn btn-outline btn-sm" data-action="reqmgmt-edit" data-id="' + r.id + '">&#9998; Edit</button> ' +
+      '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="reqmgmt-del" data-id="' + r.id + '">&#128465; Delete</button></td>' +
+      "</tr>";
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Test Requests &mdash; Edit / Delete</div>' +
+    '<div class="page-sub">যেকোনো Test Request-এর সম্পূর্ণ তথ্য Edit করুন (সব ধাপ খুলবে) অথবা Delete করুন</div></div></div>' +
+    '<div class="toolbar"><input id="reqMgmtSearch" placeholder="Search by ID, Supplier, Status, Division..." value="' + esc(state.reqMgmtSearch || "") + '" style="max-width:340px">' +
+    '<button class="btn btn-outline" data-action="goto-settings">&#9881; Back to Settings</button></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th>#</th><th>Status</th><th>Supplier</th><th>Division</th><th>Category</th><th>Created</th><th>Actions</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="7"><div class="empty-state">No Test Requests found</div></td></tr>') +
+    "</tbody></table></div>";
 }
 
 function viewApprovals() {
@@ -2190,6 +2258,19 @@ document.addEventListener("click", function (ev) {
     case "goto-suppliers": state.view = "suppliers"; render(); break;
     case "goto-supplierusers": state.view = "supplierusers"; render(); break;
     case "goto-testpkg": state.view = "testpkg"; render(); break;
+    case "goto-reqmgmt": state.view = "reqmgmt"; render(); break;
+    case "reqmgmt-edit": startEditWizard(Number(t.getAttribute("data-id"))); break;
+    case "reqmgmt-del": {
+      const delId = Number(t.getAttribute("data-id"));
+      const delReq = state.requests.find(function (r) { return r.id === delId; });
+      confirmModal("Delete Test Request?", "Request #" + delId + (delReq ? " (" + delReq.supplier + ")" : "") + " and all its information will be permanently deleted.", "Delete", function () {
+        state.requests = state.requests.filter(function (r) { return r.id !== delId; });
+        saveRequests();
+        toast("Test Request #" + delId + " deleted", "success");
+        render();
+      });
+      break;
+    }
     case "goto-fieldmgr": state.view = "fieldmgr"; render(); break;
     case "fm-toggle": {
       const fsec = t.getAttribute("data-sec"), flb = normLb(t.getAttribute("data-label"));
@@ -2589,9 +2670,12 @@ document.addEventListener("click", function (ev) {
     case "wizard-draft": wizardSaveDraft(); break;
     case "wizard-submit": wizardSubmit(); break;
     case "wizard-cancel":
-      confirmModal("Discard Test Request?", "All entered information for this new Test Request will be lost.", "Discard", function () {
+      confirmModal(state.editId ? "Discard Changes?" : "Discard Test Request?", state.editId ? "All changes to Test Request #" + state.editId + " will be lost. The original request stays unchanged." : "All entered information for this new Test Request will be lost.", "Discard", function () {
+        const backId = state.editId;
         state.wizard = null;
-        state.view = "list";
+        state.editId = null;
+        if (backId) { state.view = "detail"; state.detailId = backId; state.detailTab = "APPLICANT CONTACT"; }
+        else state.view = "list";
         render();
       });
       break;
@@ -2670,6 +2754,13 @@ document.addEventListener("input", function (ev) {
     const box = document.getElementById("searchBox");
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
+  }
+  if (ev.target.id === "reqMgmtSearch") {
+    state.reqMgmtSearch = ev.target.value;
+    render();
+    const mbox = document.getElementById("reqMgmtSearch");
+    mbox.focus();
+    mbox.setSelectionRange(mbox.value.length, mbox.value.length);
   }
   if (ev.target.id === "trackBox") {
     state.trackQuery = ev.target.value;
