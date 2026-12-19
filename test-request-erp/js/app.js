@@ -364,9 +364,10 @@ function postProcessWizardFields() {
     if (!lab) return;
     if (fieldHidden(sec, lab.textContent)) el.parentNode.removeChild(el);
   });
-  /* every standard box gets a small ✕ — click to delete (hide) the box from this form.
-     Custom boxes (cf_) keep their own permanent Delete Box button. */
+  /* every standard box gets a small ✕ + ✏ — Super Admin / Owner only.
+     Custom boxes (cf_) keep their own Delete Box button (also Super Admin only). */
   Array.prototype.forEach.call(main.querySelectorAll(".field"), function (el) {
+    if (!isSuperAdmin()) return;
     const lab = el.querySelector("label");
     if (!lab || el.querySelector(".fm-x")) return;
     const ctl = el.querySelector("[data-bind]");
@@ -449,7 +450,7 @@ function viewSettings() {
     '<button class="btn btn-outline" data-action="goto-protocols">&#128213; Protocols</button>' +
     '<button class="btn btn-outline" data-action="goto-testpkg">&#128230; Test Package Search</button>' +
     '<button class="btn btn-outline" data-action="goto-reqmgmt">&#128221; Test Requests (Edit / Delete)</button>' +
-    '<button class="btn btn-outline" data-action="goto-lists">&#128203; Dropdown Lists (Edit)</button>' +
+    (isSuperAdmin() ? '<button class="btn btn-outline" data-action="goto-lists">&#128203; Dropdown Lists (Edit)</button>' : '<div class="doc-meta">&#128274; Dropdown Lists (Edit) &mdash; শুধু Super Admin / Owner দেখতে পাবে</div>') +
     '<button class="btn btn-outline" data-action="goto-supplierusers">&#129485; Supplier Users</button>' +
     '<button class="btn btn-outline" data-action="goto-products">&#128085; Products/Materials</button>' +
     '<button class="btn btn-outline" data-action="goto-orders">&#129534; Orders</button>' +
@@ -702,18 +703,20 @@ function wizardCustomBoxes(step) {
   const w = state.wizard;
   const boxes = w.boxes || [];
   const mine = boxes.filter(function (b) { return (b.step || 0) === step; });
+  const sa = isSuperAdmin();
   const rows = mine.map(function (b) {
     const key = "cf_" + b.id;
     return '<div class="field" style="display:flex;gap:6px;align-items:flex-end">' +
       '<div style="flex:1"><label>' + esc(b.label) + '</label>' +
       '<input data-bind="' + key + '" value="' + esc(w.data[key] || "") + '" placeholder="Information..."></div>' +
-      '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red);margin-bottom:2px" title="Delete this box and its information" data-action="wizard-delbox" data-id="' + esc(b.id) + '">&#128465; Delete Box</button></div>';
+      (sa ? '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red);margin-bottom:2px" title="Delete this box and its information" data-action="wizard-delbox" data-id="' + esc(b.id) + '">&#128465; Delete Box</button>' : "") +
+      "</div>";
   }).join("");
   return '<div class="section-block" style="border-style:dashed"><div class="section-title">Additional Information (Custom Boxes)</div>' +
-    '<div class="section-desc">নতুন Box যোগ করুন (+ Add Box), তথ্য লিখুন, বা Box ডিলিট করুন — সব তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে।</div>' +
+    '<div class="section-desc">' + (sa ? "নতুন Box যোগ করুন (+ Add Box), তথ্য লিখুন, বা Box ডিলিট করুন — সব তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে।" : "Box-এ তথ্য লিখুন — তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে। (Box যোগ/ডিলিট শুধু Super Admin / Owner করতে পারবে)") + "</div>" +
     '<div class="cbox-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">' + rows + "</div>" +
-    '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="wizard-addbox" data-step="' + step + '">&#10133; Add Box</button> ' +
-    '<button class="btn btn-outline btn-sm" data-action="fm-restore-step" data-sec="w' + step + '">&#9851; Restore Deleted Boxes</button></div></div>';
+    (sa ? '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="wizard-addbox" data-step="' + step + '">&#10133; Add Box</button> ' +
+    '<button class="btn btn-outline btn-sm" data-action="fm-restore-step" data-sec="w' + step + '">&#9851; Restore Deleted Boxes</button></div>' : "") + "</div>";
 }
 
 function viewWizard() {
@@ -2357,8 +2360,11 @@ document.addEventListener("click", function (ev) {
     case "goto-supplierusers": state.view = "supplierusers"; render(); break;
     case "goto-testpkg": state.view = "testpkg"; render(); break;
     case "goto-reqmgmt": state.view = "reqmgmt"; render(); break;
-    case "goto-lists": state.view = "lists"; render(); break;
+    case "goto-lists":
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
+      state.view = "lists"; render(); break;
     case "ls-rename": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const lrK = t.getAttribute("data-list"), lrI = +t.getAttribute("data-i");
       const lrOld = LIST_DEFS[lrK].arr[lrI];
       const lrNv = window.prompt("Edit option (\u0985\u09aa\u09b6\u09a8 Edit \u0995\u09b0\u09c1\u09a8):", lrOld);
@@ -2367,6 +2373,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "ls-del": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const ldK = t.getAttribute("data-list"), ldI = +t.getAttribute("data-i");
       const ldVal = LIST_DEFS[ldK].arr[ldI];
       confirmModal("Delete Option?", '"' + ldVal + '" will be removed from the ' + LIST_DEFS[ldK].title + ' dropdown.', "Delete", function () {
@@ -2379,6 +2386,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "ls-add": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const laK = t.getAttribute("data-list");
       const laNv = window.prompt("New option (\u09a8\u09a4\u09c1\u09a8 \u0985\u09aa\u09b6\u09a8 \u09b2\u09bf\u0996\u09c1\u09a8):", "");
       if (laNv && laNv.trim()) { LIST_DEFS[laK].arr.push(laNv.trim()); saveLists(); toast("Option added", "success"); }
@@ -2386,6 +2394,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "ls-reset": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       confirmModal("Restore Default Lists?", "All custom dropdown changes will be discarded and the default option lists restored.", "Restore", function () {
         Object.keys(LIST_DEFS).forEach(function (k) {
           const arr = LIST_DEFS[k].arr;
@@ -2819,6 +2828,7 @@ document.addEventListener("click", function (ev) {
       break;
     case "wizard-from-product": toast("Product/Material picker - select a product to prefill the request (demo)", ""); break;
     case "wizard-addbox": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const nbLabel = window.prompt("New box name (Box-এর নাম লিখুন):", "");
       if (nbLabel && nbLabel.trim()) {
         state.wizard.boxes = state.wizard.boxes || [];
@@ -2829,6 +2839,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "fm-hide-field": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const hxSec = t.getAttribute("data-sec");
       const hxLabel = t.getAttribute("data-label");
       confirmModal("Delete Box?", '"' + hxLabel + '" box will be removed from this form. You can restore it anytime with \u267b Restore Deleted Boxes or from Access Panel \u2192 Field Manager.', "Delete Box", function () {
@@ -2841,6 +2852,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "fm-edit-field": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const efSec = t.getAttribute("data-sec");
       const efOrig = t.getAttribute("data-orig");
       const curLab = t.parentNode.querySelector("label");
@@ -2858,6 +2870,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "fm-restore-step": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const rsSec = t.getAttribute("data-sec");
       if (fieldCfg.hidden[rsSec]) { delete fieldCfg.hidden[rsSec]; saveFieldCfg(); }
       toast("All deleted boxes restored on this step", "success");
@@ -2865,6 +2878,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "wizard-delbox": {
+      if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const dbId = t.getAttribute("data-id");
       state.wizard.boxes = (state.wizard.boxes || []).filter(function (b) { return b.id !== dbId; });
       delete state.wizard.data["cf_" + dbId];
