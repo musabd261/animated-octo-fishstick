@@ -633,7 +633,12 @@ function render() {
   else if (state.view === "lists") main.innerHTML = viewLists();
   else if (state.view === "settings") main.innerHTML = viewSettings();
   else main.innerHTML = viewDashboard();
-  if (state.view === "new") postProcessWizardFields();
+  if (state.view === "new") {
+    try { postProcessWizardFields(); } catch (e) {
+      /* সেভ করা box data-তে সমস্যা থাকলেও ফর্ম খালি ভাঙবে না */
+      if (window.console && console.error) console.error("[TRE] wizard post-process:", e);
+    }
+  }
   syncDivisionMenu();
   syncSettingsAccess();
   renderRail();
@@ -2436,6 +2441,7 @@ document.addEventListener("click", function (ev) {
     document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(t)) m.style.display = "none"; });
   }
 
+  try {
   switch (a) {
     case "toggle-dropdown": {
       const menu = document.getElementById(t.getAttribute("data-target"));
@@ -3069,6 +3075,12 @@ document.addEventListener("click", function (ev) {
     }
     case "modal-cancel": closeModal(); break;
   }
+  } catch (err) {
+    /* কোনো action-এ error হলে চুপচাপ না থেকে ইউজারকে জানানো হয় — বাকি সব বাটন কাজ করা বন্ধ হয় না */
+    toast("Error: " + err.message, "error");
+    if (window.console && console.error) console.error("[TRE] action error:", a, err);
+    try { render(); } catch (e2) {}
+  }
 });
 
 document.addEventListener("input", function (ev) {
@@ -3173,7 +3185,9 @@ function syncDivisionMenu() {
   syncDivisionMenu();
   loadRequests();
   document.querySelectorAll(".app-version").forEach(function (el) { el.textContent = "Version " + APP_VERSION; });
-  discoverWizardFields();
+  try { discoverWizardFields(); } catch (e) {
+    if (window.console && console.error) console.error("[TRE] wizard discovery:", e);
+  }
   syncFieldMgrNav();
   if (sessionRole()) {
     document.getElementById("loginScreen").style.display = "none";
