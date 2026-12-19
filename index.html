@@ -520,7 +520,7 @@ table.data tbody tr:hover{background:#f8fafc}
 </style><script>/* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.29.1";
+const APP_VERSION = "1.29.2";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -5669,12 +5669,39 @@ function renderPkgModal() {
     '<button class="btn btn-outline" data-action="pkg-select-another">SELECT AND ADD ANOTHER</button>' +
     '<button class="btn btn-outline" data-action="pkg-close">CLOSE</button>' +
     "</div></div>";
+  /* direct listeners — বাটনগুলো সবসময় কাজ করবে (delegation ব্যর্থ হলেও) */
+  const bindBtn = function (act, fn) {
+    const b = root.querySelector('[data-action="' + act + '"]');
+    if (b) b.onclick = function (ev2) { ev2.stopPropagation(); fn(); };
+  };
+  bindBtn("pkg-select", function () { pkgSelectAnd(false); });
+  bindBtn("pkg-select-another", function () { pkgSelectAnd(true); });
+  bindBtn("pkg-clear", pkgClearModal);
+  bindBtn("pkg-close", pkgCloseModal);
+  bindBtn("pkg-docs", pkgDocsAdd);
+  root.querySelectorAll('[data-action="pkg-rm-doc"]').forEach(function (b, idx) {
+    b.onclick = function (ev2) { ev2.stopPropagation(); const m5 = state.pkgModal; if (m5) { m5.docs.splice(Number(b.getAttribute("data-i")), 1); renderPkgModal(); } };
+  });
+}
+function pkgClearModal() {
+  const m3 = state.pkgModal;
+  if (m3) { m3.plan = ""; m3.spec = ""; m3.type = ""; m3.category = ""; m3.weight = ""; m3.finish = ""; renderPkgModal(); }
+}
+function pkgCloseModal() {
+  state.pkgModal = null;
+  closeModal();
 }
 function pkgSelectAnd(addAnother) {
   const m = state.pkgModal;
   if (!m) return;
-  if (!m.plan || !m.spec || !m.type || !m.category || !m.weight) {
-    toast("Test Plan, Test Specification, Type, Testing Category \u0993 Weight/Classification \u09b8\u09ac \u09a8\u09bf\u09b0\u09cd\u09ac\u09be\u099a\u09a8 \u0995\u09b0\u09c1\u09a8", "error");
+  const missing = [];
+  if (!m.plan) missing.push("Test Plan");
+  if (!m.spec) missing.push("Test Specification");
+  if (!m.type) missing.push("Type");
+  if (!m.category) missing.push("Testing Category");
+  if (!m.weight) missing.push("Weight/Classification");
+  if (missing.length) {
+    toast("\u09a8\u09bf\u09b0\u09cd\u09ac\u09be\u099a\u09a8 \u0995\u09b0\u09c1\u09a8: " + missing.join(", "), "error");
     return;
   }
   state.wizard.data.testPackages = state.wizard.data.testPackages || [];
