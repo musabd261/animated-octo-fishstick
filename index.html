@@ -486,7 +486,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.20.0";
+const APP_VERSION = "1.21.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -3475,7 +3475,7 @@ function buildRequestFromWizard(d, status) {
     faCode: d.faCode,
     market: d.market,
     marketRemarks: d.marketRemarks,
-    testType: d.fullTest ? "Full Test" : "Partial Test",
+    testType: d.testType || (d.fullTest ? "Full Test" : "Partial Test"),
     testNature: d.testNature,
     consumerGroup: d.consumerGroup,
     fabricType: d.fabricType,
@@ -3948,10 +3948,13 @@ function viewWizard() {
   };
   const dropdown = function (key, opts) {
     const cur = d[key];
-    /* the first option clears the value (information delete) when a value is set */
+    /* first option clears the value (information delete); "Edit value..." lets the user
+       type a custom text into the box (information edit) — custom values are kept and saved */
+    const list = (cur && opts.indexOf(cur) === -1) ? opts.concat([cur]) : opts;
     return '<select data-bind="' + key + '">' +
       '<option value=""' + (cur ? "" : " disabled selected") + ">— Select —</option>" +
-      sel(opts, cur) + "</select>";
+      '<option value="__edit__"' + (cur ? "" : " disabled") + '>&#9998; Edit value...</option>' +
+      sel(list, cur) + "</select>";
   };
 
   let body = "";
@@ -6192,8 +6195,18 @@ document.addEventListener("change", function (ev) {
   const key = ev.target.getAttribute("data-bind");
   const d = state.wizard.data;
   if (key === "includeDataSheet") d[key] = ev.target.value === "Yes";
-  else if (key === "fullTestSelect") d.fullTest = ev.target.value === "Yes";
+  else if (key === "fullTestSelect") {
+    d.fullTest = ev.target.value === "Yes";
+    if (d.testType === "Full Test" || d.testType === "Partial Test") d.testType = d.fullTest ? "Full Test" : "Partial Test";
+  }
   else if (key === "certType") d.certType = ev.target.value;
+  else if (ev.target.value === "__edit__") {
+    /* "Edit value..." chosen — type a custom text for this box */
+    const nv = window.prompt("Box-\u098f\u09b0 \u09ad\u09bf\u09a4\u09b0\u09c7\u09b0 \u09b2\u09c7\u0996\u09be Edit \u0995\u09b0\u09c1\u09a8:", d[key] || "");
+    if (nv && nv.trim()) d[key] = nv.trim();
+    render();
+    return;
+  }
   else d[key] = ev.target.value;
 });
 
