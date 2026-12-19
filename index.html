@@ -177,7 +177,7 @@
 <!-- Toast root -->
 <div id="toastRoot" class="toast-root"></div>
 
-<style>:root{
+</body><style>:root{
   --blue:#089cac;
   --blue-dark:#067a88;
   --blue-light:#e4f4f6;
@@ -288,11 +288,13 @@ a{color:var(--accent)}
 .table-wrap{overflow-x:auto}
 table.data{width:100%;border-collapse:collapse;min-width:900px}
 table.data th{background:#fafbfc;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--gray);padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
-table.data td{padding:11px 12px;border-bottom:1px solid var(--gray-light);font-size:13px;vertical-align:middle}
+table.data td{padding:11px 12px;border-bottom:1px solid var(--gray-light);font-size:13px;vertical-align:middle;word-break:break-word;overflow-wrap:anywhere}
+/* লম্বা লেখা কাটবে না — সেলের ভিতরে পুরো লেখা দুই/তিন লাইনে দেখাবে */
+table.data td{white-space:normal}
 table.data tbody tr:hover{background:#f8fafc}
 .td-id{font-weight:700;color:var(--blue-dark)}
 .td-muted{color:var(--gray)}
-.cell-clip{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+.cell-clip{max-width:280px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.35;display:inline-block;vertical-align:middle}
 .empty-state{padding:48px;text-align:center;color:var(--gray)}
 .empty-state .big{font-size:34px;margin-bottom:8px}
 
@@ -501,12 +503,10 @@ table.data tbody tr:hover{background:#f8fafc}
 /* --- Settings Edit & Delete hub cards --- */
 .editcard{border:1px solid var(--gray-light);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .editcard .btn{margin-top:auto}
-</style>
-<script>
-/* Test Request ERP — constants, dropdown options and seed data. */
+</style><script>/* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.27.0";
+const APP_VERSION = "1.27.1";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -1115,9 +1115,6 @@ const TEST_GROUPS = [
   { name: "Tear Strength", params: 10, method: "ASTM D1424 (modified)" },
   { name: "Tensile Strength", params: 10, method: "ASTM D5034 (modified)" }
 ];
-
-</script>
-<script>
 /* Test Request ERP — Levi's test package parameters (Test Group → Parameter rows). */
 
 const TEST_PARAMS = {
@@ -1722,9 +1719,6 @@ const TEST_PARAMS = {
     { p: "n-Pentyl-isopentylphthalate (nPIPP)", ref: "776297-69-9", cond: "<=", limit: "500 ppm", rl: "50" },
   ],
 };
-
-</script>
-<script>
 // Levi's (LS&Co.) Global Performance Standards protocols - extracted from official PDFs
 const LEVIS_PROTOCOLS = [
   { id: "01", name: "01 Denim Fabric and Garments", standard: "January 2026", source: "LS&Co. Global Performance Standards", sections: [
@@ -3233,9 +3227,6 @@ const LEVIS_PROTOCOLS = [
 ];
 
 const LEVIS_PROTOCOL_NAMES = LEVIS_PROTOCOLS.map(function (p) { return p.name; });
-
-</script>
-<script>
 /* Test Request ERP — rendering and interaction logic. */
 
 const LS_LEVISEDIT_KEY = "tre_levisproto_v1";
@@ -6410,7 +6401,4 @@ function syncDivisionMenu() {
     render();
   }
 })();
-
-</script>
-</body>
-</html>
+</script></body></html>
