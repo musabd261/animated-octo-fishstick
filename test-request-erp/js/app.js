@@ -844,27 +844,16 @@ function viewWizard() {
         '<div class="field"><label>Program <span class="req">*</span></label>' + dropdown("program", PROGRAMS) + "</div>" +
         '<div class="field' + fe("supplier") + '"><label>Supplier <span class="req">*</span></label>' + dropdown("supplier", SUPPLIERS) + err("supplier") + "</div>" +
         '<div class="field"><label>Assignee</label>' + dropdown("assignee", ASSIGN_TO) + "</div>" +
-        '<div class="field"><label>Mill Style / Sample Style</label>' + inp("millStyle") + "</div>" +
-        '<div class="field"><label>Report Category</label>' + dropdown("reportCategory", REPORT_CATEGORIES) + "</div>" +
         '<div class="field"><label>Sub-Brand</label>' + dropdown("subBrand", SUB_BRANDS) + "</div>" +
         '<div class="field"><label>Full Test</label><select data-bind="fullTestSelect">' + sel(["Yes", "No"], d.fullTest ? "Yes" : "No") + "</select></div>" +
-        '<div class="field"><label>FA Code</label>' + inp("faCode") + "</div>" +
         '<div class="field"><label>Market</label>' + dropdown("market", MARKETS) + "</div>" +
         '<div class="field"><label>Market Remarks</label>' + inp("marketRemarks") + "</div>" +
-        '<div class="field"><label>Test Type</label>' + dropdown("testType", TEST_TYPES) + "</div>" +
-        '<div class="field"><label>Test Nature</label>' + dropdown("testNature", TEST_NATURES) + "</div>" +
         '<div class="field"><label>Consumer Group</label>' + dropdown("consumerGroup", CONSUMER_GROUPS) + "</div>" +
-        '<div class="field"><label>Fabric Type</label>' + dropdown("fabricType", FABRIC_TYPES) + "</div>" +
-        '<div class="field"><label>Fabric Purch. Wt. (Declared)</label>' + inp("fabricPurchWt", "oz/yd2") + "</div>" +
         '<div class="field"><label>Fabric 3HL Wt. (Declared)</label>' + inp("fabric3hlWt", "oz/yd2") + "</div>" +
         "</div></div>" +
         '<div class="section-block"><div class="section-title">Fabric &amp; Finish Details</div><div class="form-grid">' +
-        '<div class="field"><label>Fiber Content</label>' + inp("fiberContent") + "</div>" +
-        '<div class="field"><label>Elongation (Declared)</label>' + inp("elongation") + "</div>" +
         '<div class="field"><label>Modulus (Declared)</label>' + inp("modulus") + "</div>" +
         '<div class="field"><label>Garment Vendor</label>' + inp("garmentVendor") + "</div>" +
-        '<div class="field"><label>Finish Name/Look Name</label>' + inp("finishName") + "</div>" +
-        '<div class="field"><label>Fabric Width (Declared)</label>' + inp("fabricWidth") + "</div>" +
         '<div class="field"><label>Product Code</label>' + inp("productCode", "e.g. 00DG5-0003") + "</div>" +
         '<div class="field"><label>Color Name</label>' + inp("colorName", "e.g. HARVEY THRUSH 18-1030") + "</div>" +
         "</div></div>";
@@ -878,8 +867,6 @@ function viewWizard() {
       body = '<div class="section-block"><div class="section-title">Program &amp; Test Plan</div>' +
         '<div class="section-desc">Define the test plan and specification this request will be evaluated against.</div>' +
         '<div class="form-grid">' +
-        '<div class="field"><label>Division</label><input disabled value="' + esc(d.division) + '"></div>' +
-        '<div class="field"><label>Program</label><input disabled value="' + esc(d.program) + '"></div>' +
         '<div class="field' + fe("testPlan") + '"><label>Test Plan <span class="req">*</span></label>' + dropdown("testPlan", TEST_PLANS) + err("testPlan") + "</div>" +
         '<div class="field' + fe("specification") + '"><label>Specification <span class="req">*</span></label>' + dropdown("specification", SPECIFICATIONS) + err("specification") + "</div>" +
         '<div class="field"><label>Category</label>' + dropdown("category", CATEGORIES) + "</div>" +
