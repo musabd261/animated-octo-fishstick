@@ -520,7 +520,7 @@ table.data tbody tr:hover{background:#f8fafc}
 </style><script>/* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.29.2";
+const APP_VERSION = "1.29.3";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -5216,6 +5216,17 @@ function buildReportPdf(req) {
   const today = new Date().toISOString().slice(0, 10);
   const pkgLine = asciiOnly(req.testPlan || "") + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + asciiOnly(req.category || "") + " - Finished Product - 11.5 - 12.9 oz/yd2: Others";
   function groupParams(name) { return (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }]; }
+  /* শুধুমাত্র যে গ্রুপে রেজল্ট বস\u09be\u09a8\u09cb \u09b9\u09df\u09c7\u099b\u09c7 \u09b8\u09c7\u0987 \u0997\u09c1\u09b2\u09cb \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f\u09c7 \u0986\u09b8\u09ac\u09c7 */
+  function groupHasResult(name) {
+    return groupParams(name).some(function (pa, i) {
+      const sv = pr[name + "::" + i] || {};
+      return (sv.result || "").trim() !== "" || (sv.labNote || sv.notes || "").trim() !== "" || ((sv.conclusion || "") !== "" && sv.conclusion !== "None");
+    });
+  }
+  function paramHasResult(name, i) {
+    const sv = pr[name + "::" + i] || {};
+    return (sv.result || "").trim() !== "" || (sv.labNote || sv.notes || "").trim() !== "" || ((sv.conclusion || "") !== "" && sv.conclusion !== "None");
+  }
   function groupConc(name) {
     let anyF = false, anyP = false;
     groupParams(name).forEach(function (pa, i) {
@@ -5369,10 +5380,13 @@ function buildReportPdf(req) {
   tableRow([{ x: 46, w: 160, text: "1 / " + comp }, { x: 210, w: 250, text: failing }, { x: 464, w: 108, text: overall }]);
   section("TEST GROUP RESULTS SUMMARY");
   tableRow([{ x: 46, w: 250, text: "TEST GROUP" }, { x: 300, w: 210, text: "FAILING COMPONENTS/PARAMETERS" }, { x: 514, w: 58, text: "CONCLUSION" }], true);
-  selTests.forEach(function (name) {
+  selTests.filter(function (n) { return groupHasResult(n); }).forEach(function (name) {
     tableRow([{ x: 46, w: 250, text: name }, { x: 300, w: 210, text: groupConc(name) === "FAIL" ? "1 / " + comp : "" }, { x: 514, w: 58, text: groupConc(name) }]);
   });
-  selTests.forEach(function (name) {
+  if (!selTests.some(function (n) { return groupHasResult(n); })) {
+    tableRow([{ x: 46, w: 526, text: "No results entered yet." }]);
+  }
+  selTests.filter(function (n) { return groupHasResult(n); }).forEach(function (name) {
     if (y < 160) newPageF();
     y -= 6;
     cell(46, 10, true, "TEST GROUP " + name, y - 6); y -= 16;
@@ -5381,6 +5395,8 @@ function buildReportPdf(req) {
     labelValue("TEST GROUP CONCLUSION", groupConc(name));
     tableRow([{ x: 46, w: 110, text: "PARAMETER" }, { x: 160, w: 42, text: "PARAM ID" }, { x: 206, w: 96, text: "LIMIT" }, { x: 306, w: 52, text: "RESULT" }, { x: 362, w: 28, text: "RL" }, { x: 394, w: 110, text: "LAB NOTES" }, { x: 508, w: 64, text: "CONCLUSION" }], true);
     groupParams(name).forEach(function (pa, i) {
+      /* শুধু যে প্যারামিটারে রেজল্ট বস\u09be\u09a8\u09cb \u09b9\u09df\u09c7\u099b\u09c7 \u09b8\u09c7\u0987 \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f\u09c7 \u0986\u09b8\u09ac\u09c7 */
+      if (!paramHasResult(name, i)) return;
       const sv = pr[name + "::" + i] || {};
       tableRow([
         { x: 46, w: 110, text: pa.p },
