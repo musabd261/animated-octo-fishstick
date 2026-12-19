@@ -1,7 +1,7 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.28.1";
+const APP_VERSION = "1.29.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -562,6 +562,42 @@ const GSTAR_PROTOCOLS = [
 const GSTAR_PROTOCOL_NAMES = GSTAR_PROTOCOLS.map(function (p) { return p.name; });
 
 const TEST_PKG_COMPONENTS = ["Bettany WB"];
+
+/* ===== Test Package (Select Test Packages modal — LS&Co reference) ===== */
+const TP_PLANS = [
+  "LS&Co Physical Testing (February 2026) [1.11.0]",
+  "LS&Co Performance and RSL Testing (February 2026) [2.1.0]"
+];
+const TP_SPECS = [
+  "Accessories [1.0]",
+  "Fabric/Development [1.0]",
+  "Fabric/Development, OEKO TEX 100 Mill [1.0]",
+  "Fabric/Production [1.0]",
+  "Fabric/Production, FOP/FOS [1.0]",
+  "Garment/Development [1.0]",
+  "Garment/Development, OEKO TEX 100 Mill [1.0]",
+  "Garment/Production [1.0]"
+];
+function tpTypesFor(spec) {
+  const s = (spec || "").toLowerCase();
+  if (s.indexOf("garment") === 0) return ["Finished Product"];
+  if (s.indexOf("fabric") === 0) return ["Fabric"];
+  if (s.indexOf("accessories") === 0) return ["Accessories"];
+  return [];
+}
+const TP_CATEGORIES = [
+  "Corduroy & Velveteen", "Denim", "Knits & Sweaters", "Knits & Sweaters (BY)",
+  "Leather Garments", "Lightweight Woven Non-Denim", "Outerwear",
+  "Womens Stretch Denim", "Woven Non-Denim"
+];
+const TP_WEIGHTS = [
+  "< 2.6 oz/yd2", "2.6 - 3.4 oz/yd2", "3.5 - 5.9 oz/yd2", "6.0 - 7.9 oz/yd2",
+  "8.0 - 9.9 oz/yd2", "10.0 - 11.4 oz/yd2", "11.5 - 12.9 oz/yd2", "13.0+ oz/yd2"
+];
+const TP_FINISHES = [
+  "Bleach & Local Abrasion", "Destructed", "Destructed with Bleach & Local Abrasion",
+  "Others", "Rigid", "Rinse"
+];
 
 const TEST_GROUPS = [
   { name: "Acidic and Alkaline Substances", params: 2, method: "ISO 3071" },

@@ -503,10 +503,24 @@ table.data tbody tr:hover{background:#f8fafc}
 /* --- Settings Edit & Delete hub cards --- */
 .editcard{border:1px solid var(--gray-light);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .editcard .btn{margin-top:auto}
+
+/* ===== Select Test Packages modal (LS&Co reference) ===== */
+.modal-wide{width:860px;max-width:96vw}
+.pkg-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.chip-new{background:var(--blue);color:#fff;font-size:11px;padding:3px 10px;border-radius:20px;letter-spacing:.5px}
+.pkg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.pkg-grid.two{grid-template-columns:repeat(2,1fr)}
+.pkg-checks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;margin-top:6px}
+.pkg-check{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;padding:5px 8px;border-radius:6px}
+.pkg-check:hover{background:var(--gray-light)}
+.pkg-check input{margin:0;cursor:pointer}
+.pkg-foot{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.pkg-docs{margin-top:10px}
+@media (max-width:760px){.pkg-grid,.pkg-grid.two,.pkg-checks{grid-template-columns:1fr}}
 </style><script>/* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.28.1";
+const APP_VERSION = "1.29.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -1067,6 +1081,42 @@ const GSTAR_PROTOCOLS = [
 const GSTAR_PROTOCOL_NAMES = GSTAR_PROTOCOLS.map(function (p) { return p.name; });
 
 const TEST_PKG_COMPONENTS = ["Bettany WB"];
+
+/* ===== Test Package (Select Test Packages modal — LS&Co reference) ===== */
+const TP_PLANS = [
+  "LS&Co Physical Testing (February 2026) [1.11.0]",
+  "LS&Co Performance and RSL Testing (February 2026) [2.1.0]"
+];
+const TP_SPECS = [
+  "Accessories [1.0]",
+  "Fabric/Development [1.0]",
+  "Fabric/Development, OEKO TEX 100 Mill [1.0]",
+  "Fabric/Production [1.0]",
+  "Fabric/Production, FOP/FOS [1.0]",
+  "Garment/Development [1.0]",
+  "Garment/Development, OEKO TEX 100 Mill [1.0]",
+  "Garment/Production [1.0]"
+];
+function tpTypesFor(spec) {
+  const s = (spec || "").toLowerCase();
+  if (s.indexOf("garment") === 0) return ["Finished Product"];
+  if (s.indexOf("fabric") === 0) return ["Fabric"];
+  if (s.indexOf("accessories") === 0) return ["Accessories"];
+  return [];
+}
+const TP_CATEGORIES = [
+  "Corduroy & Velveteen", "Denim", "Knits & Sweaters", "Knits & Sweaters (BY)",
+  "Leather Garments", "Lightweight Woven Non-Denim", "Outerwear",
+  "Womens Stretch Denim", "Woven Non-Denim"
+];
+const TP_WEIGHTS = [
+  "< 2.6 oz/yd2", "2.6 - 3.4 oz/yd2", "3.5 - 5.9 oz/yd2", "6.0 - 7.9 oz/yd2",
+  "8.0 - 9.9 oz/yd2", "10.0 - 11.4 oz/yd2", "11.5 - 12.9 oz/yd2", "13.0+ oz/yd2"
+];
+const TP_FINISHES = [
+  "Bleach & Local Abrasion", "Destructed", "Destructed with Bleach & Local Abrasion",
+  "Others", "Rigid", "Rinse"
+];
 
 const TEST_GROUPS = [
   { name: "Acidic and Alkaline Substances", params: 2, method: "ISO 3071" },
@@ -3398,6 +3448,7 @@ function newWizardData() {
       awbDateReceived: "",
       launderException: "",
       certificates: [],
+      testPackages: [],
       packages: [],
       documents: []
   };
@@ -3528,6 +3579,7 @@ function buildRequestFromWizard(d, status) {
     endUse: d.endUse,
     certificates: d.certificates,
     packages: d.packages,
+    testPackages: d.testPackages || [],
     documents: d.documents,
     customData: (function () { const o = {}; Object.keys(d || {}).forEach(function (k) { if (k.indexOf("cf_") === 0) o[k] = d[k]; }); return o; })(),
     customFields: (function () {
@@ -4225,9 +4277,20 @@ function viewWizard() {
             '<button class="btn btn-outline btn-sm" data-action="wizard-rm-file" data-kind="' + kind + '" data-index="' + i + '">Remove</button></div>';
         }).join("");
       };
+      const tpRows = (d.testPackages || []).map(function (p, i) {
+        return '<div class="doc-row"><div><div class="doc-name">' + esc(p.spec) + '</div><div class="doc-meta">' +
+          esc(p.plan) + ' &middot; ' + esc(p.type) + ' &middot; ' + esc(p.category) + ' &middot; ' + esc(p.weight) +
+          (p.finish ? ' &middot; ' + esc(p.finish) : '') +
+          ((p.docs || []).length ? ' &middot; &#128196; ' + p.docs.length + ' doc(s)' : '') + '</div></div>' +
+          '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="pkg-rm" data-i="' + i + '">&#10005;</button></div>';
+      }).join("");
       body = '<div class="section-block"><div class="section-title">Test Package</div>' +
-        '<div class="section-desc">Attach the test package data sheet for this Test Request.</div>' +
-        '<div class="upload-zone"><div class="big">&#128230;</div><button class="btn btn-outline" data-action="wizard-add-package">ADD PACKAGE</button></div>' +
+        '<div class="section-desc">Select the Test Package for this Test Request &mdash; cascading selection (Test Plan, Specification, Type, Category, Weight).</div>' +
+        '<div class="upload-zone" style="border-style:dashed"><button class="btn btn-primary" data-action="pkg-open">ADD PACKAGE +</button></div>' +
+        (tpRows || "") + "</div>" +
+        '<div class="section-block"><div class="section-title">Test Package Data Sheet</div>' +
+        '<div class="section-desc">Attach the test package data sheet file for this Test Request.</div>' +
+        '<div class="upload-zone"><div class="big">&#128230;</div><button class="btn btn-outline" data-action="wizard-add-package">ADD DATA SHEET FILE</button></div>' +
         fileRows(d.packages, "packages") + "</div>" +
         '<div class="section-block"><div class="section-title">Documents</div>' +
         '<div class="section-desc">Upload the Documents related to this Test Request.</div>' +
@@ -4311,6 +4374,10 @@ function viewDetail() {
       "</div></div>" +
       ((r.customFields || []).length ? '<div class="section-block"><div class="section-title">Additional Information</div><div class="summary-grid">' +
         r.customFields.map(function (b) { return item(b.label, (r.customData || {})["cf_" + b.id]); }).join("") + "</div></div>" : "") +
+      ((r.testPackages || []).length ? '<div class="section-block"><div class="section-title">Test Packages</div><div class="table-wrap"><table class="data"><thead><tr><th>Test Plan</th><th>Specification</th><th>Type</th><th>Category</th><th>Weight</th><th>Finish</th><th>Docs</th></tr></thead><tbody>' +
+        r.testPackages.map(function (p) {
+          return "<tr><td>" + esc(p.plan) + "</td><td>" + esc(p.spec) + "</td><td>" + esc(p.type) + "</td><td>" + esc(p.category) + "</td><td>" + esc(p.weight) + "</td><td>" + esc(p.finish || "-") + "</td><td>" + ((p.docs || []).length ? p.docs.map(esc).join(", ") : "-") + "</td></tr>";
+        }).join("") + "</tbody></table></div></div>" : "") +
       (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : ""),
     "SAMPLE": '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
       item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
@@ -5493,6 +5560,15 @@ function buildTrfPdf(req) {
       tableRow([{ x: 46, w: 260, text: name }, { x: 310, w: 130, text: g.method || "" }, { x: 444, w: 128, text: "Yes" }]);
     });
   }
+  /* Test Packages (cascading selections) */
+  if ((req.testPackages || []).length) {
+    section("TEST PACKAGES");
+    tableRow([{ x: 46, w: 150, text: "TEST PLAN" }, { x: 200, w: 130, text: "SPECIFICATION" }, { x: 334, w: 110, text: "TYPE/CATEGORY" }, { x: 448, w: 124, text: "WEIGHT / FINISH" }], true);
+    (req.testPackages || []).forEach(function (p) {
+      tableRow([{ x: 46, w: 150, text: p.plan }, { x: 200, w: 130, text: p.spec }, { x: 334, w: 110, text: p.type + " / " + p.category }, { x: 448, w: 124, text: p.weight + (p.finish ? ", " + p.finish : "") }]);
+      if ((p.docs || []).length) tableRow([{ x: 46, w: 526, text: "Docs: " + p.docs.join(", ") }]);
+    });
+  }
   /* Full information: custom boxes + attached documents */
   if ((req.customFields || []).length) {
     section("ADDITIONAL INFORMATION (CUSTOM BOXES)");
@@ -5543,6 +5619,92 @@ function toast(msg, kind) {
   el.textContent = msg;
   root.appendChild(el);
   setTimeout(function () { el.remove(); }, 3200);
+}
+
+/* ===== Select Test Packages modal (LS&Co reference) ===== */
+function openPkgModal() {
+  state.pkgModal = { plan: "", spec: "", type: "", category: "", weight: "", finish: "", docs: [] };
+  renderPkgModal();
+}
+function renderPkgModal() {
+  const m = state.pkgModal;
+  if (!m) return;
+  const root = document.getElementById("modalRoot");
+  root.style.display = "flex";
+  const opts = function (list, cur, ph) {
+    return '<option value=""' + (cur ? "" : " selected") + ">" + (ph || "-- Select --") + "</option>" +
+      list.map(function (o) { return '<option value="' + esc(o) + '"' + (o === cur ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("");
+  };
+  const types = m.spec ? tpTypesFor(m.spec) : [];
+  root.innerHTML = '<div class="modal modal-wide">' +
+    '<div class="pkg-head"><span class="chip chip-new">NEW</span><h3 style="margin:0">Select Test Packages</h3></div>' +
+    '<div class="pkg-grid">' +
+    '<div class="field"><label>Test Plan <span class="req">*</span></label>' +
+    '<select data-action="pkg-field" data-f="plan">' + opts(TP_PLANS, m.plan) + "</select></div>" +
+    '<div class="field"><label>Test Specification <span class="req">*</span></label>' +
+    '<select data-action="pkg-field" data-f="spec">' + opts(TP_SPECS, m.spec) + "</select></div>" +
+    '<div class="field"><label>Type <span class="req">*</span></label>' +
+    '<select data-action="pkg-field" data-f="type"' + (types.length ? "" : " disabled") + ">" + opts(types, m.type, types.length ? "-- Select --" : "Select Specification first") + "</select></div>" +
+    "</div>" +
+    '<div class="pkg-grid two">' +
+    '<div class="field"><label>Testing Category <span class="req">*</span></label>' +
+    '<select data-action="pkg-field" data-f="category"' + (m.type ? "" : " disabled") + ">" + opts(TP_CATEGORIES, m.category) + "</select></div>" +
+    '<div class="field"><label>Weight/Classification <span class="req">*</span></label>' +
+    '<select data-action="pkg-field" data-f="weight"' + (m.category ? "" : " disabled") + ">" + opts(TP_WEIGHTS, m.weight) + "</select></div>" +
+    "</div>" +
+    '<div class="field" style="margin-top:6px"><label>Special Content/Finish <span style="font-weight:400;color:var(--gray)">(select one, if applicable)</span></label>' +
+    '<div class="pkg-checks">' +
+    TP_FINISHES.map(function (f) {
+      return '<label class="pkg-check"><input type="checkbox" data-action="pkg-finish" data-v="' + esc(f) + '"' + (m.finish === f ? " checked" : "") + "> " + esc(f) + "</label>";
+    }).join("") +
+    "</div></div>" +
+    ((m.docs || []).length ? '<div class="pkg-docs">' + m.docs.map(function (n, i) {
+      return '<div class="doc-row"><div><div class="doc-name">' + esc(n) + '</div></div><button class="btn btn-outline btn-sm" data-action="pkg-rm-doc" data-i="' + i + '">Remove</button></div>';
+    }).join("") + "</div>" : "") +
+    '<div class="pkg-foot">' +
+    '<button class="btn btn-outline" data-action="pkg-docs">&#128196; ADD DOCUMENT(S)</button>' +
+    '<span style="flex:1"></span>' +
+    '<button class="btn btn-outline" data-action="pkg-clear">CLEAR</button>' +
+    '<button class="btn btn-primary" data-action="pkg-select">SELECT</button>' +
+    '<button class="btn btn-outline" data-action="pkg-select-another">SELECT AND ADD ANOTHER</button>' +
+    '<button class="btn btn-outline" data-action="pkg-close">CLOSE</button>' +
+    "</div></div>";
+}
+function pkgSelectAnd(addAnother) {
+  const m = state.pkgModal;
+  if (!m) return;
+  if (!m.plan || !m.spec || !m.type || !m.category || !m.weight) {
+    toast("Test Plan, Test Specification, Type, Testing Category \u0993 Weight/Classification \u09b8\u09ac \u09a8\u09bf\u09b0\u09cd\u09ac\u09be\u099a\u09a8 \u0995\u09b0\u09c1\u09a8", "error");
+    return;
+  }
+  state.wizard.data.testPackages = state.wizard.data.testPackages || [];
+  state.wizard.data.testPackages.push({ plan: m.plan, spec: m.spec, type: m.type, category: m.category, weight: m.weight, finish: m.finish, docs: (m.docs || []).slice() });
+  toast("Test Package added (" + state.wizard.data.testPackages.length + ")", "success");
+  if (addAnother) {
+    state.pkgModal = { plan: "", spec: "", type: "", category: "", weight: "", finish: "", docs: [] };
+    renderPkgModal();
+  } else {
+    state.pkgModal = null;
+    closeModal();
+  }
+  render();
+}
+function pkgDocsAdd() {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.multiple = true;
+  inp.style.display = "none";
+  document.body.appendChild(inp);
+  inp.addEventListener("change", function () {
+    const m = state.pkgModal;
+    if (m && inp.files && inp.files.length) {
+      for (let i = 0; i < inp.files.length; i++) m.docs.push(inp.files[i].name);
+      renderPkgModal();
+      toast(inp.files.length + " document(s) attached to package", "success");
+    }
+    document.body.removeChild(inp);
+  });
+  inp.click();
 }
 
 function confirmModal(title, text, okLabel, onOk) {
@@ -5655,6 +5817,30 @@ document.addEventListener("change", function (ev) {
 });
 document.addEventListener("keyup", function (ev) {
   if (ev.target && ev.target.getAttribute && ev.target.getAttribute("data-f") === "result") persistEntryField(ev.target);
+});
+
+/* Select Test Packages modal: selects fire "change", not "click" */
+document.addEventListener("change", function (ev) {
+  const t = ev.target;
+  if (!t || !t.getAttribute || !t.getAttribute("data-action")) return;
+  const act = t.getAttribute("data-action");
+  if (act === "pkg-field") {
+    const m = state.pkgModal;
+    if (!m) return;
+    const f = t.getAttribute("data-f");
+    m[f] = t.value;
+    if (f === "plan") { m.spec = ""; m.type = ""; m.category = ""; m.weight = ""; }
+    if (f === "spec") { m.type = ""; m.category = ""; m.weight = ""; }
+    if (f === "type") { m.category = ""; m.weight = ""; }
+    if (f === "category") { m.weight = ""; }
+    renderPkgModal();
+  } else if (act === "pkg-finish") {
+    const m2 = state.pkgModal;
+    if (!m2) return;
+    /* "select one" — আগেরটা uncheck হবে */
+    m2.finish = t.checked ? t.getAttribute("data-v") : "";
+    renderPkgModal();
+  }
 });
 
 document.addEventListener("click", function (ev) {
@@ -6300,6 +6486,50 @@ document.addEventListener("click", function (ev) {
         toast("#" + id + " reopened", "success");
         render();
       });
+      break;
+    }
+    case "pkg-open": openPkgModal(); break;
+    case "pkg-field": {
+      const m = state.pkgModal;
+      if (!m) break;
+      const f = t.getAttribute("data-f");
+      m[f] = t.value;
+      if (f === "plan") { m.spec = ""; m.type = ""; m.category = ""; m.weight = ""; }
+      if (f === "spec") { m.type = ""; m.category = ""; m.weight = ""; }
+      if (f === "type") { m.category = ""; m.weight = ""; }
+      if (f === "category") { m.weight = ""; }
+      renderPkgModal();
+      break;
+    }
+    case "pkg-finish": {
+      const m2 = state.pkgModal;
+      if (!m2) break;
+      const v = t.getAttribute("data-v");
+      /* "select one" — আগেরটা uncheck হবে */
+      m2.finish = t.checked ? v : "";
+      renderPkgModal();
+      break;
+    }
+    case "pkg-select": pkgSelectAnd(false); break;
+    case "pkg-select-another": pkgSelectAnd(true); break;
+    case "pkg-clear": {
+      const m3 = state.pkgModal;
+      if (m3) { m3.plan = ""; m3.spec = ""; m3.type = ""; m3.category = ""; m3.weight = ""; m3.finish = ""; renderPkgModal(); }
+      break;
+    }
+    case "pkg-close": state.pkgModal = null; closeModal(); break;
+    case "pkg-docs": pkgDocsAdd(); break;
+    case "pkg-rm-doc": {
+      const m4 = state.pkgModal;
+      if (m4) { m4.docs.splice(Number(t.getAttribute("data-i")), 1); renderPkgModal(); }
+      break;
+    }
+    case "pkg-rm": {
+      const arr = state.wizard.data.testPackages || [];
+      arr.splice(Number(t.getAttribute("data-i")), 1);
+      state.wizard.data.testPackages = arr;
+      toast("Test Package removed", "success");
+      render();
       break;
     }
     case "modal-cancel": closeModal(); break;

@@ -324,3 +324,17 @@ table.data tbody tr:hover{background:#f8fafc}
 /* --- Settings Edit & Delete hub cards --- */
 .editcard{border:1px solid var(--gray-light);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .editcard .btn{margin-top:auto}
+
+/* ===== Select Test Packages modal (LS&Co reference) ===== */
+.modal-wide{width:860px;max-width:96vw}
+.pkg-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.chip-new{background:var(--blue);color:#fff;font-size:11px;padding:3px 10px;border-radius:20px;letter-spacing:.5px}
+.pkg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.pkg-grid.two{grid-template-columns:repeat(2,1fr)}
+.pkg-checks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;margin-top:6px}
+.pkg-check{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;padding:5px 8px;border-radius:6px}
+.pkg-check:hover{background:var(--gray-light)}
+.pkg-check input{margin:0;cursor:pointer}
+.pkg-foot{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.pkg-docs{margin-top:10px}
+@media (max-width:760px){.pkg-grid,.pkg-grid.two,.pkg-checks{grid-template-columns:1fr}}
