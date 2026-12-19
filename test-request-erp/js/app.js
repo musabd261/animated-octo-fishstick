@@ -292,7 +292,18 @@ function buildRequestFromWizard(d, status) {
     packages: d.packages,
     documents: d.documents,
     customData: (function () { const o = {}; Object.keys(d || {}).forEach(function (k) { if (k.indexOf("cf_") === 0) o[k] = d[k]; }); return o; })(),
-    customFields: (state.wizard && state.wizard.boxes ? state.wizard.boxes.map(function (b) { return { id: b.id, label: b.label, step: b.step || 0 }; }) : []),
+    customFields: (function () {
+      const out = (state.wizard && state.wizard.boxes ? state.wizard.boxes.map(function (b) { return { id: b.id, label: b.label, step: b.step || 0 }; }) : []);
+      /* boxes added from Settings → Access Panel (Field Manager) save with the request too */
+      ["w0", "w1", "w2", "w3", "w4", "w5"].forEach(function (sec) {
+        (fieldCfg.custom[sec] || []).forEach(function (cf) {
+          if (out.some(function (b) { return b.id === cf.id; })) return;
+          const v = d["cf_" + cf.id];
+          if (v !== undefined && String(v).trim() !== "") out.push({ id: cf.id, label: cf.label, step: Number(sec.slice(1)) });
+        });
+      });
+      return out;
+    })(),
     issues: "",
     createdAt: new Date().toISOString().slice(0, 10),
     history: [{ at: new Date().toLocaleString(), action: status === "Draft" ? "Created as Draft" : "Created and Submitted" }]
@@ -364,33 +375,8 @@ function postProcessWizardFields() {
     if (!lab) return;
     if (fieldHidden(sec, lab.textContent)) el.parentNode.removeChild(el);
   });
-  /* every standard box gets a small ✕ + ✏ — Super Admin / Owner only.
-     Custom boxes (cf_) keep their own Delete Box button (also Super Admin only). */
-  Array.prototype.forEach.call(main.querySelectorAll(".field"), function (el) {
-    if (!isSuperAdmin()) return;
-    const lab = el.querySelector("label");
-    if (!lab || el.querySelector(".fm-x")) return;
-    const ctl = el.querySelector("[data-bind]");
-    if (ctl && (ctl.getAttribute("data-bind") || "").indexOf("cf_") === 0) return;
-    const x = document.createElement("button");
-    x.className = "fm-x";
-    x.type = "button";
-    x.title = "Delete this box";
-    x.setAttribute("data-action", "fm-hide-field");
-    x.setAttribute("data-sec", sec);
-    x.setAttribute("data-label", lab.textContent.trim());
-    x.innerHTML = "&#10005;";
-    el.appendChild(x);
-    const ed = document.createElement("button");
-    ed.className = "fm-edit";
-    ed.type = "button";
-    ed.title = "Edit box name";
-    ed.setAttribute("data-action", "fm-edit-field");
-    ed.setAttribute("data-sec", sec);
-    ed.setAttribute("data-orig", el.getAttribute("data-orig") || normLb(lab.textContent));
-    ed.innerHTML = "&#9998;";
-    el.appendChild(ed);
-  });
+  /* Box-structure Edit options (✕ delete, ✏ rename) live ONLY inside Settings →
+     Access Panel (Field Manager) — the wizard stays clean for information entry. */
   const customs = fieldCfg.custom[sec] || [];
   if (customs.length) {
     let grid = null;
@@ -407,7 +393,10 @@ function postProcessWizardFields() {
     }
     if (grid) {
       const d = state.wizard.data || {};
+      const boxIds = (state.wizard && state.wizard.boxes ? state.wizard.boxes.map(function (b) { return b.id; }) : []);
       customs.forEach(function (cf) {
+        /* already rendered as a request-level box (Additional Information) — avoid duplicate input */
+        if (boxIds.indexOf(cf.id) !== -1) return;
         const div = document.createElement("div");
         div.className = "field";
         const lab = document.createElement("label");
@@ -465,6 +454,14 @@ function viewSettings() {
     "</div></div>";
 }
 
+/* resolve a box label through the rename chain (Settings → Field Manager renames) */
+function renamedLabel(sec, orig) {
+  const ren = (fieldCfg.renamed && fieldCfg.renamed[sec]) || {};
+  let fin = ren[orig] || orig, guard = 0;
+  while (ren[fin] && guard++ < 5) fin = ren[fin];
+  return fin;
+}
+
 function viewFieldMgr() {
   if (!isSuperAdmin()) return '<div class="section-block"><div class="section-title">&#128274; Super Admin Only</div><div class="doc-meta">Access Panel (Field Manager) শুধু Super Admin / Owner ব্যবহার করতে পারবে।<br><b>কীভাবে ঢুকবেন:</b> Sign Out করে <b>superadmin / super123</b> দিয়ে লগইন করুন — তারপর বাম sidebar-এর ADMIN সেকশনে &#9881; Access Panel দেখা যাবে।</div></div>';
   const secs = [];
@@ -478,16 +475,19 @@ function viewFieldMgr() {
     const customs = fieldCfg.custom[s.key] || [];
     const rows = labels.map(function (lb) {
       const hidden = fieldHidden(s.key, lb);
-      return "<tr><td>" + esc(lb) + "</td>" +
+      const disp = renamedLabel(s.key, normLb(lb));
+      return "<tr><td>" + esc(disp) + "</td>" +
+        '<td style="width:60px;text-align:center"><button class="btn btn-outline btn-sm" title="Edit box name" data-action="fm-edit-field" data-sec="' + esc(s.key) + '" data-orig="' + esc(normLb(lb)) + '" data-cur="' + esc(disp) + '">&#9998;</button></td>' +
         '<td style="width:110px;text-align:center"><input type="checkbox"' + (hidden ? "" : " checked") + ' data-action="fm-toggle" data-sec="' + esc(s.key) + '" data-label="' + esc(lb) + '"></td></tr>';
     }).join("");
     const crows = customs.map(function (cf) {
       return "<tr><td><b>" + esc(cf.label) + '</b> <span class="doc-meta">(custom)</span></td>' +
+        '<td style="width:60px;text-align:center"><button class="btn btn-outline btn-sm" title="Edit box name" data-action="fm-edit-field" data-sec="' + esc(s.key) + '" data-cid="' + esc(cf.id) + '" data-cur="' + esc(cf.label) + '">&#9998;</button></td>' +
         '<td style="width:110px;text-align:center"><button class="btn btn-outline btn-sm" data-action="fm-delcustom" data-sec="' + esc(s.key) + '" data-id="' + esc(cf.id) + '">&#10005; Remove</button></td></tr>';
     }).join("");
     return '<div class="section-block"><div class="section-title">' + esc(s.title) + "</div>" +
       (rows || crows
-        ? '<div class="table-wrap"><table class="data"><thead><tr><th>Field Box</th><th style="width:110px">Visible</th></tr></thead><tbody>' + rows + crows + "</tbody></table></div>"
+        ? '<div class="table-wrap"><table class="data"><thead><tr><th>Field Box</th><th style="width:60px">Edit</th><th style="width:110px">Visible</th></tr></thead><tbody>' + rows + crows + "</tbody></table></div>"
         : '<div class="doc-meta">No field boxes discovered for this section yet.</div>') + "</div>";
   }).join("");
   const secOpts = secs.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.title) + "</option>"; }).join("");
@@ -734,14 +734,12 @@ function wizardCustomBoxes(step) {
     return '<div class="field" style="display:flex;gap:6px;align-items:flex-end">' +
       '<div style="flex:1"><label>' + esc(b.label) + '</label>' +
       '<input data-bind="' + key + '" value="' + esc(w.data[key] || "") + '" placeholder="Information..."></div>' +
-      (sa ? '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red);margin-bottom:2px" title="Delete this box and its information" data-action="wizard-delbox" data-id="' + esc(b.id) + '">&#128465; Delete Box</button>' : "") +
       "</div>";
   }).join("");
   return '<div class="section-block" style="border-style:dashed"><div class="section-title">Additional Information (Custom Boxes)</div>' +
-    '<div class="section-desc">' + (sa ? "নতুন Box যোগ করুন (+ Add Box), তথ্য লিখুন, বা Box ডিলিট করুন — সব তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে।" : "Box-এ তথ্য লিখুন — তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে। (Box যোগ/ডিলিট শুধু Super Admin / Owner করতে পারবে)") + "</div>" +
-    '<div class="cbox-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">' + rows + "</div>" +
-    (sa ? '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="wizard-addbox" data-step="' + step + '">&#10133; Add Box</button> ' +
-    '<button class="btn btn-outline btn-sm" data-action="fm-restore-step" data-sec="w' + step + '">&#9851; Restore Deleted Boxes</button></div>' : "") + "</div>";
+    '<div class="section-desc">Box-এ তথ্য লিখুন — তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে।' +
+    (sa ? " Box যোগ/ডিলিট/রিনেম করতে ⚙ Settings → Access Panel (Field Manager) ব্যবহার করুন।" : " (Box যোগ/ডিলিট/রিনেম শুধু Super Admin / Owner — Settings → Access Panel থেকে)") + "</div>" +
+    '<div class="cbox-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">' + rows + "</div></div>";
 }
 
 function viewWizard() {
@@ -2920,14 +2918,21 @@ document.addEventListener("click", function (ev) {
       if (!isSuperAdmin()) { toast("শুধু Super Admin / Owner এই কাজটি করতে পারবে", "error"); break; }
       const efSec = t.getAttribute("data-sec");
       const efOrig = t.getAttribute("data-orig");
+      const efCid = t.getAttribute("data-cid");
       const curLab = t.parentNode.querySelector("label");
-      const curName = curLab ? curLab.textContent.replace(/\s*\*+\s*$/, "").trim() : efOrig;
+      const curName = t.getAttribute("data-cur") || (curLab ? curLab.textContent.replace(/\s*\*+\s*$/, "").trim() : efOrig);
       const nv = window.prompt("Edit box name (\u09ac\u0995\u09cd\u09b8\u09c7\u09b0 \u09a8\u09be\u09ae \u09aa\u09b0\u09bf\u09ac\u09b0\u09cd\u09a4\u09a8 \u0995\u09b0\u09c1\u09a8):", curName);
       if (nv && nv.trim() && nv.trim() !== curName) {
-        fieldCfg.renamed = fieldCfg.renamed || {};
-        fieldCfg.renamed[efSec] = fieldCfg.renamed[efSec] || {};
-        if (nv.trim() === efOrig) delete fieldCfg.renamed[efSec][efOrig];
-        else fieldCfg.renamed[efSec][efOrig] = nv.trim();
+        if (efCid) {
+          const cArr = fieldCfg.custom[efSec] || [];
+          const cf = cArr.filter(function (c) { return c.id === efCid; })[0];
+          if (cf) cf.label = nv.trim();
+        } else {
+          fieldCfg.renamed = fieldCfg.renamed || {};
+          fieldCfg.renamed[efSec] = fieldCfg.renamed[efSec] || {};
+          if (nv.trim() === efOrig) delete fieldCfg.renamed[efSec][efOrig];
+          else fieldCfg.renamed[efSec][efOrig] = nv.trim();
+        }
         saveFieldCfg();
         toast("Box renamed: " + nv.trim(), "success");
       }
