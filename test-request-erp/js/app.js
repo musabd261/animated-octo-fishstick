@@ -2151,11 +2151,11 @@ function buildTrfPdf(req) {
     y -= bh + 4;
   }
   function tableRow(cols, header) {
-    if (y < 95) newPageF();
     const wrapped = cols.map(function (c) { return wrapText(c.text || "", Math.max(3, Math.floor(c.w / 4.0))); });
     let maxL = 1;
     wrapped.forEach(function (l) { maxL = Math.max(maxL, l.length); });
     const rh = maxL * 9 + 6;
+    if (y + 4 - rh < 60) newPageF();
     if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re f 0 0 0 rg");
     cols.forEach(function (c) { cur.push("0.55 0.55 0.55 RG 0.6 w " + c.x + " " + (y + 4 - rh) + " " + c.w + " " + rh + " re S 0 0 0 RG"); });
     wrapped.forEach(function (lines, ci) {
@@ -2165,21 +2165,47 @@ function buildTrfPdf(req) {
     });
     y -= rh;
   }
+  /* full-width label + wrapped value row (no column separators) */
+  function fullRow(label, value) {
+    const lines = wrapText(value || " ", 108);
+    const lh = 13, bh = lh + 5 + lines.length * 10;
+    if (y + 4 - bh < 60) newPageF();
+    cur.push("0.87 0.87 0.87 rg 40 " + (y + 4 - lh) + " 532 " + lh + " re f 0 0 0 rg");
+    cur.push("0.55 0.55 0.55 RG 0.6 w 40 " + (y + 4 - bh) + " 532 " + bh + " re S 40 " + (y + 4 - lh) + " 532 0.6 re S 0 0 0 RG");
+    cell(46, 6.5, true, label, y - 7);
+    let by = y + 4 - lh - 9;
+    lines.forEach(function (ln) { cell(46, 8, false, ln, by); by -= 10; });
+    y -= bh + 4;
+  }
   cell(40, 14, true, "TEST REQUEST FORM #" + req.id, y - 8);
   cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
   let hy = y - 28;
-  ["Status: " + (req.status || ""), "Division: " + (req.division || state.division || "Levi's"), "Requested By: " + (req.assignee || ""), "Date Issued: " + today].forEach(function (l) { cell(40, 8, false, l, hy); hy -= 12; });
+  ["Status: " + (req.status || ""), "Division: " + (req.division || state.division || "Levi's"), "Program: " + (req.program || ""), "Requested By: " + (req.assignee || ""), "Date Issued: " + today].forEach(function (l) { cell(40, 8, false, l, hy); hy -= 12; });
   y = hy - 6;
   cur.push("0.55 0.55 0.55 RG 0.8 w 40 " + y + " 532 0.8 re S 0 0 0 RG");
   y -= 12;
   section("APPLICANT CONTACT");
   kvRow([{ x: 46, w: 160, label: "FULL NAME", value: req.assignee }, { x: 216, w: 160, label: "COMPANY", value: req.supplier }, { x: 386, w: 176, label: "EMAIL", value: req.labContact }]);
+  kvRow([{ x: 46, w: 160, label: "DIVISION", value: req.division }, { x: 216, w: 160, label: "PROGRAM", value: req.program }, { x: 386, w: 176, label: "DATE ISSUED", value: today }]);
+  section("REQUEST");
+  kvRow([{ x: 46, w: 160, label: "TEST TYPE", value: req.testType }, { x: 216, w: 160, label: "TEST NATURE", value: req.testNature }, { x: 386, w: 176, label: "REPORT CATEGORY", value: req.reportCategory }]);
+  kvRow([{ x: 46, w: 160, label: "RELATED TRFS", value: req.relatedTrfs }, { x: 216, w: 160, label: "DATA SHEET IN TRF", value: req.includeDataSheet ? "Yes" : "No" }, { x: 386, w: 176, label: "STATUS", value: req.status }]);
+  if ((req.specificTesting || "").trim()) fullRow("SPECIFIC REQUIRED TESTING", req.specificTesting);
+  if ((req.notes || "").trim()) fullRow("COMMENTS / NOTES", req.notes);
   section("SAMPLE INFORMATION");
   kvRow([{ x: 46, w: 160, label: "DIVISION", value: req.division }, { x: 216, w: 160, label: "CATEGORY", value: req.category }, { x: 386, w: 176, label: "TEST PLAN", value: req.testPlan }]);
-  kvRow([{ x: 46, w: 160, label: "FA CODE", value: req.faCode }, { x: 216, w: 160, label: "MARKET", value: req.market }, { x: 386, w: 176, label: "MILL/SAMPLE STYLE", value: (req.millStyle || "") + (req.sampleStyle ? " / " + req.sampleStyle : "") }]);
+  kvRow([{ x: 46, w: 160, label: "SPECIFICATION", value: req.specification }, { x: 216, w: 160, label: "SUB BRAND", value: req.subBrand }, { x: 386, w: 176, label: "FA CODE", value: req.faCode }]);
+  kvRow([{ x: 46, w: 160, label: "MARKET", value: req.market }, { x: 216, w: 160, label: "MARKET REMARKS", value: req.marketRemarks }, { x: 386, w: 176, label: "CONSUMER GROUP", value: req.consumerGroup }]);
+  kvRow([{ x: 46, w: 160, label: "FABRIC TYPE", value: req.fabricType }, { x: 216, w: 160, label: "FABRIC PURCH WT", value: req.fabricPurchWt }, { x: 386, w: 176, label: "FABRIC 3HL WT", value: req.fabric3hlWt }]);
+  kvRow([{ x: 46, w: 160, label: "FIBER CONTENT", value: req.fiberContent }, { x: 216, w: 160, label: "ELONGATION", value: req.elongation }, { x: 386, w: 176, label: "MODULUS", value: req.modulus }]);
+  kvRow([{ x: 46, w: 160, label: "MILL/SAMPLE STYLE", value: (req.millStyle || "") + (req.sampleStyle ? " / " + req.sampleStyle : "") }, { x: 216, w: 160, label: "SAMPLE QTY", value: req.sampleQty }, { x: 386, w: 176, label: "FABRIC WIDTH", value: req.fabricWidth }]);
+  kvRow([{ x: 46, w: 160, label: "PRODUCT CODE", value: req.productCode }, { x: 216, w: 160, label: "COLOR NAME", value: req.colorName }, { x: 386, w: 176, label: "SEASON", value: req.season }]);
+  kvRow([{ x: 46, w: 160, label: "END USE", value: req.endUse }, { x: 216, w: 160, label: "GARMENT VENDOR", value: req.garmentVendor }, { x: 386, w: 176, label: "FINISH NAME", value: req.finishName }]);
+  if ((req.sampleDescription || "").trim()) fullRow("SAMPLE DESCRIPTION", req.sampleDescription);
   section("LABORATORY");
-  kvRow([{ x: 46, w: 160, label: "TESTING LAB", value: req.lab }, { x: 216, w: 160, label: "LAB SITE", value: req.labSite }, { x: 386, w: 176, label: "REPORT NEEDED BY", value: req.reportNeededBy }]);
-  kvRow([{ x: 46, w: 160, label: "SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }, { x: 386, w: 176, label: "LAB CONTACT", value: req.labContact }]);
+  kvRow([{ x: 46, w: 160, label: "LAB TYPE", value: req.labType }, { x: 216, w: 160, label: "TESTING LAB", value: req.lab }, { x: 386, w: 176, label: "LAB SITE", value: req.labSite }]);
+  kvRow([{ x: 46, w: 160, label: "SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "REPORT NEEDED BY", value: req.reportNeededBy }, { x: 386, w: 176, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }]);
+  kvRow([{ x: 46, w: 160, label: "LAB CONTACT", value: req.labContact }, { x: 216, w: 160, label: "CREATED", value: req.createdAt || "" }, { x: 386, w: 176, label: "VALID UNTIL", value: req.validUntil || "" }]);
   section("TEST SELECTION");
   if (!selTests.length) { cell(46, 8, false, "No Test Packages Selected yet.", y - 6); y -= 16; }
   else {
@@ -2189,6 +2215,20 @@ function buildTrfPdf(req) {
       tableRow([{ x: 46, w: 260, text: name }, { x: 310, w: 130, text: g.method || "" }, { x: 444, w: 128, text: "Yes" }]);
     });
   }
+  /* Full information: custom boxes + attached documents */
+  if ((req.customFields || []).length) {
+    section("ADDITIONAL INFORMATION (CUSTOM BOXES)");
+    (req.customFields || []).forEach(function (f) {
+      fullRow(String(f.label || "Box").toUpperCase(), (req.customData || {})["cf_" + f.id] || "");
+    });
+  }
+  section("DOCUMENTS");
+  const trfDocs = [].concat(req.certificates || [], req.packages || [], req.documents || []).filter(Boolean);
+  if (!trfDocs.length) { cell(46, 8, false, "No documents attached.", y - 6); y -= 16; }
+  else trfDocs.forEach(function (d) {
+    if (y < 95) newPageF();
+    wrapText("- " + d, 100).forEach(function (ln) { cell(46, 8, false, ln, y - 6); y -= 12; });
+  });
   if (y < 200) newPageF();
   section("REQUESTED BY");
   tableRow([{ x: 46, w: 200, text: "REQUESTED BY" }, { x: 250, w: 180, text: "SIGNATURE" }, { x: 434, w: 138, text: "DATE" }], true);
