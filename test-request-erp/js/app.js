@@ -620,7 +620,12 @@ function viewWizard() {
   const inp = function (key, ph, type) {
     return '<input type="' + (type || "text") + '" data-bind="' + key + '" placeholder="' + esc(ph || "") + '" value="' + esc(d[key]) + '">';
   };
-  const dropdown = function (key, opts) { return '<select data-bind="' + key + '">' + sel(opts, d[key]) + "</select>"; };
+  const dropdown = function (key, opts) {
+    const cur = d[key];
+    return '<select data-bind="' + key + '">' +
+      (cur ? "" : '<option value="" disabled selected>— Select —</option>') +
+      sel(opts, cur) + "</select>";
+  };
 
   let body = "";
   let foot = "";
