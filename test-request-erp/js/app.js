@@ -3330,10 +3330,13 @@ document.addEventListener("change", function (ev) {
     /* "Edit value..." chosen — type a custom text for this box */
     const nv = window.prompt("Box-\u098f\u09b0 \u09ad\u09bf\u09a4\u09b0\u09c7\u09b0 \u09b2\u09c7\u0996\u09be Edit \u0995\u09b0\u09c1\u09a8:", d[key] || "");
     if (nv && nv.trim()) d[key] = nv.trim();
+    if (state.wizard.errors && state.wizard.errors[key]) delete state.wizard.errors[key];
     render();
     return;
   }
   else d[key] = ev.target.value;
+  /* মান দেয়া হলে ওই Box-এর লাল এরর সাথে সাথে মুছে ফেলা হয় ("Supplier is required" ইত্যাদি) */
+  if (state.wizard.errors && state.wizard.errors[key]) { delete state.wizard.errors[key]; render(); }
 });
 
 document.addEventListener("submit", function (ev) {
