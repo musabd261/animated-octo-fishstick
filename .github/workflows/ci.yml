@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax check (mobile-banking-erp)
+        run: node --check js/app.js
+      - name: Syntax check (test-request-erp)
+        run: |
+          node --check test-request-erp/js/data.js
+          node --check test-request-erp/js/app.js
+      - name: Smoke test (test-request-erp)
+        run: node test-request-erp/tests/smoke.test.js
