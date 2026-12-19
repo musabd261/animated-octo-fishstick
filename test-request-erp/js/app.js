@@ -334,6 +334,21 @@ function postProcessWizardFields() {
   const sec = "w" + state.wizard.step;
   const main = document.getElementById("main");
   if (!main || !main.querySelectorAll) return;
+  /* 1. apply saved box renames (✏ Edit box name) — template labels are always seed names */
+  const ren = (fieldCfg.renamed = fieldCfg.renamed || {})[sec] || {};
+  Array.prototype.forEach.call(main.querySelectorAll(".field"), function (el) {
+    const lab = el.querySelector("label");
+    if (!lab) return;
+    const span = lab.querySelector(".req");
+    const orig = normLb(lab.textContent);
+    let fin = ren[orig] || orig, guard = 0;
+    while (ren[fin] && guard++ < 5) fin = ren[fin];
+    if (fin !== orig) {
+      lab.textContent = fin + (span ? " " : "");
+      if (span) lab.appendChild(span);
+    }
+    el.setAttribute("data-orig", orig);
+  });
   const known = fieldCfg.known[sec] || {};
   let allFields = main.querySelectorAll(".field");
   Array.prototype.forEach.call(allFields, function (el) {
@@ -365,6 +380,15 @@ function postProcessWizardFields() {
     x.setAttribute("data-label", lab.textContent.trim());
     x.innerHTML = "&#10005;";
     el.appendChild(x);
+    const ed = document.createElement("button");
+    ed.className = "fm-edit";
+    ed.type = "button";
+    ed.title = "Edit box name";
+    ed.setAttribute("data-action", "fm-edit-field");
+    ed.setAttribute("data-sec", sec);
+    ed.setAttribute("data-orig", el.getAttribute("data-orig") || normLb(lab.textContent));
+    ed.innerHTML = "&#9998;";
+    el.appendChild(ed);
   });
   const customs = fieldCfg.custom[sec] || [];
   if (customs.length) {
@@ -425,6 +449,7 @@ function viewSettings() {
     '<button class="btn btn-outline" data-action="goto-protocols">&#128213; Protocols</button>' +
     '<button class="btn btn-outline" data-action="goto-testpkg">&#128230; Test Package Search</button>' +
     '<button class="btn btn-outline" data-action="goto-reqmgmt">&#128221; Test Requests (Edit / Delete)</button>' +
+    '<button class="btn btn-outline" data-action="goto-lists">&#128203; Dropdown Lists (Edit)</button>' +
     '<button class="btn btn-outline" data-action="goto-supplierusers">&#129485; Supplier Users</button>' +
     '<button class="btn btn-outline" data-action="goto-products">&#128085; Products/Materials</button>' +
     '<button class="btn btn-outline" data-action="goto-orders">&#129534; Orders</button>' +
@@ -570,9 +595,11 @@ function render() {
   else if (state.view === "protocols") main.innerHTML = viewProtocols();
   else if (state.view === "fieldmgr") main.innerHTML = viewFieldMgr();
   else if (state.view === "reqmgmt") main.innerHTML = viewReqMgmt();
+  else if (state.view === "lists") main.innerHTML = viewLists();
   else if (state.view === "settings") main.innerHTML = viewSettings();
   else main.innerHTML = viewDashboard();
   if (state.view === "new") postProcessWizardFields();
+  syncDivisionMenu();
   renderRail();
   renderModuleNav();
   if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
@@ -1197,6 +1224,26 @@ function viewDocs() {
     '<div class="page-sub">All test packages and documents &middot; " + items.length + " file(s)</div></div></div>' +
     '<div class="card table-wrap"><table class="data"><thead><tr><th>File Name</th><th>Type</th><th>Request</th><th>Size</th><th></th></tr></thead><tbody>' +
     (items.length ? tableRows : '<tr><td colspan="5">' + empty + "</td></tr>") + "</tbody></table></div>";
+}
+
+/* Settings → Dropdown Lists: add / edit / delete options for every dropdown */
+function viewLists() {
+  const cards = Object.keys(LIST_DEFS).map(function (k) {
+    const def = LIST_DEFS[k];
+    const rows = def.arr.map(function (o, i) {
+      return '<div style="display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)">' +
+        '<span style="flex:1">' + esc(o) + "</span>" +
+        '<button class="btn btn-outline btn-sm" data-action="ls-rename" data-list="' + k + '" data-i="' + i + '">&#9998; Edit</button> ' +
+        '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="ls-del" data-list="' + k + '" data-i="' + i + '">&#128465; Delete</button></div>';
+    }).join("");
+    return '<div class="section-block"><div class="section-title">' + esc(def.title) + ' <span class="doc-meta">(' + def.arr.length + " options)</span></div>" + rows +
+      '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="ls-add" data-list="' + k + '">&#10133; Add Option</button></div></div>';
+  }).join("");
+  return '<div class="page-head"><div><div class="page-title">Dropdown Lists (Edit)</div>' +
+    '<div class="page-sub">Division, Program, Supplier \u09b8\u09b9 \u09b8\u09ac \u09a1\u09cd\u09b0\u09aa\u09a1\u09be\u0989\u09a8\u09c7\u09b0 \u0985\u09aa\u09b6\u09a8 \u09af\u09cb\u0997 / Edit / Delete \u0995\u09b0\u09c1\u09a8 \u2014 \u09aa\u09b0\u09bf\u09ac\u09b0\u09cd\u09a4\u09a8 \u09b8\u09ac \u09ab\u09b0\u09cd\u09ae\u09c7 \u09b8\u09be\u09a5\u09c7 \u09b8\u09be\u09a5\u09c7 \u09a6\u09c7\u0996\u09be \u09af\u09be\u09ac\u09c7</div></div></div>' +
+    '<div class="toolbar"><button class="btn btn-outline" data-action="goto-settings">&#9881; Back to Settings</button>' +
+    '<button class="btn btn-outline" data-action="ls-reset">&#9851; Restore Default Lists</button></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px">' + cards + "</div>";
 }
 
 /* Settings → Test Requests: full-information Edit / Delete management */
@@ -2307,6 +2354,46 @@ document.addEventListener("click", function (ev) {
     case "goto-supplierusers": state.view = "supplierusers"; render(); break;
     case "goto-testpkg": state.view = "testpkg"; render(); break;
     case "goto-reqmgmt": state.view = "reqmgmt"; render(); break;
+    case "goto-lists": state.view = "lists"; render(); break;
+    case "ls-rename": {
+      const lrK = t.getAttribute("data-list"), lrI = +t.getAttribute("data-i");
+      const lrOld = LIST_DEFS[lrK].arr[lrI];
+      const lrNv = window.prompt("Edit option (\u0985\u09aa\u09b6\u09a8 Edit \u0995\u09b0\u09c1\u09a8):", lrOld);
+      if (lrNv && lrNv.trim() && lrNv.trim() !== lrOld) { LIST_DEFS[lrK].arr[lrI] = lrNv.trim(); saveLists(); toast("Option updated", "success"); }
+      render();
+      break;
+    }
+    case "ls-del": {
+      const ldK = t.getAttribute("data-list"), ldI = +t.getAttribute("data-i");
+      const ldVal = LIST_DEFS[ldK].arr[ldI];
+      confirmModal("Delete Option?", '"' + ldVal + '" will be removed from the ' + LIST_DEFS[ldK].title + ' dropdown.', "Delete", function () {
+        if (LIST_DEFS[ldK].arr.length <= 1) { toast("At least one option is required", "error"); render(); return; }
+        LIST_DEFS[ldK].arr.splice(ldI, 1);
+        saveLists();
+        toast("Option deleted", "success");
+        render();
+      });
+      break;
+    }
+    case "ls-add": {
+      const laK = t.getAttribute("data-list");
+      const laNv = window.prompt("New option (\u09a8\u09a4\u09c1\u09a8 \u0985\u09aa\u09b6\u09a8 \u09b2\u09bf\u0996\u09c1\u09a8):", "");
+      if (laNv && laNv.trim()) { LIST_DEFS[laK].arr.push(laNv.trim()); saveLists(); toast("Option added", "success"); }
+      render();
+      break;
+    }
+    case "ls-reset": {
+      confirmModal("Restore Default Lists?", "All custom dropdown changes will be discarded and the default option lists restored.", "Restore", function () {
+        Object.keys(LIST_DEFS).forEach(function (k) {
+          const arr = LIST_DEFS[k].arr;
+          arr.splice.apply(arr, [0, arr.length].concat(LIST_DEFAULTS[k]));
+        });
+        try { localStorage.removeItem(LS_LISTS_KEY); } catch (e) {}
+        toast("Default lists restored", "success");
+        render();
+      });
+      break;
+    }
     case "reqmgmt-edit": startEditWizard(Number(t.getAttribute("data-id"))); break;
     case "reqmgmt-del": {
       const delId = Number(t.getAttribute("data-id"));
@@ -2750,6 +2837,23 @@ document.addEventListener("click", function (ev) {
       });
       break;
     }
+    case "fm-edit-field": {
+      const efSec = t.getAttribute("data-sec");
+      const efOrig = t.getAttribute("data-orig");
+      const curLab = t.parentNode.querySelector("label");
+      const curName = curLab ? curLab.textContent.replace(/\s*\*+\s*$/, "").trim() : efOrig;
+      const nv = window.prompt("Edit box name (\u09ac\u0995\u09cd\u09b8\u09c7\u09b0 \u09a8\u09be\u09ae \u09aa\u09b0\u09bf\u09ac\u09b0\u09cd\u09a4\u09a8 \u0995\u09b0\u09c1\u09a8):", curName);
+      if (nv && nv.trim() && nv.trim() !== curName) {
+        fieldCfg.renamed = fieldCfg.renamed || {};
+        fieldCfg.renamed[efSec] = fieldCfg.renamed[efSec] || {};
+        if (nv.trim() === efOrig) delete fieldCfg.renamed[efSec][efOrig];
+        else fieldCfg.renamed[efSec][efOrig] = nv.trim();
+        saveFieldCfg();
+        toast("Box renamed: " + nv.trim(), "success");
+      }
+      render();
+      break;
+    }
     case "fm-restore-step": {
       const rsSec = t.getAttribute("data-sec");
       if (fieldCfg.hidden[rsSec]) { delete fieldCfg.hidden[rsSec]; saveFieldCfg(); }
@@ -2895,22 +2999,23 @@ document.addEventListener("submit", function (ev) {
   }
 });
 
-(function boot() {
+/* Rebuild the topbar Division menu from the (editable) DIVISIONS list */
+function syncDivisionMenu() {
   const menu = document.getElementById("divisionMenu");
-  if (menu && menu.querySelectorAll) {
-    const current = Array.prototype.map.call(menu.querySelectorAll(".drop-item"), function (b) { return b.getAttribute("data-value"); });
-    const missing = DIVISIONS.filter(function (d) { return current.indexOf(d) === -1; });
-    if (missing.length) {
-      missing.forEach(function (d) {
-        const b = document.createElement("button");
-        b.className = "drop-item";
-        b.setAttribute("data-action", "set-division");
-        b.setAttribute("data-value", d);
-        b.textContent = d;
-        menu.appendChild(b);
-      });
-    }
-  }
+  if (!menu || !menu.querySelectorAll) return;
+  Array.prototype.slice.call(menu.querySelectorAll('.drop-item[data-action="set-division"]')).forEach(function (b) { b.parentNode.removeChild(b); });
+  DIVISIONS.forEach(function (d) {
+    const b = document.createElement("button");
+    b.className = "drop-item";
+    b.setAttribute("data-action", "set-division");
+    b.setAttribute("data-value", d);
+    b.textContent = d;
+    menu.appendChild(b);
+  });
+}
+
+(function boot() {
+  syncDivisionMenu();
   loadRequests();
   document.querySelectorAll(".app-version").forEach(function (el) { el.textContent = "Version " + APP_VERSION; });
   discoverWizardFields();
