@@ -547,12 +547,20 @@ table.data tbody tr:hover{background:#f8fafc}
 .pf-stat .n.ok{color:#1a7f37}
 .pf-stat .n.bad{color:var(--red)}
 .pf-stat .k{font-size:11.5px;color:var(--gray);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+
+/* v1.33.0 USER PROFILE + NOTIFICATION PREFERENCES two-column layout */
+.pf-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;align-items:start}
+.pf-form{display:flex;flex-direction:column;gap:10px;max-width:520px}
+.pf-notif{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--gray-light);border-radius:10px;margin-bottom:8px;font-size:13.5px;cursor:pointer}
+.pf-notif:hover{background:#fafbfc}
+.pf-notif b{font-size:13.5px}
+@media (max-width:900px){.pf-grid{grid-template-columns:1fr}}
 </style>
 <script>
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.32.0";
+const APP_VERSION = "1.33.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -3689,7 +3697,7 @@ function syncFieldMgrNav() {
 const LS_PREFS_KEY = "tre_prefs_v1";
 let prefs = (function () {
   try { const s = JSON.parse(localStorage.getItem(LS_PREFS_KEY) || "null"); if (s && typeof s === "object") return s; } catch (e) {}
-  return { defaultDivision: "", landing: "list", emailDigest: false };
+  return { defaultDivision: "", landing: "list", emailDigest: false, notifTrf: true, notifResults: true, notifApprovals: true };
 })();
 function savePrefs() { try { localStorage.setItem(LS_PREFS_KEY, JSON.stringify(prefs)); return true; } catch (e) { return false; } }
 function applyPrefs() {
@@ -3726,37 +3734,55 @@ function syncUserMenu() {
 function viewProfile() {
   const u = sessionUser();
   if (!u) { state.view = "list"; return viewList(); }
-  const item = function (k, v) { return '<div class="summary-item"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v || "-") + "</div></div>"; };
-  const stat = function (k, v, cls) { return '<div class="pf-stat"><div class="n ' + (cls || "") + '">' + v + '</div><div class="k">' + esc(k) + "</div></div>"; };
-  const mine = scopedRequests(state.requests);
-  const myTrfs = mine.filter(function (r) { return (r.assignee || "") === u.name; });
-  const passed = myTrfs.filter(function (r) { return r.conclusion === "Pass"; }).length;
-  const failed = myTrfs.filter(function (r) { return r.conclusion === "Fail"; }).length;
-  const pending = myTrfs.filter(function (r) { return !r.conclusion || r.conclusion === "-" || r.conclusion === "None"; }).length;
-  const info = item("Role", roleName(u.role)) + item("Email / Login", userEmail(u)) + item("Username", u.username) +
-    (u.phone ? item("Phone", u.phone) : "") + (u.alias ? item("Organization Alias", u.alias) : "") +
-    (u.supplier ? item("Supplier", u.supplier) : "") + (u.lab ? item("Lab", u.lab) : "") +
-    item("Data Access", u.supplier ? "Own supplier only" : u.lab ? "Assigned lab only" : (sessionRole() === "user" ? "All reports (download only)" : "All data"));
-  const recent = mine.slice(0, 5).map(function (r) {
-    return '<div class="doc-row"><div><div class="doc-name">#' + r.id + " &mdash; " + esc(r.specification || r.testPlan || "Test Request") + '</div><div class="doc-meta">' + esc(r.status || "") + (r.conclusion && r.conclusion !== "-" ? " &middot; Conclusion: " + esc(r.conclusion) : "") + "</div></div>" +
-      '<button class="btn btn-outline btn-sm" data-action="open-detail" data-id="' + r.id + '">Open</button></div>';
-  }).join("");
+  const parts = (u.name || "").trim().split(/\s+/).filter(function (x) { return x; });
+  const first = parts[0] || "";
+  const last = parts.length > 1 ? parts[parts.length - 1] : "";
+  const middle = parts.length > 2 ? parts.slice(1, parts.length - 1).join(" ") : "";
+  const mgrs = usersList.filter(function (x) { return x.role === "manager"; }).map(function (x) { return esc(x.name); }).join(", ") || "&#8212;";
+  const company = u.supplier || u.lab || "Levi Strauss & Co.";
+  const pw = function (id, label, val) {
+    return '<div class="field"><label>' + label + "</label>" +
+      '<div style="display:flex;gap:6px;align-items:center"><input id="' + id + '" type="password" placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;" value="' + esc(val || "") + '" style="flex:1">' +
+      '<button class="btn btn-outline btn-sm" type="button" data-action="pf-eye" data-target="' + id + '" title="Show / Hide">&#128065;</button></div></div>';
+  };
+  const notif = function (key, label, desc) {
+    return '<label class="pf-notif"><input type="checkbox" data-pref="' + key + '"' + (prefs[key] ? " checked" : "") + "> <span><b>" + label + "</b>" + (desc ? '<br><span class="doc-meta">' + desc + "</span>" : "") + "</span></label>";
+  };
   return '<div class="page-head"><div><div class="page-title">&#128100; Profile</div>' +
-    '<div class="page-sub">Your account, access scope and activity at a glance.</div></div>' +
-    '<div class="toolbar"><button class="btn btn-outline" data-action="goto-preferences">&#9881; Preferences</button>' +
-    '<button class="btn btn-primary" data-action="logout">&#9099; Sign out</button></div></div>' +
-    '<div class="card pf-hero"><div class="pf-avatar">' + esc(userInitials(u)) + "</div>" +
-    '<div class="pf-hero-info"><div class="pf-name">' + esc(u.name) + '</div>' +
-    '<div class="pf-mail">' + esc(userEmail(u)) + "</div>" +
-    '<div style="margin-top:8px"><span class="chip chip-blue">' + esc(roleName(u.role)) + "</span>" +
-    (u.supplier ? ' <span class="chip">' + esc(u.supplier) + "</span>" : "") +
-    (u.lab ? ' <span class="chip">' + esc(u.lab) + "</span>" : "") + "</div></div></div>" +
-    '<div class="card pf-stats">' + stat("My TRFs", myTrfs.length) + stat("Pass", passed, "ok") + stat("Fail", failed, "bad") + stat("Pending", pending) + stat("Reports Visible", mine.length) + "</div>" +
-    '<div class="section-block"><div class="section-title">Account Information</div><div class="summary-grid">' + info + "</div>" +
-    '<div class="doc-meta" style="margin-top:8px">Name, role or supplier change \\u0995\\u09b0\\u09a4\\u09c7 Super Admin \\u098f\\u09b0 \\u0995\\u09be\\u099b\\u09c7 \\u0985\\u09a8\\u09c1\\u09b0\\u09cb\\u09a7 \\u0995\\u09b0\\u09c1\\u09a8 (Settings \\u2192 Access Panel)\\u0964</div></div>' +
-    '<div class="section-block"><div class="section-title">Recent Test Requests</div>' +
-    (recent || '<div class="doc-meta">No test requests visible for your role yet.</div>') + "</div>";
+    '<div class="page-sub">USER PROFILE &amp; NOTIFICATION PREFERENCES</div></div>' +
+    '<div class="toolbar"><span class="chip chip-blue">' + esc(roleName(u.role)) + "</span></div></div>" +
+    '<div class="pf-grid">' +
+    /* ---- left: USER PROFILE ---- */
+    '<div class="section-block"><div class="section-title">USER PROFILE</div>' +
+    '<div class="doc-meta" style="margin-bottom:6px">Please contact your manager for corrections needed in non-editable fields.</div>' +
+    '<div class="doc-meta" style="margin-bottom:12px">If you use multiple brand/retailer sites, your email and password are the same for all sites.</div>' +
+    '<div class="pf-form">' +
+    '<div class="field"><label>Email</label><input type="email" value="' + esc(userEmail(u)) + '" readonly disabled title="Email is not editable &#8212; contact your manager" style="background:var(--gray-light);color:var(--gray)"></div>' +
+    pw("pfPass", "Password", "") + pw("pfPass2", "Confirm Password", "") +
+    '<div class="field"><label>First Name <span style="color:var(--red)">*</span></label><input id="pfFirst" value="' + esc(first) + '"></div>' +
+    '<div class="field"><label>Middle Name</label><input id="pfMiddle" value="' + esc(middle) + '"></div>' +
+    '<div class="field"><label>Last Name</label><input id="pfLast" value="' + esc(last) + '"></div>' +
+    '<div class="field"><label>Phone Number</label><input id="pfPhone" value="' + esc(u.phone || "") + '" placeholder="+880 ..."></div>' +
+    '<button class="btn btn-primary" style="margin-top:4px" data-action="pf-save">SAVE CHANGES</button>' +
+    "</div>" +
+    '<div class="section-block" style="margin-top:14px;background:var(--gray-light);border-style:dashed"><div class="section-title" style="font-size:13px">COMPANY INFORMATION</div>' +
+    '<div style="font-weight:700;margin-bottom:2px">' + esc(company) + "</div>" +
+    '<div class="doc-meta">Associated Managers</div>' +
+    '<div style="font-size:13.5px">' + mgrs + "</div>" +
+    (u.alias ? '<div class="doc-meta" style="margin-top:6px">Organization Alias: ' + esc(u.alias) + "</div>" : "") +
+    "</div></div>" +
+    /* ---- right: NOTIFICATION PREFERENCES ---- */
+    '<div class="section-block"><div class="section-title">NOTIFICATION PREFERENCES</div>' +
+    '<div class="doc-meta" style="margin-bottom:10px">Choose which events send you notifications. \\u09aa\\u09cd\\u09b0\\u09a4\\u09bf\\u099f\\u09bf \\u09aa\\u09b0\\u09bf\\u09ac\\u09b0\\u09cd\\u09a4\\u09a8 \\u09b8\\u09be\\u09a5\\u09c7 \\u09b8\\u09be\\u09a5\\u09c7 \\u09b8\\u09be\\u09ad \\u09b9\\u09af\\u09bc\\u0964</div>' +
+    notif("notifTrf", "TRF Submitted", "\\u09a8\\u09a4\\u09c1\\u09a8 Test Request submit \\u09b9\\u09b2\\u09c7 \\u099c\\u09be\\u09a8\\u09be\\u09a8")
+    + notif("notifResults", "Results Published", "Lab \\u09b0\\u09c7\\u099c\\u09b2\\u09cd\\u099f \\u09aa\\u09be\\u0993\\u09af\\u09bc\\u09be \\u0997\\u09c7\\u09b2\\u09c7 \\u099c\\u09be\\u09a8\\u09be\\u09a8")
+    + notif("notifApprovals", "Approvals &amp; Concessions", "\\u0985\\u09a8\\u09c1\\u09ae\\u09cb\\u09a6\\u09a8 \\u0993 Concession \\u0986\\u09aa\\u09a1\\u09c7\\u099f \\u09b9\\u09b2\\u09c7 \\u099c\\u09be\\u09a8\\u09be\\u09a8")
+    + notif("emailDigest", "Weekly Summary Email", "\\u09aa\\u09cd\\u09b0\\u09a4\\u09bf \\u09b8\\u09aa\\u09cd\\u09a4\\u09be\\u09b9 \\u0986\\u09ae\\u09be\\u09b0 Test Request-\\u09c7\\u09b0 \\u09b8\\u09be\\u09b0\\u09be\\u0982\\u09b6 (demo)") +
+    '<div class="doc-meta" style="margin-top:10px">&#9432; \\u098f\\u0987 \\u09aa\\u09be\\u0993\\u09af\\u09bc\\u09be \\u09ac\\u09cd\\u09b0\\u09be\\u0989\\u099c\\u09be\\u09b0-\\u09c7 \\u09b8\\u0987\\u09ad \\u09b9\\u09af\\u09bc \\u098f\\u09ac\\u0982 \\u09aa\\u09b0\\u09c7\\u09b0 login-\\u098f\\u0993 \\u09a5\\u09be\\u0995\\u09ac\\u09c7\\u0964</div>' +
+    "</div>" +
+    "</div>";
 }
+
 function viewPrefs() {
   const u = sessionUser();
   if (!u) { state.view = "list"; return viewList(); }
@@ -6087,7 +6113,7 @@ document.addEventListener("change", function (evp) {
   const t2 = evp.target;
   if (t2 && t2.getAttribute && t2.getAttribute("data-pref")) {
     const k = t2.getAttribute("data-pref");
-    if (k === "emailDigest") prefs[k] = t2.checked; else prefs[k] = t2.value;
+    if (t2.type === "checkbox") prefs[k] = t2.checked; else prefs[k] = t2.value;
     savePrefs();
     toast("Preference saved", "success");
   }
@@ -6197,6 +6223,32 @@ document.addEventListener("click", function (ev) {
     case "goto-docs": state.view = "docs"; render(); break;
     case "goto-approvals": state.view = "approvals"; render(); break;
     case "goto-contacts": state.view = "contacts"; render(); break;
+    case "pf-save": {
+      const u2 = sessionUser();
+      if (!u2) break;
+      const g2 = function (id) { const el = document.getElementById(id); return el ? el.value : ""; };
+      const pwv = g2("pfPass"), pw2v = g2("pfPass2");
+      const fv = g2("pfFirst").trim(), mv = g2("pfMiddle").trim(), lv = g2("pfLast").trim(), phv = g2("pfPhone").trim();
+      if (!fv) { toast("First Name is required", "error"); break; }
+      if ((pwv || pw2v) && pwv.length < 4) { toast("Password must be at least 4 characters", "error"); break; }
+      if ((pwv || pw2v) && pwv !== pw2v) { toast("Password and Confirm Password do not match", "error"); break; }
+      const lu = usersList.filter(function (x) { return x.username === u2.username; })[0];
+      if (lu) {
+        lu.name = [fv, mv, lv].filter(function (x) { return x; }).join(" ");
+        if (phv) lu.phone = phv; else delete lu.phone;
+        if (pwv) lu.password = pwv;
+        if (!saveUsers()) { toast("Storage full - could not save", "error"); break; }
+      }
+      syncUserMenu();
+      toast("Profile updated successfully", "success");
+      render();
+      break;
+    }
+    case "pf-eye": {
+      const tgt = document.getElementById(t.getAttribute("data-target"));
+      if (tgt) tgt.type = tgt.type === "password" ? "text" : "password";
+      break;
+    }
     case "goto-profile": state.view = "profile"; render(); break;
     case "goto-preferences": state.view = "prefs"; render(); break;
     case "goto-track": state.view = "track"; render(); break;
