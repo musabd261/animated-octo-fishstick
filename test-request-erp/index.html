@@ -100,11 +100,16 @@
         </div>
       </div>
       <div class="dropdown">
-        <button class="avatar-btn" data-action="toggle-dropdown" data-target="userMenu">A</button>
+        <button class="avatar-btn" id="avatarBtn" data-action="toggle-dropdown" data-target="userMenu">A</button>
         <div class="drop-menu right" id="userMenu" style="display:none">
-          <div class="drop-head" id="userMenuHead">admin@lsco.com</div>
-          <button class="drop-item" data-action="goto-dashboard">Dashboard</button>
-          <button class="drop-item" data-action="logout">Sign Out</button>
+          <div class="drop-profile" id="userMenuHead">
+            <div class="drop-avatar" id="userMenuAvatar">A</div>
+            <div class="drop-pinfo"><div class="drop-name" id="userMenuName">User</div><div class="drop-email" id="userMenuEmail">user@lsco.com</div><div class="chip chip-blue" id="userMenuRole" style="margin-top:4px">Role</div></div>
+          </div>
+          <button class="drop-item" data-action="goto-profile"><span class="drop-ico">&#128100;</span>Profile</button>
+          <button class="drop-item" data-action="goto-preferences"><span class="drop-ico">&#9881;</span>Preferences</button>
+          <div class="drop-sep"></div>
+          <button class="drop-item drop-danger" data-action="logout"><span class="drop-ico">&#9099;</span>Sign out</button>
         </div>
       </div>
     </div>
