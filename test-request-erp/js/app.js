@@ -200,6 +200,21 @@ function newWizardData() {
   };
 }
 
+/* v1.35.0: একটি নাম একটি অপশন — একই শব্ল কভি দুইবার থাকবে না
+   (exact + case/whitespace-insensitive duplicate বাদ) — dropdown-এ কভি একই নাম দুইবার দেখাবে না */
+function dedupeOpts(arr) {
+  const seen = {};
+  const out = [];
+  (arr || []).forEach(function (o) {
+    if (o === "" || o === null || o === undefined) return;
+    const k = String(o).replace(/\s+/g, " ").trim().toLowerCase();
+    if (seen[k]) return;
+    seen[k] = true;
+    out.push(o);
+  });
+  return out;
+}
+
 function startWizard() {
   state.wizard = { step: 0, tab: "REQUEST", data: newWizardData(), errors: {}, boxes: [] };
   state.editId = null;
@@ -254,8 +269,8 @@ function wizardValidate(step) {
   const d = state.wizard.data;
   const e = {};
   if (step === 0) {
-    if (!d.division) e.division = "Select a Division to create a new Test Request";
-    if (!d.supplier) e.supplier = "Supplier is required";
+    if (!d.division || !String(d.division).trim()) e.division = "Select a Division to create a new Test Request";
+    if (!d.supplier || !String(d.supplier).trim()) e.supplier = "Supplier is required";
   }
   if (step === 1) {
     if (!d.testPlan) e.testPlan = "Test Plan is required";
@@ -943,11 +958,16 @@ function viewWizard() {
   };
   const dropdown = function (key, opts) {
     const cur = d[key];
+    /* v1.35.0: একই নাম একবার — duplicate option দেখাবে না */
+    const uniq = dedupeOpts(opts);
     /* first option clears the value (information delete); "Edit value..." lets the user
        type a custom text into the box (information edit) — custom values are kept and saved */
-    const list = (cur && opts.indexOf(cur) === -1) ? opts.concat([cur]) : opts;
+    const list = (cur && uniq.indexOf(cur) === -1) ? uniq.concat([cur]) : uniq;
+    /* v1.35.0 fix: placeholder কভি disabled হবে না — কিছু ব্রাউজারে disabled+selected option থাকলে
+       select-এ প্রথম enabled option (যেমন Supplier নাম) দেখায় কিন্তু state খালি থাকে
+       → ভুয়া "Supplier is required" error দেখায়। placeholder selected-ই থাকবে, disabled না */
     return '<select data-bind="' + key + '">' +
-      '<option value=""' + (cur ? "" : " disabled selected") + ">— Select —</option>" +
+      '<option value=""' + (cur ? "" : " selected") + ">— Select —</option>" +
       '<option value="__edit__"' + (cur ? "" : " disabled") + '>&#9998; Edit value...</option>' +
       sel(list, cur) + "</select>";
   };
@@ -2622,7 +2642,7 @@ function umRender() {
   root.style.display = "flex";
   const err = function (k) { return m.errors && m.errors[k] ? '<div style="color:var(--red);font-size:12px;margin-top:4px">' + esc(m.errors[k]) + "</div>" : ""; };
   const roleOpts = ROLES.map(function (r) { return '<option value="' + esc(r.id) + '"' + (m.role === r.id ? " selected" : "") + ">" + esc(r.name) + "</option>"; }).join("");
-  const supOpts = '<option value="">&#8212; Select Supplier &#8212;</option>' + SUPPLIERS.map(function (s) { return '<option value="' + esc(s) + '"' + (m.supplier === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
+  const supOpts = '<option value="">&#8212; Select Supplier &#8212;</option>' + dedupeOpts(SUPPLIERS).map(function (s) { return '<option value="' + esc(s) + '"' + (m.supplier === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
   const labOpts = '<option value="">&#8212; Select Lab &#8212;</option>' + LABS.map(function (s) { return '<option value="' + esc(s) + '"' + (m.lab === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
   const isSup = m.role === "supplier" || m.role === "supsub";
   const isLab = m.role === "thirdlab";
