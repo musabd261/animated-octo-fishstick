@@ -569,7 +569,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.36.0";
+const APP_VERSION = "1.36.1";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -4582,11 +4582,14 @@ function viewDetail() {
   const item = function (k, v) { return '<div class="summary-item"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v || "-") + "</div></div>"; };
 
   const actions = [];
-  if (r.status === "Draft") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Submitted By Requester">Submit to Lab</button>');
-  if (r.status === "Submitted By Requester") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Received By Lab">Mark Received By Lab</button>');
-  if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">Start Testing</button>');
-  if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
-  if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
+  /* v1.36.1: Test Entry role fix — status action buttons role-অনুযায়ী */
+  if (r.status === "Draft" && canSubmitTrf()) actions.push('<button class="btn btn-primary" data-action="advance" data-to="Submitted By Requester">Submit to Lab</button>');
+  if (canLabEntry()) {
+    if (r.status === "Submitted By Requester") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Received By Lab">Mark Received By Lab</button>');
+    if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">Start Testing</button>');
+    if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
+    if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
+  }
 
   actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
   const tabs = ["APPLICANT CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST RESULT ENTRY", "REPORTED"];
@@ -4674,20 +4677,23 @@ function viewDetail() {
         '<div class="doc-meta">Test Selection will open after the lab starts testing. Click <b>Start Testing</b> once the sample is received and testing begins.</div>' + stageFlow + "</div>"
       : (function () {
       const sel = r.testSel || [];
+      const labEdit = canLabEntry();
       const rows = TEST_GROUPS.map(function (g) {
         const on = sel.indexOf(g.name) !== -1;
         return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
-          '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") +
-          ' data-action="toggle-testsel" data-name="' + esc(g.name) + '"></td>' +
+          '<td style="width:36px;text-align:center">' + (labEdit ? '<input type="checkbox"' + (on ? " checked" : "") +
+          ' data-action="toggle-testsel" data-name="' + esc(g.name) + '">' : (on ? "&#10003;" : "—")) + '</td>' +
           "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
       }).join("");
       const totalParams = TEST_GROUPS.filter(function (g) { return sel.indexOf(g.name) !== -1; })
         .reduce(function (s, g) { return s + g.params; }, 0);
       return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0]) + "</div>" +
         '<div style="display:flex;gap:8px;margin:10px 0">' +
-        '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
+        (labEdit
+          ? '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
         '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="0">Clear All</button>' +
-        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>' +
+        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>'
+          : '<span class="doc-meta" style="color:var(--red)">&#128274; Test Selection শুকে Lab পারবে — আপনার role-এ Test Selection/Edit নেই</span>') +
         (selSaved ? '<span class="doc-meta" style="align-self:center;color:var(--green)">&#10003; Saved' + (r.testSelSavedAt ? " &mdash; " + esc(r.testSelSavedAt) : "") + "</span>" : "") +
         '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + TEST_GROUPS.length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
         '<div class="doc-meta" style="margin-bottom:8px">Only the saved selection will be tested and included in the report.</div>' +
@@ -4751,8 +4757,12 @@ function viewDetail() {
             '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
             '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>" : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry &mdash; Not Permitted</div><div class="doc-meta">আপনার role-এ Test Result Entry নেই — শুধু report দেখা ও download করা যাবে।</div><div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div></div>")
-          : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
-            '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SETUP tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>") +
+          : (canLabEntry()
+            ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
+              '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SETUP tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>"
+            : '<div class="section-block"><div class="section-title">&#9203; Results Not Recorded Yet</div>' +
+              '<div class="doc-meta">Lab এখনো result record করেনি। Testing সম্পূর্ণ হলে result ও report এখানে দেখা যাবে।</div>' +
+              '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div>")) +
         '<div class="section-block"><div class="section-title">History</div>' +
         ((r.history || []).map(function (h) {
           return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
@@ -6659,6 +6669,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "testsel-save": {
+      if (!canLabEntry()) { toast("Test Selection শুকে Lab পারবে — আপনার role-এ অনুমতি নেই", "error"); break; }
       const req = getReq(state.detailId);
       if (req) {
         const sel = req.testSel || [];
@@ -6922,8 +6933,16 @@ document.addEventListener("click", function (ev) {
       render();
       break;
     }
-    case "advance": advance(state.detailId, t.getAttribute("data-to")); break;
+    case "advance": {
+      const toS = t.getAttribute("data-to");
+      /* v1.36.1: TRF submit সবাই পারবে; বাকি স্টেটাস lab-side — canLabEntry() লাগবে */
+      if (toS === "Submitted By Requester") { if (!canSubmitTrf()) { toast("Your role cannot submit TRF", "error"); break; } }
+      else if (!canLabEntry()) { toast("Test Entry আপনার role-এ নেই", "error"); break; }
+      advance(state.detailId, toS);
+      break;
+    }
     case "complete-prompt": {
+      if (!canLabEntry()) { toast("Test Entry আপনার role-এ নেই", "error"); break; }
       const id = state.detailId;
       confirmModal("Record Testing Result", "Set the conclusion for Test Request #" + id + ". Use OK for Pass.", "Pass", function () {
         const r = getReq(id);
@@ -6938,6 +6957,7 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "reopen": {
+      if (!canLabEntry()) { toast("Test Entry আপনার role-এ নেই", "error"); break; }
       const id = state.detailId;
       confirmModal("Reopen Test Request", "Request #" + id + " will be reopened for additional testing.", "Reopen", function () {
         const r = getReq(id);
