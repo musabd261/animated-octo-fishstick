@@ -60,6 +60,12 @@ let usersList = (function () {
   if (added) saveUsers();
 })();
 function saveUsers() { try { localStorage.setItem(LS_USERS_KEY, JSON.stringify(usersList)); return true; } catch (e) { return false; } }
+const LS_SUPUSERS_KEY = "tre_supusers_v1";
+let supUsersList = (function () {
+  try { const s = JSON.parse(localStorage.getItem(LS_SUPUSERS_KEY) || "null"); if (Array.isArray(s) && s.length) return s; } catch (e) {}
+  return SUPPLIER_USERS.slice();
+})();
+function saveSupUsers() { try { localStorage.setItem(LS_SUPUSERS_KEY, JSON.stringify(supUsersList)); return true; } catch (e) { return false; } }
 function sessionUser() {
   const s = localStorage.getItem(LS_SESSION_KEY);
   if (!s) return null;
@@ -559,7 +565,6 @@ function viewFieldMgr() {
     const cnt = usersList.filter(function (u) { return u.role === r.id; }).length;
     return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.access) + "</td><td>" + esc(r.desc) + "</td><td style=\"text-align:center\">" + cnt + "</td></tr>";
   }).join("");
-  const ruRoleOpts = ROLES.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.name) + "</option>"; }).join("");
   const userRows = usersList.map(function (u, i) {
     const uOpts = ROLES.map(function (r) { return '<option value="' + esc(r.id) + '"' + (u.role === r.id ? " selected" : "") + ">" + esc(r.name) + "</option>"; }).join("");
     const isSelf = curSess === u.username;
@@ -581,13 +586,8 @@ function viewFieldMgr() {
     "</div>" +
     '<div class="section-block"><div class="section-title">&#128101; Roles &amp; User Access</div>' +
     '<div class="table-wrap"><table class="data"><thead><tr><th>Role</th><th style="width:190px">Access Level</th><th>Description</th><th style="width:70px">Users</th></tr></thead><tbody>' + roleRows + "</tbody></table></div>" +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><input id="ruName" placeholder="Full name" style="min-width:180px">' +
-    '<input id="ruUser" placeholder="Username (login)" style="min-width:170px">' +
-    '<input id="ruPass" type="password" placeholder="Password" style="min-width:150px">' +
-    '<select id="ruRole" style="min-width:200px">' + ruRoleOpts + "</select>" +
-    '<input id="ruSup" placeholder="Supplier name (Supplier / Supplier TRF Submitter)" style="min-width:230px">' +
-    '<input id="ruLab" placeholder="Lab name (3rd Party Lab)" style="min-width:190px">' +
-    '<button class="btn btn-primary" data-action="ru-add">+ Add User</button></div>' +
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px"><button class="btn btn-primary" data-action="ru-open">&#65291; New User Account</button>' +
+    '<span class="doc-meta">New Account Create \u0995\u09b0\u09a4\u09c7 \u0995\u09b2\u09bf\u0995 \u0995\u09b0\u09b2\u09c7 "New User" \u09ab\u09b0\u09ae \u0996\u09c1\u09b2\u09ac\u09c7 \u2014 Email, Password, Phone, Name, Organization Alias, Role, Supplier, Send Welcome Email</span></div>' +
     (userRows ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th>User</th><th style="width:150px">Username</th><th style="width:230px">Role</th><th style="width:120px"></th></tr></thead><tbody>' + userRows + "</tbody></table></div>" : '<div class="doc-meta" style="margin-top:8px">No users yet.</div>') +
     '<div class="doc-meta" style="margin-top:6px">Super Admin / Owner has All Access. Role পরিবর্তন করলে সাথে সাথে সেই user-এর পারমিশন বদলে যাবে। Owner (superadmin) account-এর role বদলানো যায় না এবং মুছে ফেলাও যায় না।</div>' +
     "</div>" +
@@ -1661,7 +1661,7 @@ function viewSuppliers() {
 }
 
 function viewSupplierUsers() {
-  const rows = SUPPLIER_USERS.map(function (u) {
+  const rows = supUsersList.map(function (u) {
     return "<tr>" +
       '<td><input type="checkbox"></td>' +
       '<td><b>' + esc(u.fullName) + "</b></td>" +
@@ -1674,10 +1674,10 @@ function viewSupplierUsers() {
       "</tr>";
   }).join("");
   return '<div class="page-head"><div><div class="page-title">Supplier Users</div></div>' +
-    '<div class="toolbar"><button class="btn btn-primary" data-action="new-record" data-what="Supplier User">+ NEW</button></div></div>' +
+    '<div class="toolbar"><button class="btn btn-primary" data-action="su-new">+ NEW</button></div></div>' +
     '<div class="page-sub" style="margin-bottom:12px">Use the Brand, Supplier or Lab grids to export the organizational data, including Users.</div>' +
     '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>Full Name</th><th>Email</th><th>Status</th><th>Role</th><th>Notified?</th><th>Supplier Company</th><th>Organization AU</th></tr></thead><tbody>' +
-    rows + "</tbody></table>" + pager(SUPPLIER_USERS.length) + "</div>";
+    rows + "</tbody></table>" + pager(supUsersList.length) + "</div>";
 }
 
 function viewProtocols() {
@@ -2499,6 +2499,92 @@ function pkgDocsAdd() {
   inp.click();
 }
 
+/* ---------- v1.31.0: New User Account modal (LS&Co "New Supplier User" form) ---------- */
+function openUserModal(defaultRole, from) {
+  state.userModal = { email: "", password: "", phone: "", first: "", middle: "", last: "", alias: "", role: defaultRole || "supplier", supplier: "", lab: "", welcome: true, errors: {}, from: from || "access" };
+  umRender();
+}
+function umSync() {
+  const m = state.userModal;
+  if (!m) return;
+  const g = function (id) { const el = document.getElementById(id); return el ? el.value : ""; };
+  m.email = g("umEmail"); m.password = g("umPass"); m.phone = g("umPhone");
+  m.first = g("umFirst"); m.middle = g("umMiddle"); m.last = g("umLast");
+  m.alias = g("umAlias"); m.role = g("umRole") || m.role; m.supplier = g("umSup"); m.lab = g("umLab");
+  const wc = document.getElementById("umWelcome"); if (wc) m.welcome = wc.checked;
+}
+function umRoleChanged() { umSync(); umRender(); }
+function umRender() {
+  const m = state.userModal;
+  if (!m) return;
+  const root = document.getElementById("modalRoot");
+  root.style.display = "flex";
+  const err = function (k) { return m.errors && m.errors[k] ? '<div style="color:var(--red);font-size:12px;margin-top:4px">' + esc(m.errors[k]) + "</div>" : ""; };
+  const roleOpts = ROLES.map(function (r) { return '<option value="' + esc(r.id) + '"' + (m.role === r.id ? " selected" : "") + ">" + esc(r.name) + "</option>"; }).join("");
+  const supOpts = '<option value="">&#8212; Select Supplier &#8212;</option>' + SUPPLIERS.map(function (s) { return '<option value="' + esc(s) + '"' + (m.supplier === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
+  const labOpts = '<option value="">&#8212; Select Lab &#8212;</option>' + LABS.map(function (s) { return '<option value="' + esc(s) + '"' + (m.lab === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
+  const isSup = m.role === "supplier" || m.role === "supsub";
+  const isLab = m.role === "thirdlab";
+  const req = '<span style="color:var(--red)">*</span>';
+  root.innerHTML = '<div class="modal modal-wide">' +
+    '<div class="pkg-head"><span class="chip chip-new">NEW</span><h3 style="margin:0">New User Account</h3><button class="btn btn-outline btn-sm" style="margin-left:auto" data-action="um-cancel">&#10005;</button></div>' +
+    '<div class="pkg-grid">' +
+    '<div class="field"><label>Email ' + req + '</label><input id="umEmail" type="email" placeholder="name@company.com" value="' + esc(m.email) + '">' + err("email") + "</div>" +
+    '<div class="field"><label>Password ' + req + '</label><input id="umPass" type="password" placeholder="Password" value="' + esc(m.password) + '">' + err("password") + "</div>" +
+    '<div class="field"><label>Phone</label><input id="umPhone" placeholder="+880 1XXXXXXXXX" value="' + esc(m.phone) + '"></div>' +
+    '<div class="field"><label>First Name ' + req + '</label><input id="umFirst" placeholder="First Name" value="' + esc(m.first) + '">' + err("first") + "</div>" +
+    '<div class="field"><label>Middle Name</label><input id="umMiddle" placeholder="Middle Name" value="' + esc(m.middle) + '"></div>' +
+    '<div class="field"><label>Last Name</label><input id="umLast" placeholder="Last Name" value="' + esc(m.last) + '"></div>' +
+    '<div class="field"><label>Organization Alias <span title="Organization Alias \u2014 এই user-এর company/team alias, list-এ দেখাবে" style="cursor:help">&#9432;</span></label><input id="umAlias" placeholder="e.g. MBM Compliance Team" value="' + esc(m.alias) + '"></div>' +
+    '<div class="field"><label>Role ' + req + '</label><select id="umRole" onchange="umRoleChanged()">' + roleOpts + "</select>" + err("role") + "</div>" +
+    (isSup ? '<div class="field"><label>Supplier ' + req + '</label><select id="umSup">' + supOpts + "</select>" + err("supplier") + "</div>" : "") +
+    (isLab ? '<div class="field"><label>Lab ' + req + '</label><select id="umLab">' + labOpts + "</select>" + err("lab") + "</div>" : "") +
+    "</div>" +
+    '<label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px;font-size:13.5px"><input type="checkbox" id="umWelcome"' + (m.welcome ? " checked" : "") + "> Send Welcome Email</label>" +
+    '<div class="pkg-foot" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
+    '<button class="btn btn-outline" data-action="um-cancel">CANCEL</button>' +
+    '<button class="btn btn-primary" data-action="um-save">SAVE</button></div>' +
+    "</div>";
+  const bindBtn = function (act, fn) { const b = root.querySelector('[data-action="' + act + '"]'); if (b) b.onclick = function (ev2) { ev2.stopPropagation(); fn(); }; };
+  bindBtn("um-save", umSave);
+  bindBtn("um-cancel", umCancel);
+}
+function umCancel() { state.userModal = null; closeModal(); }
+function umSave() {
+  const m = state.userModal;
+  if (!m) return;
+  umSync();
+  m.errors = {};
+  const email = (m.email || "").trim();
+  if (!email) m.errors.email = "Email is required";
+  else if (email.indexOf("@") < 1 || email.indexOf(" ") > -1) m.errors.email = "Enter a valid email address";
+  else if (usersList.some(function (x) { return x.username.toLowerCase() === email.toLowerCase(); })) m.errors.email = "An account with this email already exists";
+  if (!m.password) m.errors.password = "Password is required";
+  else if (m.password.length < 4) m.errors.password = "Password must be at least 4 characters";
+  if (!(m.first || "").trim()) m.errors.first = "First Name is required";
+  if ((m.role === "supplier" || m.role === "supsub") && !m.supplier) m.errors.supplier = "Supplier is required";
+  if (m.role === "thirdlab" && !m.lab) m.errors.lab = "Lab is required";
+  if (Object.keys(m.errors).length) { umRender(); return; }
+  const name = [m.first.trim(), m.middle.trim(), m.last.trim()].filter(function (x) { return x; }).join(" ");
+  const nu = { username: email, password: m.password, name: name, role: m.role };
+  if ((m.phone || "").trim()) nu.phone = m.phone.trim();
+  if ((m.alias || "").trim()) nu.alias = m.alias.trim();
+  if (m.supplier) nu.supplier = m.supplier;
+  if (m.lab) nu.lab = m.lab;
+  usersList.push(nu);
+  if (!saveUsers()) { usersList.pop(); toast("Storage full - user could not be saved", "error"); return; }
+  /* Supplier Users page থেকে হলে সেই টেবিলেও যোগ হবে */
+  if (m.from === "supplierusers") {
+    supUsersList.unshift({ fullName: name, email: email, status: "Invited", role: roleName(m.role), notified: m.welcome ? "Yes" : "No", company: m.supplier || m.lab || "-", org: (m.alias || "").trim() || "-" });
+    saveSupUsers();
+  }
+  state.userModal = null;
+  closeModal();
+  toast("User account created: " + name + " (" + roleName(m.role) + ")", "success");
+  if (m.welcome) toast("Welcome email sent to " + email + " (demo)", "");
+  render();
+}
+
 function confirmModal(title, text, okLabel, onOk) {
   const root = document.getElementById("modalRoot");
   root.style.display = "flex";
@@ -2801,23 +2887,14 @@ document.addEventListener("click", function (ev) {
       toast("All boxes restored to default", "success");
       render();
       break;
-    case "ru-add": {
+    case "ru-open": {
       if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; }
-      const rName = document.getElementById("ruName") ? document.getElementById("ruName").value.trim() : "";
-      const rUser = document.getElementById("ruUser") ? document.getElementById("ruUser").value.trim() : "";
-      const rPass = document.getElementById("ruPass") ? document.getElementById("ruPass").value : "";
-      const rRole = document.getElementById("ruRole") ? document.getElementById("ruRole").value : "user";
-      if (!rName || !rUser || !rPass) { toast("Name, Username and Password are required", "error"); break; }
-      if (usersList.filter(function (x) { return x.username.toLowerCase() === rUser.toLowerCase(); }).length) { toast("Username already exists", "error"); break; }
-      const rSup = document.getElementById("ruSup") ? document.getElementById("ruSup").value.trim() : "";
-      const rLab = document.getElementById("ruLab") ? document.getElementById("ruLab").value.trim() : "";
-      const nu = { username: rUser, password: rPass, name: rName, role: rRole };
-      if (rSup) nu.supplier = rSup;
-      if (rLab) nu.lab = rLab;
-      usersList.push(nu);
-      if (!saveUsers()) { usersList.pop(); toast("Storage full - user could not be saved", "error"); break; }
-      toast("User added: " + rName + " (" + roleName(rRole) + ")", "success");
-      render();
+      openUserModal("supplier", "access");
+      break;
+    }
+    case "su-new": {
+      if (!isSettingsAllowed()) { toast("Settings \u0995\u09c7\u09ac\u09b2 Super Admin \u098f\u09ac\u0982 Admin \u098f\u09b0 \u099c\u09a8\u09cd\u09af", "error"); break; }
+      openUserModal("supplier", "supplierusers");
       break;
     }
     case "ru-del": {
