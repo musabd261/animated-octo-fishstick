@@ -20,6 +20,7 @@ const code = fs.readFileSync(path.join(__dirname, "..", "js", "data.js"), "utf8"
   fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8") + "\n" +
   `
 loadRequests();
+localStorage.setItem(LS_SESSION_KEY, "superadmin"); /* v1.30.0: role-gated views need a session */
 assert(state.requests.length === 14, "seed should load 14 requests, got " + state.requests.length);
 assert(DIVISIONS.includes("G-Star Raw"), "divisions should include G-Star Raw");
 assert(GSTAR_PROTOCOLS.length === 4, "should load 4 G-Star protocols");
