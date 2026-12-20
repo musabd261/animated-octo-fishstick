@@ -774,21 +774,48 @@ function wizardSaveDraft() {
   render();
 }
 
+/* v1.38.0: TRF Review — নতুন Test Request submit করলে "Test Request Created" প্রিভিউ পেজ দেখাবে:
+   এম্বেডেড PDF viewer-এ TRF প্রিভিউ + নিচে CANCEL ও SUBMIT TO LAB বাটন (user-এর স্ক্রিনশট অনুয়ায়ী) */
+function cleanupTrfReview() {
+  try { if (state.trfReviewUrl && window.URL && window.URL.revokeObjectURL) window.URL.revokeObjectURL(state.trfReviewUrl); } catch (e) {}
+  state.trfReviewUrl = null;
+  state.trfReviewUrlFor = null;
+}
+function viewTrfReview() {
+  const req = getReq(state.trfReviewId);
+  if (!req) { cleanupTrfReview(); state.view = "list"; return viewList(); }
+  if (state.trfReviewUrlFor !== req.id || !state.trfReviewUrl) {
+    cleanupTrfReview();
+    try { state.trfReviewUrl = window.URL.createObjectURL(buildTrfPdf(req)); state.trfReviewUrlFor = req.id; }
+    catch (e) { state.trfReviewUrl = null; }
+  }
+  const canSub = canSubmitTrf();
+  return '<div class="page-head"><div><div class="page-title">Test Request Created</div>' +
+    '<div class="page-sub">Review and submit this Test Request Form to the laboratory.</div></div>' +
+    '<div style="text-align:right"><div style="font-size:22px;font-weight:700;color:var(--blue)">#' + req.id + '</div>' +
+    '<div class="doc-meta">' + esc(req.division || "") + (req.program ? " &middot; " + esc(req.program) : "") +
+    (req.requestedDate ? " &middot; " + esc(req.requestedDate) : "") + '</div></div></div>' +
+    '<div class="card">' +
+    (state.trfReviewUrl
+      ? '<iframe src="' + state.trfReviewUrl + '" style="width:100%;height:680px;border:1px solid #c9d4de;background:#fff" title="TRF PDF Preview"></iframe>'
+      : '<div class="doc-meta">PDF preview দেখানো যাচ্ছে না — নীচের বাটন দিয়ে Submit করতে পারবেন।</div>') +
+    '</div>' +
+    '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">' +
+    '<button class="btn btn-outline" data-action="trfreview-cancel">Cancel</button>' +
+    (canSub ? '<button class="btn btn-primary" data-action="trfreview-submit">Submit to Lab</button>' : '') +
+    '</div>';
+}
 function wizardSubmit() {
   if (!wizardValidate(state.wizard.step)) { render(); return; }
   if (state.editId) { wizardApplyEdit(); return; }
-  const req = buildRequestFromWizard(state.wizard.data, "Submitted By Requester");
+  /* v1.38.0: প্রথমে Draft হিসেবে সেভ হয় — TRF Review পেজে প্রিভিউ দেখে "Submit to Lab" চাপলে সাবমিট হবে */
+  const req = buildRequestFromWizard(state.wizard.data, "Draft");
   state.requests.unshift(req);
   saveRequests();
-  toast("Test Request #" + req.id + " submitted to laboratory", "success");
-  /* Final step complete — TRF PDF downloads automatically */
-  try {
-    if (downloadBlob(buildTrfPdf(req), "TRF_" + req.id + ".pdf")) toast("TRF PDF downloaded (all steps complete).", "success");
-  } catch (e) {}
   state.wizard = null;
-  state.view = "detail";
-  state.detailId = req.id;
-  state.detailTab = "APPLICANT CONTACT";
+  cleanupTrfReview();
+  state.view = "trfreview";
+  state.trfReviewId = req.id;
   render();
 }
 
@@ -811,6 +838,7 @@ function render() {
   if (state.view === "list") main.innerHTML = viewList();
   else if (state.view === "new") { if (!state.wizard) { try { state.wizard = { step: 0, tab: "REQUEST", data: newWizardData(), errors: {}, boxes: [] }; } catch (e2) { state.view = "list"; main.innerHTML = viewList(); return; } } main.innerHTML = viewWizard(); }
   else if (state.view === "detail") main.innerHTML = viewDetail();
+  else if (state.view === "trfreview") main.innerHTML = viewTrfReview();
   else if (state.view === "lab") main.innerHTML = viewLab();
   else if (state.view === "reports") main.innerHTML = viewReports();
   else if (state.view === "docs") main.innerHTML = viewDocs();
@@ -846,7 +874,7 @@ function render() {
   syncSettingsAccess();
   renderRail();
   renderModuleNav();
-  if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
+  if (state.view === "list" || state.view === "new" || state.view === "detail" || state.view === "trfreview" || state.view === "dashboard" || state.view === "lab" || state.view === "reports" || state.view === "docs" || state.view === "approvals" || state.view === "contacts" || state.view === "track") renderSidebarStatus();
   document.getElementById("divisionCurrent").textContent = state.division;
   document.getElementById("programCurrent").textContent = state.program;
   /* Reference layout: sidebar Division + Program are dropdown filters (list view) */
@@ -874,7 +902,7 @@ function syncSettingsAccess() {
 }
 
 function renderRail() {
-  const group = state.view === "new" || state.view === "detail" ? "list" : state.view;
+  const group = state.view === "new" || state.view === "detail" || state.view === "trfreview" ? "list" : state.view;
   const btns = document.querySelectorAll(".icon-rail .rail-btn");
   Array.prototype.forEach.call(btns, function (b) {
     b.classList.toggle("active", b.getAttribute("data-view") === group);
@@ -3328,6 +3356,33 @@ document.addEventListener("click", function (ev) {
     case "view-report": {
       const req = getReq(state.detailId);
       if (req) viewBlobPdf(buildReportPdf(req), "TestReport_" + req.id + ".pdf");
+      break;
+    }
+    case "trfreview-cancel": {
+      const id = state.trfReviewId;
+      cleanupTrfReview();
+      toast("Test Request #" + id + " Draft হিসেবে সেভ আছে — পরে Submit করতে পারবেন।", "");
+      state.view = "detail";
+      state.detailId = id;
+      state.detailTab = "APPLICANT CONTACT";
+      render();
+      break;
+    }
+    case "trfreview-submit": {
+      if (!canSubmitTrf()) { toast("Your role cannot submit TRF", "error"); break; }
+      const rreq = getReq(state.trfReviewId);
+      if (rreq && rreq.status === "Draft") {
+        rreq.status = "Submitted By Requester";
+        rreq.history.push({ at: new Date().toLocaleString(), action: "Status changed to Submitted By Requester" });
+        saveRequests();
+      }
+      const sid = state.trfReviewId;
+      cleanupTrfReview();
+      toast("Test Request #" + sid + " submitted to laboratory", "success");
+      state.view = "detail";
+      state.detailId = sid;
+      state.detailTab = "APPLICANT CONTACT";
+      render();
       break;
     }
     case "download-report": {
