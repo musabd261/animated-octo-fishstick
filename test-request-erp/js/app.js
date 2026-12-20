@@ -1416,25 +1416,25 @@ function viewDetail() {
           ? (canLabEntry() ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Result Entry &mdash; enter results per parameter</div>' + stageFlow +
             '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">' +
             '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
-            '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
+            '<button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
             "</div>" + entryBlocks +
             '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
-            '<button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
-            (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>" : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry &mdash; Not Permitted</div><div class="doc-meta">আপনার role-এ Test Result Entry নেই — শুধু report দেখা ও download করা যাবে।</div><div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div></div>")
+            '<button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
+            (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>" : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry &mdash; Not Permitted</div><div class="doc-meta">আপনার role-এ Test Result Entry নেই — শুধু report দেখা ও download করা যাবে।</div><div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div></div>")
           : (canLabEntry()
             ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
               '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SETUP tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>"
             : '<div class="section-block"><div class="section-title">&#9203; Results Not Recorded Yet</div>' +
               '<div class="doc-meta">Lab এখনো result record করেনি। Testing সম্পূর্ণ হলে result ও report এখানে দেখা যাবে।</div>' +
-              '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div>")) +
+              '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div>")) +
         '<div class="section-block"><div class="section-title">History</div>' +
         ((r.history || []).map(function (h) {
           return '<div class="doc-row"><div class="doc-meta">' + esc(h.action) + " &mdash; " + esc(h.at) + "</div></div>";
         }).join("") || '<div class="doc-meta">No history yet.</div>') + "</div>";
     })(),
     "REPORTS": '<div class="section-block"><div class="section-title">Reports &amp; Attachments</div>' +
-      '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-primary btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
       '<span class="doc-meta">PDF covers the saved test selection with parameter results and Pass/Fail summary.</span></div>' +
       (files || '<div class="doc-meta">No reports or attachments uploaded yet.</div>') +
       '<div class="summary-grid" style="margin-top:12px">' + item("Report Category", r.reportCategory) + item("Report Needed by", r.reportNeededBy) + "</div>" +
@@ -2387,6 +2387,24 @@ function downloadBlob(blob, name) {
   toast("PDF download is not supported in this browser.", "");
   return false;
 }
+/* v1.37.1: View PDF in the browser's built-in viewer (new tab) instead of forcing a download.
+   Popup block হলে fallback হিসেবে download করবে। */
+function viewBlobPdf(blob, name) {
+  if (window.URL && window.URL.createObjectURL && window.open) {
+    const url = window.URL.createObjectURL(blob);
+    const w = window.open(url, "_blank");
+    if (!w) {
+      toast("Popup blocked — PDF download করা হলো।", "");
+      downloadBlob(blob, name);
+      setTimeout(function () { window.URL.revokeObjectURL(url); }, 60000);
+      return true;
+    }
+    toast("PDF নতুন ট্যাবে খোলা হয়েছে — সেখান থেকে চাইলে download-ও করতে পারবেন।", "success");
+    setTimeout(function () { window.URL.revokeObjectURL(url); }, 60000);
+    return true;
+  }
+  return downloadBlob(blob, name);
+}
 function downloadReportPdf(req, fname) {
   const blob = buildReportPdf(req);
   if (downloadBlob(blob, fname || ("TestReport_" + req.id + ".pdf"))) toast("Report PDF downloaded.", "success");
@@ -3307,6 +3325,11 @@ document.addEventListener("click", function (ev) {
       }
       break;
     }
+    case "view-report": {
+      const req = getReq(state.detailId);
+      if (req) viewBlobPdf(buildReportPdf(req), "TestReport_" + req.id + ".pdf");
+      break;
+    }
     case "download-report": {
       const req = getReq(state.detailId);
       if (req) downloadReportPdf(req);
@@ -3423,10 +3446,10 @@ document.addEventListener("click", function (ev) {
       if (kopt === "summary" || kopt === "open") { state.view = "detail"; state.detailId = kid2; render(); break; }
       if (kopt === "pdf") { if (kreq) downloadReportPdf(kreq, "TestReport_" + kid2 + ".pdf"); else toast("Request not found", "error"); render(); break; }
       if (kopt === "newtab") { window.open(location.href.split("#")[0] + "#" + kid2, "_blank"); toast("Opened request #" + kid2 + " in a new tab", "success"); render(); break; }
-      if (kopt === "trf") { if (kreq && downloadBlob(buildTrfPdf(kreq), "TRF_" + kid2 + ".pdf")) toast("TRF downloaded.", "success"); render(); break; }
+      if (kopt === "trf") { if (kreq && viewBlobPdf(buildTrfPdf(kreq), "TRF_" + kid2 + ".pdf")) toast("TRF নতুন ট্যাবে view হচ্ছে।", "success"); render(); break; }
       if (kopt === "lab") { state.view = "detail"; state.detailId = kid2; state.detailTab = "TEST SETUP"; render(); break; }
-      if (kopt === "tech") { if (kreq && downloadBlob(buildReportPdf(kreq), "TechnicalReport_" + kid2 + ".pdf")) toast("Technical Report downloaded.", "success"); render(); break; }
-      if (kopt === "master") { if (kreq && downloadBlob(buildReportPdf(kreq), "MasterReport_" + kid2 + ".pdf")) toast("Master Report downloaded.", "success"); render(); break; }
+      if (kopt === "tech") { if (kreq && viewBlobPdf(buildReportPdf(kreq), "TechnicalReport_" + kid2 + ".pdf")) toast("Technical Report নতুন ট্যাবে view হচ্ছে।", "success"); render(); break; }
+      if (kopt === "master") { if (kreq && viewBlobPdf(buildReportPdf(kreq), "MasterReport_" + kid2 + ".pdf")) toast("Master Report নতুন ট্যাবে view হচ্ছে।", "success"); render(); break; }
       if (kopt === "issue") {
         const itxt = window.prompt("Describe the issue for request #" + kid2 + ":", (kreq && kreq.issues) || "");
         if (itxt && itxt.trim() && kreq) { kreq.issues = itxt.trim(); saveRequests(); toast("Issue created for request #" + kid2, "success"); }
