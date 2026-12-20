@@ -569,7 +569,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.36.1";
+const APP_VERSION = "1.37.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -3369,14 +3369,17 @@ function saveGstarProtos() { try { localStorage.setItem(LS_GSTAREDIT_KEY, JSON.s
 /* ---------- Roles & Users (Access Panel) ---------- */
 const LS_USERS_KEY = "tre_users_v1";
 const ROLES = [
-  { id: "superadmin", name: "Super Admin / Owner", level: 5, access: "All Access", desc: "সম্পূর্ণ নিয়ন্ত্রণ — Access Panel, Field Manager, Role Management, সব মডিউল" },
-  { id: "admin", name: "Admin", level: 4, access: "Full (no Access Panel)", desc: "সব মডিউল ব্যবহার ও পরিচালনা করতে পারবে, তবে Access Panel (Field Manager / Roles) নয়" },
-  { id: "manager", name: "Buyer Manager", level: 3, access: "TRF + Lab Entry + Override", desc: "TRF Submitter ও In-house Lab result entry উভয় — সব test report দেখা ও Override: Pass / Fail / Concessions / Protocol Update" },
-  { id: "user", name: "Buyer User", level: 2, access: "TRF + Report Download", desc: "TRF Submitter only — সব test report দেখা ও report download (test result entry নেই)" },
-  { id: "labtech", name: "In-house Lab", level: 2, access: "Lab Results", desc: "In-house Lab Test Result Entry — result দাখল, status update, lab documents" },
-  { id: "supplier", name: "Supplier", level: 1, access: "Own TRF + In-house Entry", desc: "নিজের Supplier-এর TRF Submitter ও In-house Lab result entry — শুধু নিজের Supplier-এর report দেখবে (অন্য Supplier/3rd Party Lab-র না)" },
-  { id: "supsub", name: "Supplier TRF Submitter", level: 1, access: "Own TRF Submit only", desc: "শুধু নিজের Supplier-এর TRF submit — test entry view দেখাবে না, শুধু নিজের Supplier-এর report" },
-  { id: "thirdlab", name: "3rd Party Lab", level: 1, access: "Assigned Lab Results", desc: "Submitter যে TRF-ে তাদের lab সিলেক্ট করেছে শুধু সেই TRF-এ Test Result Entry — অন্য Supplier-র report দেখবে না" }
+  { id: "superadmin", name: "Owner", level: 6, access: "All Access", desc: "\u09b8\u09ae\u09cd\u09aa\u09c2\u09b0\u09cd\u09a3 \u09a8\u09bf\u09af\u09bc\u09a8\u09cd\u09a4\u09cd\u09b0\u09a3 \u2014 Settings, Access Panel, Role Management, \u09b8\u09ac \u09ae\u09a1\u09bf\u0989\u09b2, TRF + Lab Entry + Override" },
+  { id: "admin", name: "Admin", level: 5, access: "Full (no Access Panel)", desc: "\u09b8\u09ac \u09ae\u09a1\u09bf\u0989\u09b2 \u09ac\u09cd\u09af\u09ac\u09b9\u09be\u09b0 \u0993 \u09aa\u09b0\u09bf\u099a\u09be\u09b2\u09a8\u09be \u2014 Access Panel (Field Manager / Roles) \u099b\u09be\u09dc\u09be" },
+  { id: "managerrole", name: "Manager Role", level: 4, access: "TRF Submit + Lab Result Entry", desc: "TRF Submitter \u0993 In-house Lab test result entry \u2014 \u09a6\u09c1\u099f\u09cb\u0987 \u0995\u09b0\u09a4\u09c7 \u09aa\u09be\u09b0\u09ac\u09c7" },
+  { id: "userrole", name: "User Role", level: 3, access: "TRF Submit only", desc: "\u09b6\u09c1\u09a7\u09c1 TRF Submitter \u2014 Test Entry view \u09a6\u09c7\u0996\u09be\u09ac\u09c7 \u09a8\u09be" },
+  { id: "usertrf", name: "User Role TRF", level: 3, access: "TRF Submit only", desc: "\u09b6\u09c1\u09a7\u09c1 TRF Submitter \u2014 Test Entry view \u09a6\u09c7\u0996\u09be\u09ac\u09c7 \u09a8\u09be" },
+  { id: "manager", name: "Buyer Manager", level: 4, access: "All Reports + Override", desc: "\u09b8\u09ac test report \u09a6\u09c7\u0996\u09be \u0993 Override: Pass / Fail / Concessions / Protocol Update" },
+  { id: "user", name: "Buyer User", level: 3, access: "All Reports + Download + TRF Submit", desc: "\u09b8\u09ac test report \u09a6\u09c7\u0996\u09be \u0993 \u09b6\u09c1\u09a7\u09c1 report download \u0993 TRF submit" },
+  { id: "labtech", name: "In-house Lab", level: 2, access: "Lab Results", desc: "In-house Lab Test Result Entry \u2014 result \u09a6\u09be\u0996\u09b2, status update, lab documents" },
+  { id: "supplier", name: "Supplier", level: 1, access: "Own TRF + In-house Entry", desc: "\u09a8\u09bf\u099c\u09c7\u09b0 Supplier-\u098f\u09b0 TRF Submitter \u0993 In-house Lab result entry \u2014 \u09b6\u09c1\u09a7\u09c1 \u09a8\u09bf\u099c\u09c7\u09b0 Supplier-\u098f\u09b0 report \u09a6\u09c7\u0996\u09ac\u09c7 (\u0985\u09a8\u09cd\u09af Supplier/3rd Party Lab-\u09b0 \u09a8\u09be)" },
+  { id: "supsub", name: "Supplier TRF Submitter", level: 1, access: "Own TRF Submit only", desc: "\u09b6\u09c1\u09a7\u09c1 \u09a8\u09bf\u099c\u09c7\u09b0 Supplier-\u098f\u09b0 TRF submit \u2014 test entry view \u09a6\u09c7\u0996\u09be\u09ac\u09c7 \u09a8\u09be, \u09b6\u09c1\u09a7\u09c1 \u09a8\u09bf\u099c\u09c7\u09b0 Supplier-\u098f\u09b0 report" },
+  { id: "thirdlab", name: "3rd Party Lab", level: 1, access: "Assigned Lab Results", desc: "Submitter \u09af\u09c7 TRF-\u0987 \u09a4\u09be\u09a6\u09c7\u09b0 lab \u09b8\u09bf\u09b2\u09c7\u0995\u09cd\u099f \u0995\u09b0\u09c7\u099b\u09c7 \u09b6\u09c1\u09a7\u09c1 \u09b8\u09c7\u0987 TRF-\u098f Test Result Entry \u2014 \u0985\u09a8\u09cd\u09af Supplier-\u09b0 report \u09a6\u09c7\u0996\u09ac\u09c7 \u09a8\u09be" }
 ];
 let usersList = (function () {
   try {
@@ -3396,7 +3399,10 @@ let usersList = (function () {
     { username: "inhouse", password: "lab123", name: "In-house Lab (Demo)", role: "labtech" },
     { username: "supplier", password: "sup123", name: "MBM Supplier (Demo)", role: "supplier", supplier: "MBM Garments Ltd." },
     { username: "supsubmit", password: "sup123", name: "MBM TRF Submitter (Demo)", role: "supsub", supplier: "MBM Garments Ltd." },
-    { username: "thirdlab", password: "lab123", name: "SGS 3rd Party Lab (Demo)", role: "thirdlab", lab: "SGS Bangladesh Ltd." }
+    { username: "thirdlab", password: "lab123", name: "SGS 3rd Party Lab (Demo)", role: "thirdlab", lab: "SGS Bangladesh Ltd." },
+    { username: "managerrole", password: "mgr123", name: "Manager Role (Demo)", role: "managerrole" },
+    { username: "userrole", password: "user123", name: "User Role (Demo)", role: "userrole" },
+    { username: "usertrf", password: "user123", name: "User Role TRF (Demo)", role: "usertrf" }
   ];
   let added = false;
   demos.forEach(function (d) {
@@ -3718,8 +3724,12 @@ function buildRequestFromWizard(d, status) {
 
 function isSuperAdmin() { return sessionRole() === "superadmin"; }
 /* ---- Role permission matrix (v1.30.0) ---- */
-function canSubmitTrf() { return ["superadmin", "admin", "manager", "user", "supplier", "supsub"].indexOf(sessionRole()) !== -1; }
-function canLabEntry() { return ["superadmin", "admin", "manager", "labtech", "supplier", "thirdlab"].indexOf(sessionRole()) !== -1; }
+/* v1.37.0: Role matrix — user-এর নিজের spec অনুযায়ী:
+   Owner = সব; Admin = সব (Access Panel ছাড়া); Manager Role = TRF+Lab entry;
+   User Role / User Role TRF = শুধু TRF submit; Buyer Manager = সব report + Override;
+   Buyer User = সব report + download + TRF submit; In-house Lab/Supplier/3rd Party = আগের মত */
+function canSubmitTrf() { return ["superadmin", "admin", "managerrole", "userrole", "usertrf", "user", "supplier", "supsub"].indexOf(sessionRole()) !== -1; }
+function canLabEntry() { return ["superadmin", "admin", "managerrole", "labtech", "supplier", "thirdlab"].indexOf(sessionRole()) !== -1; }
 function canOverrideConc() { return ["superadmin", "admin", "manager"].indexOf(sessionRole()) !== -1; }
 function userSupplier() { const u = sessionUser(); if (u && u.supplier) return u.supplier; return (typeof state !== "undefined" && state && state.roleView) ? SUPPLIERS[0] : ""; }
 function userLab() { const u = sessionUser(); if (u && u.lab) return u.lab; return (typeof state !== "undefined" && state && state.roleView) ? LABS[0] : ""; }
@@ -3769,7 +3779,7 @@ function syncUserMenu() {
   const em = document.getElementById("userMenuEmail");
   if (em) em.textContent = userEmail(u);
   const rl = document.getElementById("userMenuRole");
-  if (rl) rl.textContent = u ? roleName(u.role) : "Super Admin / Owner";
+  if (rl) rl.textContent = u ? roleName(u.role) : "Owner";
   const ab = document.getElementById("avatarBtn");
   if (ab) ab.textContent = userInitials(u);
 }
