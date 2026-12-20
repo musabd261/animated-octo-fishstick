@@ -71,7 +71,17 @@ function sessionUser() {
   if (!s) return null;
   return usersList.filter(function (u) { return u.username === s; })[0] || null;
 }
+/* v1.36.0: Role Wise View — সুমু Super Admin/Admin preview করতে পারবেন;
+   sessionRole() preview role দিলে পুরো app ওই role-র মত দেখাবে */
+function realRole() {
+  const u = sessionUser();
+  if (u) return u.role;
+  const s = localStorage.getItem(LS_SESSION_KEY) || "";
+  return (s === "superadmin" || s === "admin") ? s : "";
+}
+function isRealAdmin() { const r = realRole(); return r === "superadmin" || r === "admin"; }
 function sessionRole() {
+  if (typeof state !== "undefined" && state && state.roleView && isRealAdmin()) return state.roleView;
   const u = sessionUser();
   if (u) return u.role;
   const s = localStorage.getItem(LS_SESSION_KEY);
@@ -366,8 +376,8 @@ function isSuperAdmin() { return sessionRole() === "superadmin"; }
 function canSubmitTrf() { return ["superadmin", "admin", "manager", "user", "supplier", "supsub"].indexOf(sessionRole()) !== -1; }
 function canLabEntry() { return ["superadmin", "admin", "manager", "labtech", "supplier", "thirdlab"].indexOf(sessionRole()) !== -1; }
 function canOverrideConc() { return ["superadmin", "admin", "manager"].indexOf(sessionRole()) !== -1; }
-function userSupplier() { const u = sessionUser(); return u ? (u.supplier || "") : ""; }
-function userLab() { const u = sessionUser(); return u ? (u.lab || "") : ""; }
+function userSupplier() { const u = sessionUser(); if (u && u.supplier) return u.supplier; return (typeof state !== "undefined" && state && state.roleView) ? SUPPLIERS[0] : ""; }
+function userLab() { const u = sessionUser(); if (u && u.lab) return u.lab; return (typeof state !== "undefined" && state && state.roleView) ? LABS[0] : ""; }
 function canSeeReq(r) {
   const role = sessionRole();
   if (role === "supplier" || role === "supsub") return (r.supplier || "") === userSupplier();
@@ -418,6 +428,35 @@ function syncUserMenu() {
   const ab = document.getElementById("avatarBtn");
   if (ab) ab.textContent = userInitials(u);
 }
+/* v1.36.0: Role Wise View — topbar menu + banner */
+function syncRoleView() {
+  const wrap = document.getElementById("roleViewWrap");
+  const menu = document.getElementById("roleViewMenu");
+  const bar = document.getElementById("roleViewBar");
+  if (!wrap || !menu) return;
+  if (!isRealAdmin()) { wrap.style.display = "none"; if (bar) bar.style.display = "none"; return; }
+  wrap.style.display = "";
+  const rv = state.roleView || "";
+  const btn = document.getElementById("roleViewBtn");
+  if (btn) btn.innerHTML = "&#128065; Role View" + (rv ? ": <b>" + esc(roleName(rv)) + "</b>" : "") + ' <span class="caret">\u25be</span>';
+  menu.innerHTML = '<div class="drop-head">Role Wise View</div>' +
+    ROLES.map(function (r) {
+      return '<button class="drop-item" data-action="roleview-set" data-role="' + esc(r.id) + '">' +
+        (rv === r.id ? "&#9989; " : "&#128100; ") + esc(r.name) +
+        ' <span class="drop-sub">' + esc(r.access) + "</span></button>";
+    }).join("") +
+    (rv ? '<div class="drop-sep"></div><button class="drop-item drop-danger" data-action="roleview-exit">&#10060; Exit Role View</button>' : "");
+  if (bar) {
+    if (rv) {
+      const r0 = ROLES.filter(function (x) { return x.id === rv; })[0];
+      bar.innerHTML = '<span>&#128065;</span> <b>Role Wise View:</b> ' + esc(r0 ? r0.name : rv) +
+        ' <span style="opacity:.85">— ' + esc(r0 ? r0.access : "") + '</span>' +
+        ' <button class="btn btn-outline" style="margin-left:12px;padding:2px 10px;font-size:12px;background:transparent;border-color:#fff;color:#fff" data-action="roleview-exit">❌ Exit</button>';
+      bar.style.display = "flex";
+    } else bar.style.display = "none";
+  }
+}
+
 function viewProfile() {
   const u = sessionUser();
   if (!u) { state.view = "list"; return viewList(); }
@@ -753,6 +792,7 @@ function render() {
   const main = document.getElementById("main");
   syncFieldMgrNav();
   syncUserMenu();
+  syncRoleView();
   /* Settings permission gate — Manager / User / Lab Technician can never open it */
   if (!isSettingsAllowed() && (state.view === "settings" || state.view === "fieldmgr" || state.view === "lists" || state.view === "reqmgmt")) {
     state.view = "dashboard";
@@ -3316,9 +3356,26 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "logout":
+      state.roleView = "";
       localStorage.removeItem(LS_SESSION_KEY);
       document.getElementById("app").style.display = "none";
       document.getElementById("loginScreen").style.display = "flex";
+      break;
+    case "roleview-set": {
+      if (!isRealAdmin()) { toast("Role Wise View \u09b6\u09c1\u0995\u09c7 \u09ac\u09cd\u09af\u09ac\u09b9\u09be\u09b0 \u0995\u09b0\u09be \u09af\u09be\u09ac\u09c7 \u09a8\u09be", "error"); break; }
+      const rv0 = t.getAttribute("data-role");
+      if (!ROLES.filter(function (x) { return x.id === rv0; })[0]) break;
+      state.roleView = rv0;
+      state.view = "list";
+      document.querySelectorAll(".drop-menu").forEach(function (m) { m.style.display = "none"; });
+      render();
+      toast("Role Wise View: " + roleName(rv0) + " \u2014 \u099a\u09be\u09b2\u09c1 \u0995\u09b0\u09be \u09b9\u09b2\u09cb", "success");
+      break;
+    }
+    case "roleview-exit":
+      state.roleView = "";
+      render();
+      toast("\u09ac\u09c7\u09b0 \u09b9\u09df\u09c7 \u0997\u09c7\u099b\u09c7 \u2014 \u0986\u09aa\u09a8\u09be\u09b0 \u09a8\u09bf\u099c\u09c7\u09b0 role-\u098f \u09ab\u09c7\u09b0\u09c7 \u098f\u09b8\u09c7\u099b\u09c7\u09a8", "success");
       break;
     case "set-filter": {
       const f = t.getAttribute("data-filter");
@@ -3660,6 +3717,7 @@ document.addEventListener("submit", function (ev) {
     document.getElementById("loginError").style.display = "none";
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
+    state.roleView = "";
     state.view = "list";
     loadRequests();
     applyPrefs();

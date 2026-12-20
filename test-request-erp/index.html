@@ -91,6 +91,10 @@
       </div>
     </div>
     <div class="topbar-right">
+      <div class="dropdown" id="roleViewWrap" style="display:none">
+        <button class="drop-toggle" id="roleViewBtn" data-action="toggle-dropdown" data-target="roleViewMenu" title="Role Wise View">&#128065; Role View <span class="caret">▾</span></button>
+        <div class="drop-menu right" id="roleViewMenu" style="display:none"></div>
+      </div>
       <button class="drop-toggle" id="notifBtn" data-action="goto-notifications" data-view="notifications" title="Notifications and Messages">&#128276; Notifications</button>
       <div class="dropdown">
         <button class="btn btn-primary" data-action="toggle-dropdown" data-target="newMenu">+ NEW <span class="caret">▾</span></button>
@@ -114,6 +118,7 @@
       </div>
     </div>
   </header>
+  <div id="roleViewBar" style="display:none"></div>
 
   <div class="layout">
     <!-- Icon rail -->
