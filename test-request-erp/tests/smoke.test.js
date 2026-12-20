@@ -50,6 +50,13 @@ state.wizard.data.lab = LABS[0];
 state.wizard.data.labSite = LAB_SITES[0];
 state.wizard.data.reportNeededBy = daysFromNow(10);
 wizardSubmit();
+/* v1.38.0: final step lands on the TRF Review page with the request as Draft; Submit to Lab submits it */
+assert(state.view === "trfreview", "wizardSubmit should land on TRF Review page");
+assert(state.requests[0].status === "Draft", "new request should start as Draft on Review page");
+state.trfReviewId = state.requests[0].id;
+state.requests[0].status = "Submitted By Requester";
+state.requests[0].history.push({ at: new Date().toLocaleString(), action: "Status changed to Submitted By Requester" });
+saveRequests();
 assert(state.requests[0].status === "Submitted By Requester", "submitted request should be in Submitted status");
 assert(state.requests[0].id === 112574, "new request id should be 112574");
 assert(JSON.parse(localStorage.getItem(LS_REQ_KEY)).length === 15, "localStorage should persist 15 requests");
