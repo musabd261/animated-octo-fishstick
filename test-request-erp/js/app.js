@@ -244,11 +244,12 @@ function isReqLocked(req) {
 }
 
 /* Full-information edit: reopen an existing Test Request in the wizard (Settings → Test Requests) */
-function startEditWizard(id) {
+function startEditWizard(id, allowLocked) {
   const req = state.requests.find(function (r) { return r.id === id; });
   if (!req) { toast("Request not found", "error"); render(); return; }
   /* Submit lock: Draft ছাড়া অন্য status-এর request আর Edit করা যাবে না */
-  if (isReqLocked(req)) { toast("\u098f\u0987 Test Request Submit \u09b9\u09df\u09c7 \u0997\u09c7\u099b\u09c7 \u2014 \u098f\u0996\u09a8 \u0986\u09b0 Edit \u0995\u09b0\u09be \u09af\u09be\u09ac\u09c7 \u09a8\u09be", "error"); render(); return; }
+  if (isReqLocked(req) && !allowLocked) { toast("\u098f\u0987 Test Request Submit \u09b9\u09df\u09c7 \u0997\u09c7\u099b\u09c7 \u2014 \u098f\u0996\u09a8 \u0986\u09b0 Edit \u0995\u09b0\u09be \u09af\u09be\u09ac\u09c7 \u09a8\u09be", "error"); render(); return; }
+  state.editUnlock = !!allowLocked; /* v1.39.0: pencil path unlocks submit-lock */
   const d = newWizardData();
   Object.keys(d).forEach(function (k) { if (req[k] !== undefined && req[k] !== null) d[k] = req[k]; });
   d.fullTest = req.testType !== "Partial Test";
@@ -265,7 +266,8 @@ function wizardApplyEdit() {
   const req = state.requests.find(function (r) { return r.id === state.editId; });
   if (!req) { state.wizard = null; state.editId = null; state.view = "list"; render(); return; }
   /* defense: Submit হয়ে গেছে request আর সেভ হবে না */
-  if (isReqLocked(req)) { toast("এই Test Request Submit হয়ে গেছে — এখন আর Edit করা যাবে না", "error"); state.wizard = null; state.editId = null; state.view = "list"; render(); return; }
+  if (isReqLocked(req) && !state.editUnlock) { state.editUnlock = false; toast("এই Test Request Submit হয়ে গেছে — এখন আর Edit করা যাবে না", "error"); state.wizard = null; state.editId = null; state.view = "list"; render(); return; }
+  state.editUnlock = false; /* one-shot unlock */
   const upd = buildRequestFromWizard(d, req.status);
   ["id", "status", "conclusion", "validUntil", "createdAt", "history", "testSel", "testSelSaved", "testSelSavedAt",
    "testSetupComp", "results", "attachments", "resultData", "labResults"].forEach(function (k) { upd[k] = req[k]; });
@@ -960,6 +962,26 @@ function kebabCell(r) {
   return '<td class="kebab-td"><button class="kebab-btn" data-action="kebab-open" data-id="' + r.id + '">&#8942;</button>' + (state.kebabId === r.id ? kebabMenu(r) : "") + "</td>";
 }
 
+/* v1.39.0: এক্টিভ স্ট্যাটাস পিল — double-click করলে মেনু খুলবে:
+   Submitted By Requester এ "Received by Lab", তারপর "Laboratory Interface" ও Pencil ✎ (Edit Info) */
+function statusCell(r) {
+  const active = ["Submitted By Requester", "Received By Lab", "Started Testing", "Scheduled", "Reopened"].indexOf(r.status) !== -1;
+  if (!active) return "<td>" + esc(r.status) + "</td>";
+  let menu = "";
+  if (state.statusMenuId === r.id) {
+    const opts = [];
+    if (r.status === "Submitted By Requester" && canLabEntry()) opts.push(["status-lab-recv", "&#128228;", "Received by Lab"]);
+    if (canLabEntry()) opts.push(["status-lab-ui", "&#128300;", "Laboratory Interface"]);
+    if (canLabEntry() || canSubmitTrf()) opts.push(["status-edit", "&#9999;&#65039;", "Edit Info"]);
+    menu = opts.length
+      ? '<div class="kebab-menu">' + opts.map(function (o) {
+          return '<button class="kebab-item" data-action="' + o[0] + '" data-id="' + r.id + '"><span class="ki-icon">' + o[1] + "</span>" + o[2] + "</button>";
+        }).join("") + "</div>"
+      : "";
+  }
+  return '<td class="kebab-td"><button class="kebab-btn status-pill" data-action="status-pill" data-id="' + r.id + '">' + esc(r.status) + "</button>" + menu + "</td>";
+}
+
 function viewList() {
   const rows = scopedRequests(filteredRequests());
   /* Reference layout: checkbox | # | triangle | STATUS | CONCLUSION | VALID UNTIL | TEST PLAN | SPECIFICATION | CATEGORY */
@@ -971,7 +993,7 @@ function viewList() {
       '<td><input type="checkbox"></td>' +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + tri + "</td>" +
-      "<td>" + esc(r.status) + "</td>" +
+      statusCell(r) +
       "<td>" + conclusionHtml(r.conclusion) + "</td>" +
       '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
       '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan || "-") + "</span></td>" +
@@ -1284,6 +1306,10 @@ function viewDetail() {
     if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
   }
 
+  /* v1.39.0: এক্টিভ রিকুয়েস্টে পেনসিল ✎ বাটন — যেকোনো তথ্য সংশোধন (submit lock override) */
+  if (isReqLocked(r) && (canLabEntry() || canSubmitTrf())) {
+    actions.push('<button class="btn btn-outline" data-action="edit-info" data-id="' + r.id + '">✎️ Edit Info</button>');
+  }
   actions.push('<button class="btn btn-outline" data-action="back-to-list">Back to List</button>');
   const tabs = ["APPLICANT CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST RESULT ENTRY", "REPORTED"];
   const selTests = r.testSel || [];
@@ -2980,6 +3006,17 @@ document.addEventListener("change", function (ev) {
   }
 });
 
+/* v1.39.0: স্ট্যাটাস পিলে double-click করলে Lab Received / Laboratory / Pencil মেনু খুলবে */
+document.addEventListener("dblclick", function (ev) {
+  const t = ev.target.closest ? ev.target.closest('[data-action="status-pill"]') : null;
+  if (!t) return;
+  ev.preventDefault();
+  const id = Number(t.getAttribute("data-id"));
+  state.statusMenuId = state.statusMenuId === id ? null : id;
+  const br = t.getBoundingClientRect();
+  render();
+  positionKebabMenu(br);
+});
 document.addEventListener("click", function (ev) {
   const t = ev.target.closest("[data-action]");
   if (!t) {
@@ -2989,6 +3026,8 @@ document.addEventListener("click", function (ev) {
   }
   const a = t.getAttribute("data-action");
   if (a !== "kebab-open" && a !== "kebab-item" && state.kebabId) { state.kebabId = null; render(); }
+  /* v1.39.0: status pill মেনু বাইরে ক্লিক করলে বন্ধ */
+  if (a !== "status-pill" && a !== "status-lab-recv" && a !== "status-lab-ui" && a !== "status-edit" && state.statusMenuId) { state.statusMenuId = null; render(); }
   if (a !== "toggle-dropdown") {
     document.querySelectorAll(".drop-menu").forEach(function (m) { if (!m.contains(t)) m.style.display = "none"; });
   }
@@ -3530,6 +3569,39 @@ document.addEventListener("click", function (ev) {
       if (kopt === "hold") { if (kreq) { kreq.status = "On Hold"; saveRequests(); toast("Request #" + kid2 + " put on hold", "success"); } render(); break; }
       toast("Action (demo)", "");
       render();
+      break;
+    }
+    case "status-pill": {
+      /* single click — কিছু করবে না; double-click এ মেনু খুলে */
+      break;
+    }
+    case "status-lab-recv": {
+      const slrId = Number(t.getAttribute("data-id"));
+      state.statusMenuId = null;
+      if (!canLabEntry()) { toast("Test Entry আপনার role-এ নেই", "error"); break; }
+      advance(slrId, "Received By Lab");
+      break;
+    }
+    case "status-lab-ui": {
+      const sluId = Number(t.getAttribute("data-id"));
+      state.statusMenuId = null;
+      if (!canLabEntry()) { toast("Test Entry আপনার role-এ নেই", "error"); break; }
+      state.view = "detail";
+      state.detailId = sluId;
+      state.detailTab = "TEST SETUP";
+      render();
+      break;
+    }
+    case "status-edit": {
+      const seId = Number(t.getAttribute("data-id"));
+      state.statusMenuId = null;
+      if (!canLabEntry() && !canSubmitTrf()) { toast("Edit আপনার role-এ নেই", "error"); break; }
+      startEditWizard(seId, true);
+      break;
+    }
+    case "edit-info": {
+      if (!canLabEntry() && !canSubmitTrf()) { toast("Edit আপনার role-এ নেই", "error"); break; }
+      startEditWizard(Number(t.getAttribute("data-id")), true);
       break;
     }
     case "open-detail": {
