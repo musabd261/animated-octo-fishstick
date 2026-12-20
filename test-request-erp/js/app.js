@@ -744,7 +744,7 @@ function render() {
     toast("⚙ Settings শুধু Super Admin এবং Admin এর জন্য প্রযোজ্য", "error");
   }
   if (state.view === "list") main.innerHTML = viewList();
-  else if (state.view === "new") main.innerHTML = viewWizard();
+  else if (state.view === "new") { if (!state.wizard) { try { state.wizard = { step: 0, tab: "REQUEST", data: newWizardData(), errors: {}, boxes: [] }; } catch (e2) { state.view = "list"; main.innerHTML = viewList(); return; } } main.innerHTML = viewWizard(); }
   else if (state.view === "detail") main.innerHTML = viewDetail();
   else if (state.view === "lab") main.innerHTML = viewLab();
   else if (state.view === "reports") main.innerHTML = viewReports();

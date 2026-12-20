@@ -560,7 +560,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.33.0";
+const APP_VERSION = "1.34.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -767,7 +767,14 @@ let state = {
 function loadRequests() {
   try {
     const raw = localStorage.getItem(LS_REQ_KEY);
-    if (raw) { state.requests = JSON.parse(raw); return; }
+    if (raw) {
+      state.requests = JSON.parse(raw);
+      /* v1.34.0: prevent ID collision after page reload - nextId must be above the highest stored id */
+      let mx = 0;
+      state.requests.forEach(function (r) { if (r && r.id > mx) mx = r.id; });
+      if (mx >= state.nextId) state.nextId = mx + 1;
+      return;
+    }
   } catch (e) {}
   state.requests = seedRequests();
   saveRequests();
@@ -4072,7 +4079,7 @@ function render() {
     toast("⚙ Settings শুধু Super Admin এবং Admin এর জন্য প্রযোজ্য", "error");
   }
   if (state.view === "list") main.innerHTML = viewList();
-  else if (state.view === "new") main.innerHTML = viewWizard();
+  else if (state.view === "new") { if (!state.wizard) { try { state.wizard = { step: 0, tab: "REQUEST", data: newWizardData(), errors: {}, boxes: [] }; } catch (e2) { state.view = "list"; main.innerHTML = viewList(); return; } } main.innerHTML = viewWizard(); }
   else if (state.view === "detail") main.innerHTML = viewDetail();
   else if (state.view === "lab") main.innerHTML = viewLab();
   else if (state.view === "reports") main.innerHTML = viewReports();
