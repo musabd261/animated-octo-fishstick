@@ -573,7 +573,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.40.0";
+const APP_VERSION = "1.41.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -3582,7 +3582,22 @@ function dedupeOpts(arr) {
 }
 
 function startWizard() {
-  state.wizard = { step: 0, tab: "REQUEST", data: newWizardData(), errors: {}, boxes: [] };
+  /* v1.41.0: Related Test Request — মূল request-এর তথ্য দিয়ে wizard শুরু হবে;
+     Submit করলে Report Number হবে <original>.1, .2, .3 ... (যেমন 111212 → 111212.1) */
+  const relId = state.relatedOf;
+  const d = newWizardData();
+  let boxes = [];
+  if (relId) {
+    const orig = state.requests.find(function (r) { return r.id === relId; });
+    if (orig) {
+      Object.keys(d).forEach(function (k) { if (orig[k] !== undefined && orig[k] !== null) d[k] = orig[k]; });
+      d.fullTest = orig.testType !== "Partial Test";
+      if (orig.customData) Object.keys(orig.customData).forEach(function (k) { d[k] = orig.customData[k]; });
+      boxes = (orig.customFields || []).map(function (b) { return { id: b.id, label: b.label, step: b.step || 0 }; });
+      d.testPackages = (orig.testPackages || []).map(function (x) { return JSON.parse(JSON.stringify(x)); });
+    }
+  }
+  state.wizard = { step: 0, tab: "REQUEST", data: d, errors: {}, boxes: boxes };
   state.editId = null;
   state.view = "new";
   render();
@@ -4186,6 +4201,14 @@ function wizardSubmit() {
   if (state.editId) { wizardApplyEdit(); return; }
   /* v1.38.0: প্রথমে Draft হিসেবে সেভ হয় — TRF Review পেজে প্রিভিউ দেখে "Submit to Lab" চাপলে সাবমিট হবে */
   const req = buildRequestFromWizard(state.wizard.data, "Draft");
+  /* v1.41.0: Related Test Request — Report Number হবে <original>.N (যেমন 111212 → 111212.1, পরেরগুলো .2, .3) */
+  if (state.relatedOf) {
+    const rBase = Number(state.relatedOf);
+    const rN = state.requests.filter(function (x) { return String(x.id).indexOf(rBase + ".") === 0; }).length + 1;
+    req.id = Number(rBase + "." + rN); /* numeric — সব তুলনা Number()-এর সাথে মিলবে, দেখাবে "112573.1" */
+    req.relatedOf = state.relatedOf;
+    state.relatedOf = null;
+  }
   state.requests.unshift(req);
   saveRequests();
   state.wizard = null;
@@ -4652,8 +4675,9 @@ function viewWizard() {
       '<span class="num">' + (i < step ? "&#10003;" : i + 1) + "</span> " + s + "</button>";
   }).join("");
 
-  return '<div class="page-head"><div><div class="page-title">' + (state.editId ? "Edit Test Request #" + state.editId : "New Test Request") + '</div>' +
-    '<div class="page-sub">Division: <b>' + esc(d.division) + "</b> &middot; Program: <b>" + esc(d.program) + "</b></div></div></div>" +
+  return '<div class="page-head"><div><div class="page-title">' + (state.editId ? "Edit Test Request #" + state.editId : (state.relatedOf ? "Related Test Request (from #" + state.relatedOf + ")" : "New Test Request")) + '</div>' +
+    '<div class="page-sub">Division: <b>' + esc(d.division) + "</b> &middot; Program: <b>" + esc(d.program) + "</b>" +
+    (state.relatedOf ? ' &middot; <span style="color:var(--blue)">Submit করলে Report Number হবে #' + state.relatedOf + ".1, .2, .3 ...</span>" : "") + "</div></div></div>" +
     '<div class="wizard"><div class="wizard-steps">' + stepsHtml + '</div><div class="wizard-body">' + body +
     '<div class="wizard-foot">' + foot + "</div></div></div>";
 }
