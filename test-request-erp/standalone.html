@@ -573,7 +573,7 @@ table.data tbody tr:hover{background:#f8fafc}
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.39.0";
+const APP_VERSION = "1.40.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -597,7 +597,7 @@ const REPORT_SECTIONS = {
 };
 const LS_SESSION_KEY = "tre_session_v1";
 
-const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reopened","Expiration Alert"];
+const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reported","Reopened","Expiration Alert"];
 
 const DIVISIONS = ["Levi's", "Dockers", "Beyond Yoga", "Signature by Levi Strauss", "dENiZEN", "Competitor", "G-Star Raw"];
 const PROGRAMS = ["Global Standards", "Product Integrity", "Sandbox"];
@@ -671,6 +671,7 @@ const STATUS_META = {
   "Received By Lab":     { cls: "chip-received",   step: 2 },
   "Started Testing": { cls: "chip-testing",    step: 3 },
   "Completed":           { cls: "chip-completed",  step: 4 },
+  "Reported":            { cls: "chip-completed",  step: 4 },
   "Reopened":            { cls: "chip-reopened",   step: 3 },
   "Expiration Alert":    { cls: "chip-expiration", step: 4 },
   "Cancelled":           { cls: "chip-draft",      step: 0 },
@@ -678,7 +679,7 @@ const STATUS_META = {
 };
 
 const STATUS_FILTERS = ["All Test Requests"].concat(STATUSES);
-const FLOW = ["Draft", "Submitted By Requester", "Received By Lab", "Started Testing", "Completed"];
+const FLOW = ["Draft", "Submitted By Requester", "Received By Lab", "Started Testing", "Completed", "Reported"];
 const WIZARD_STEPS = ["Division", "Program", "Sample", "Laboratory", "Testing", "Documents"];
 
 function daysFromNow(n) {
@@ -4156,6 +4157,30 @@ function viewTrfReview() {
     (canSub ? '<button class="btn btn-primary" data-action="trfreview-submit">Submit to Lab</button>' : '') +
     '</div>';
 }
+/* v1.40.0: DONE র পর — "Reported" প্রিভিউ পেজ: report/TRF preview + download, তারপর window বন্ধ */
+function viewReportDone() {
+  const req = getReq(state.reportDoneId);
+  if (!req) { cleanupTrfReview(); state.view = "list"; return viewList(); }
+  if (state.trfReviewUrlFor !== "R" + req.id || !state.trfReviewUrl) {
+    cleanupTrfReview();
+    try { state.trfReviewUrl = window.URL.createObjectURL(buildReportPdf(req)); state.trfReviewUrlFor = "R" + req.id; }
+    catch (e) { state.trfReviewUrl = null; }
+  }
+  return '<div class="page-head"><div><div class="page-title">✅ Reported &mdash; Test Report Submitted</div>' +
+    '<div class="page-sub">Test Request #' + req.id + ' রপর্ট সাবমিট হয়েছে — প্রিভিউ দেখুন ও ডাউনলোড করুন, তারপর Done চাপলে window বন্ধ হয়ে যাবে।</div></div>' +
+    '<div style="text-align:right"><div style="font-size:22px;font-weight:700;color:var(--blue)">#' + req.id + '</div>' +
+    '<div class="doc-meta">' + esc(req.status) + (req.conclusion ? " &middot; " + esc(req.conclusion) : "") + '</div></div></div>' +
+    '<div class="card">' +
+    (state.trfReviewUrl
+      ? '<iframe src="' + state.trfReviewUrl + '" style="width:100%;height:680px;border:1px solid #c9d4de;background:#fff" title="Report PDF Preview"></iframe>'
+      : '<div class="doc-meta">PDF preview দেখানো যাচ্ছে না — নীচের বাটন থেখে ডাউনলোড করতে পারবেন।</div>') +
+    '</div>' +
+    '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">' +
+    '<button class="btn btn-outline" data-action="download-report-done">&#11015; Download Report (PDF)</button>' +
+    '<button class="btn btn-outline" data-action="download-trf-done">&#128196; Download TRF (PDF)</button>' +
+    '<button class="btn btn-primary" data-action="reportdone-close">DONE — Close Window</button>' +
+    '</div>';
+}
 function wizardSubmit() {
   if (!wizardValidate(state.wizard.step)) { render(); return; }
   if (state.editId) { wizardApplyEdit(); return; }
@@ -4190,6 +4215,7 @@ function render() {
   else if (state.view === "new") { if (!state.wizard) { try { state.wizard = { step: 0, tab: "REQUEST", data: newWizardData(), errors: {}, boxes: [] }; } catch (e2) { state.view = "list"; main.innerHTML = viewList(); return; } } main.innerHTML = viewWizard(); }
   else if (state.view === "detail") main.innerHTML = viewDetail();
   else if (state.view === "trfreview") main.innerHTML = viewTrfReview();
+  else if (state.view === "reportdone") main.innerHTML = viewReportDone();
   else if (state.view === "lab") main.innerHTML = viewLab();
   else if (state.view === "reports") main.innerHTML = viewReports();
   else if (state.view === "docs") main.innerHTML = viewDocs();
@@ -4650,9 +4676,12 @@ function viewDetail() {
   if (r.status === "Draft" && canSubmitTrf()) actions.push('<button class="btn btn-primary" data-action="advance" data-to="Submitted By Requester">Submit to Lab</button>');
   if (canLabEntry()) {
     if (r.status === "Submitted By Requester") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Received By Lab">Mark Received By Lab</button>');
-    if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">Start Testing</button>');
+    /* v1.40.0: Received By Lab র পর NEXT বাটন — Test Setup ধাপে নিয়ে যাবে */
+    if (r.status === "Received By Lab") actions.push('<button class="btn btn-primary" data-action="advance" data-to="Started Testing">NEXT</button>');
     if (r.status === "Started Testing" || r.status === "Reopened") actions.push('<button class="btn btn-success" data-action="complete-prompt">Complete - Record Result</button>');
-    if (r.status === "Completed") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
+    /* v1.40.0: Complete র পর DONE বাটন — Reported + TRF preview/download + window বন্ধ */
+    if (r.status === "Completed") actions.push('<button class="btn btn-primary" data-action="report-done">DONE</button>');
+    if (r.status === "Completed" || r.status === "Reported") actions.push('<button class="btn btn-danger" data-action="reopen">Reopen Request</button>');
   }
 
   /* v1.39.0: এক্টিভ রিকুয়েস্টে পেনসিল ✎ বাটন — যেকোনো তথ্য সংশোধন (submit lock override) */
@@ -4663,7 +4692,7 @@ function viewDetail() {
   const tabs = ["APPLICANT CONTACT", "REQUEST", "SAMPLE", "TEST SETUP", "TEST RESULT ENTRY", "REPORTED"];
   const selTests = r.testSel || [];
   const selSaved = !!r.testSelSaved;
-  const started = ["Started Testing", "Completed", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
+  const started = ["Started Testing", "Completed", "Reported", "Reopened", "Expiration Alert"].indexOf(r.status) !== -1;
   const stageStep = r.resultsSavedAt ? 4 : selSaved ? 3 : started ? 2 : r.status === "Received By Lab" ? 1 : 0;
   const stageFlow = (function () {
     const stages = ["Lab Received", "Test Setup", "Test Result Entry", "Reported"];
@@ -4760,7 +4789,7 @@ function viewDetail() {
         (labEdit
           ? '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
         '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="0">Clear All</button>' +
-        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save Test Selection</button>'
+        '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save and Next</button>'
           : '<span class="doc-meta" style="color:var(--red)">&#128274; Test Selection শুকে Lab পারবে — আপনার role-এ Test Selection/Edit নেই</span>') +
         (selSaved ? '<span class="doc-meta" style="align-self:center;color:var(--green)">&#10003; Saved' + (r.testSelSavedAt ? " &mdash; " + esc(r.testSelSavedAt) : "") + "</span>" : "") +
         '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + TEST_GROUPS.length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
@@ -4811,23 +4840,25 @@ function viewDetail() {
       return '<div class="section-block"><div class="section-title">Results</div><div class="summary-grid">' +
         concItem + item("Valid Until", r.validUntil) + item("Report Needed by", r.reportNeededBy) +
         "</div>" +
-        (r.status === "Completed"
+        (["Completed", "Reported"].indexOf(r.status) !== -1
           ? '<div class="doc-meta" style="margin-top:10px">Testing completed. See REPORTED tab for attachments.</div>'
           : '<div class="doc-meta" style="margin-top:10px">&#9203; Results will be recorded once testing is completed.</div>') +
         "</div>" +
         (selSaved && selTests.length
           ? (canLabEntry() ? '<div class="section-block" style="background:#f5f9ff"><div class="section-title">Test Result Entry &mdash; enter results per parameter</div>' + stageFlow +
             '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">' +
-            '<button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            '<button class="btn btn-primary btn-sm" data-action="save-results">Save</button>' +
+            (r.status !== "Completed" && r.status !== "Reported" ? '<button class="btn btn-success btn-sm" data-action="complete-prompt">Complete - Record Result</button>' : '<button class="btn btn-primary btn-sm" data-action="report-done">DONE</button>') +
             '<button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") +
             "</div>" + entryBlocks +
-            '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="save-results">Save Results</button>' +
+            '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-action="save-results">Save</button>' +
+            (r.status !== "Completed" && r.status !== "Reported" ? '<button class="btn btn-success btn-sm" data-action="complete-prompt">Complete - Record Result</button>' : '<button class="btn btn-primary btn-sm" data-action="report-done">DONE</button>') +
             '<button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button>' +
             (r.resultsSavedAt ? '<span class="doc-meta" style="color:var(--green)">&#10003; Results saved &mdash; ' + esc(r.resultsSavedAt) + "</span>" : "") + "</div></div>" : '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry &mdash; Not Permitted</div><div class="doc-meta">আপনার role-এ Test Result Entry নেই — শুধু report দেখা ও download করা যাবে।</div><div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div></div>")
           : (canLabEntry()
             ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">&#128274; Test Result Entry Locked</div>' +
-              '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SETUP tab, choose the tests and click <b>Save Test Selection</b>.</div>' + stageFlow + "</div>"
+              '<div class="doc-meta">Result entry opens after Test Selection is saved. Open the TEST SETUP tab, choose the tests and click <b>Save and Next</b>.</div>' + stageFlow + "</div>"
             : '<div class="section-block"><div class="section-title">&#9203; Results Not Recorded Yet</div>' +
               '<div class="doc-meta">Lab এখনো result record করেনি। Testing সম্পূর্ণ হলে result ও report এখানে দেখা যাবে।</div>' +
               '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="view-report">&#128065; View Report</button> <button class="btn btn-outline btn-sm" data-action="download-report">&#11015; Download Report (PDF)</button></div>' + stageFlow + "</div>")) +
@@ -4887,7 +4918,7 @@ function viewLab() {
 }
 
 function viewReports() {
-  const rows = scopedRequests(state.requests.filter(function (r) { return r.status === "Completed"; })).sort(function (a, b) { return b.id - a.id; });
+  const rows = scopedRequests(state.requests.filter(function (r) { return r.status === "Completed" || r.status === "Reported"; })).sort(function (a, b) { return b.id - a.id; });
   const pass = rows.filter(function (r) { return r.conclusion === "Pass"; }).length;
   const fail = rows.filter(function (r) { return r.conclusion === "Fail"; }).length;
   const tableRows = rows.map(function (r) {
@@ -5397,7 +5428,7 @@ function viewNotifications() {
       (rows.length ? body : '<tr><td colspan="5"><div class="no-data"><div class="big">&#9989;</div>No issues in this category.</div></td></tr>') + "</tbody></table></div>";
   } else if (["All Tasks", "Open Tasks", "Closed Tasks"].indexOf(f) !== -1) {
     const open = f !== "Closed Tasks";
-    const rows = state.requests.filter(function (r) { return open ? (r.status === "Draft" || r.status === "Submitted By Requester") : (r.status === "Completed"); });
+    const rows = state.requests.filter(function (r) { return open ? (r.status === "Draft" || r.status === "Submitted By Requester") : (r.status === "Completed" || r.status === "Reported"); });
     const body = rows.map(function (r) {
       return "<tr>" +
         '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
@@ -5497,7 +5528,7 @@ function viewDashboard() {
   const rows = scopedRequests(state.requests.filter(function (r) { return r.division === state.division; }));
   const total = rows.length;
   const inProgress = rows.filter(function (r) { return ["Submitted By Requester", "Received By Lab", "Started Testing", "Scheduled"].indexOf(r.status) >= 0; }).length;
-  const completed = rows.filter(function (r) { return r.status === "Completed"; }).length;
+  const completed = rows.filter(function (r) { return r.status === "Completed" || r.status === "Reported"; }).length;
   const passed = rows.filter(function (r) { return r.conclusion === "Pass"; }).length;
   const passRate = completed ? Math.round(passed / completed * 100) : 0;
 
@@ -6809,6 +6840,8 @@ document.addEventListener("click", function (ev) {
         req.testSelSavedAt = new Date().toLocaleString();
         saveRequests();
         toast("Test selection saved - only the selected " + sel.length + " test group(s) will be tested and reported.", "success");
+        /* v1.40.0: Save and Next — Test Entry ধাপে যাওয়া */
+        state.detailTab = "TEST RESULT ENTRY";
       }
       const sy2 = window.scrollY;
       render();
@@ -6951,6 +6984,41 @@ document.addEventListener("click", function (ev) {
     case "edit-info": {
       if (!canLabEntry() && !canSubmitTrf()) { toast("Edit আপনার role-এ নেই", "error"); break; }
       startEditWizard(Number(t.getAttribute("data-id")), true);
+      break;
+    }
+    case "report-done": {
+      /* v1.40.0: DONE — status হবে Reported, তারপর প্রিভিউ পেজ খুলবে */
+      if (!canLabEntry()) { toast("Test Entry আপনার role-এ নেই", "error"); break; }
+      const rdReq = getReq(state.detailId);
+      if (rdReq && rdReq.status === "Completed") {
+        rdReq.status = "Reported";
+        rdReq.history.push({ at: new Date().toLocaleString(), action: "Report submitted - Done (Reported)" });
+        saveRequests();
+      }
+      state.reportDoneId = state.detailId;
+      cleanupTrfReview();
+      state.view = "reportdone";
+      render();
+      break;
+    }
+    case "download-report-done": {
+      const rdrReq = getReq(state.reportDoneId);
+      if (rdrReq) downloadReportPdf(rdrReq, "TestReport_" + rdrReq.id + ".pdf");
+      break;
+    }
+    case "download-trf-done": {
+      const dtdReq = getReq(state.reportDoneId);
+      if (dtdReq && viewBlobPdf(buildTrfPdf(dtdReq), "TRF_" + dtdReq.id + ".pdf")) toast("TRF নতুন ট্যাবে view হচ্ছে।", "success");
+      break;
+    }
+    case "reportdone-close": {
+      /* window বন্ধ — list-ে ফিরে যাবে, status Reported দেখাবে */
+      const rid = state.reportDoneId;
+      cleanupTrfReview();
+      state.reportDoneId = null;
+      state.view = "list";
+      toast("Test Request #" + rid + " Reported — window বন্ধ হয়ে গেছে।", "success");
+      render();
       break;
     }
     case "open-detail": {
@@ -7099,6 +7167,8 @@ document.addEventListener("click", function (ev) {
     }
     case "advance": {
       const toS = t.getAttribute("data-to");
+      /* v1.40.0: NEXT এ Test Setup ধাপে নিয়ে যাওয়া */
+      if (toS === "Started Testing") { state.detailTab = "TEST SETUP"; }
       /* v1.36.1: TRF submit সবাই পারবে; বাকি স্টেটাস lab-side — canLabEntry() লাগবে */
       if (toS === "Submitted By Requester") { if (!canSubmitTrf()) { toast("Your role cannot submit TRF", "error"); break; } }
       else if (!canLabEntry()) { toast("Test Entry আপনার role-এ নেই", "error"); break; }

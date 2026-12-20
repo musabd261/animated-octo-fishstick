@@ -128,7 +128,7 @@ assert(dv.includes("Test Selection &mdash; Bettany WB"), "TEST SELECTION tab ren
 assert(dv.includes("Select All") && dv.includes("Clear All"), "select/clear buttons present");
 assert((dv.match(/toggle-testsel/g) || []).length === 45, "45 test group checkboxes");
 assert(dv.includes("Selected: <b>0</b> of 45"), "selection count starts at 0");
-assert(dv.includes("Save Test Selection"), "Save Test Selection button present");
+assert(dv.includes("Save and Next"), "Save and Next button present");
 
 state.detailId = 112524;
 state.detailTab = null;
@@ -158,7 +158,7 @@ assert(JSON.stringify(parseLimitRange("3.5 Rating")) === '{"min":3.5,"max":null}
 assert(parseLimitRange("N/A") === null && parseLimitRange("") === null, "parseLimitRange ignores non-numeric limits");
 assert(concludeFromLimit("4.0 | 7.5 pH unit", "6.0") === "Pass" && concludeFromLimit("4.0 | 7.5 pH unit", "9.5") === "Fail", "concludeFromLimit range Pass/Fail");
 assert(concludeFromLimit("3.5 Rating", "4") === "Pass" && concludeFromLimit("3.5 Rating", "3") === "Fail", "concludeFromLimit threshold Pass/Fail");
-assert(dv.includes("Save Results"), "Save Results button present");
+assert(dv.includes(">Save<"), "Save button present");
 assert(dv.includes("Reference ID"), "entry table has Reference ID column");
 assert(dv.includes("CF Washing"), "selected test names listed in RESULTS");
 state.detailTab = "REPORTED";

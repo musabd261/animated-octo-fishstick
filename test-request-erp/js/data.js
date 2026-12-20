@@ -1,7 +1,7 @@
 /* Test Request ERP — constants, dropdown options and seed data. */
 
 const LS_REQ_KEY = "tre_requests_v1";
-const APP_VERSION = "1.39.0";
+const APP_VERSION = "1.40.0";
 
 /* ===== Super Admin Field Manager =====
    fieldCfg lets the Super Admin show/hide any field box and add custom boxes.
@@ -25,7 +25,7 @@ const REPORT_SECTIONS = {
 };
 const LS_SESSION_KEY = "tre_session_v1";
 
-const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reopened","Expiration Alert"];
+const STATUSES = ["Draft","Scheduled","Submitted By Requester","Received By Lab","Started Testing","Completed","Reported","Reopened","Expiration Alert"];
 
 const DIVISIONS = ["Levi's", "Dockers", "Beyond Yoga", "Signature by Levi Strauss", "dENiZEN", "Competitor", "G-Star Raw"];
 const PROGRAMS = ["Global Standards", "Product Integrity", "Sandbox"];
@@ -99,6 +99,7 @@ const STATUS_META = {
   "Received By Lab":     { cls: "chip-received",   step: 2 },
   "Started Testing": { cls: "chip-testing",    step: 3 },
   "Completed":           { cls: "chip-completed",  step: 4 },
+  "Reported":            { cls: "chip-completed",  step: 4 },
   "Reopened":            { cls: "chip-reopened",   step: 3 },
   "Expiration Alert":    { cls: "chip-expiration", step: 4 },
   "Cancelled":           { cls: "chip-draft",      step: 0 },
@@ -106,7 +107,7 @@ const STATUS_META = {
 };
 
 const STATUS_FILTERS = ["All Test Requests"].concat(STATUSES);
-const FLOW = ["Draft", "Submitted By Requester", "Received By Lab", "Started Testing", "Completed"];
+const FLOW = ["Draft", "Submitted By Requester", "Received By Lab", "Started Testing", "Completed", "Reported"];
 const WIZARD_STEPS = ["Division", "Program", "Sample", "Laboratory", "Testing", "Documents"];
 
 function daysFromNow(n) {
