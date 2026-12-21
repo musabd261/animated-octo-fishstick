@@ -147,14 +147,27 @@ function testPlansForDivision(division) {
   }
   return TEST_PLANS.concat(manual);
 }
+
+/* v1.46.0: Division-অনুযায়ী ড্রপডাউন তালিকা — G-Star Raw হলে G-Star related মান,
+   বাকি সব Division-এ LS&Co মান */
+function optionsForDivision(key, division) {
+  const dv = String(division || state.division || "");
+  const isG = dv.indexOf("G-Star") !== -1;
+  if (key === "program") return (isG ? GSTAR_PROGRAMS : PROGRAMS).slice();
+  if (key === "specification") return (isG ? GSTAR_SPECIFICATIONS : SPECIFICATIONS).slice();
+  if (key === "category") return (isG ? GSTAR_CATEGORIES : CATEGORIES).slice();
+  if (key === "subBrand") return (isG ? GSTAR_SUB_BRANDS : SUB_BRANDS).slice();
+  return [];
+}
 function newWizardData() {
   return {
       division: state.division,
-      program: state.program,
+      /* v1.46.0: Division-অনুযায়ী default — G-Star হলে G-Star মান */
+      program: (function () { const po = optionsForDivision("program", state.division); return po.indexOf(state.program) !== -1 ? state.program : po[0]; })(),
       supplier: "",
       assignee: ASSIGN_TO[0],
       reportCategory: REPORT_CATEGORIES[0],
-      subBrand: SUB_BRANDS[0],
+      subBrand: optionsForDivision("subBrand", state.division)[0],
       fullTest: true,
       faCode: "",
       market: MARKETS[0],
@@ -176,8 +189,8 @@ function newWizardData() {
       sampleQty: "1",
       sampleDescription: "",
       testPlan: testPlansForDivision(state.division)[0],
-      specification: SPECIFICATIONS[0],
-      category: CATEGORIES[0],
+      specification: optionsForDivision("specification", state.division)[0],
+      category: optionsForDivision("category", state.division)[0],
       labType: "Independent/Third-party Lab",
       lab: "",
       labSite: "",
@@ -1330,10 +1343,10 @@ function viewWizard() {
         (w.errors.division ? '<div style="color:var(--red);font-size:12.5px;margin-bottom:10px">' + esc(w.errors.division) + "</div>" : "") +
         '<div class="form-grid">' +
         '<div class="field' + fe("division") + '"><label>Division <span class="req">*</span></label>' + dropdown("division", DIVISIONS) + "</div>" +
-        '<div class="field"><label>Program <span class="req">*</span></label>' + dropdown("program", PROGRAMS) + "</div>" +
+        '<div class="field"><label>Program <span class="req">*</span></label>' + dropdown("program", optionsForDivision("program", d.division || state.division)) + "</div>" +
         '<div class="field' + fe("supplier") + '"><label>Supplier <span class="req">*</span></label>' + dropdown("supplier", SUPPLIERS) + err("supplier") + "</div>" +
         '<div class="field"><label>Assignee</label>' + dropdown("assignee", ASSIGN_TO) + "</div>" +
-        '<div class="field"><label>Sub-Brand</label>' + dropdown("subBrand", SUB_BRANDS) + "</div>" +
+        '<div class="field"><label>Sub-Brand</label>' + dropdown("subBrand", optionsForDivision("subBrand", d.division || state.division)) + "</div>" +
         '<div class="field"><label>Full Test</label><select data-bind="fullTestSelect">' + sel(["Yes", "No"], d.fullTest ? "Yes" : "No") + "</select></div>" +
         '<div class="field"><label>Market</label>' + dropdown("market", MARKETS) + "</div>" +
         '<div class="field"><label>Market Remarks</label>' + inp("marketRemarks") + "</div>" +
@@ -1357,8 +1370,8 @@ function viewWizard() {
         '<div class="section-desc">Define the test plan and specification this request will be evaluated against.</div>' +
         '<div class="form-grid">' +
         '<div class="field' + fe("testPlan") + '"><label>Test Plan <span class="req">*</span></label>' + dropdown("testPlan", testPlansForDivision(d.division || state.division)) + err("testPlan") + "</div>" +
-        '<div class="field' + fe("specification") + '"><label>Specification <span class="req">*</span></label>' + dropdown("specification", SPECIFICATIONS) + err("specification") + "</div>" +
-        '<div class="field"><label>Category</label>' + dropdown("category", CATEGORIES) + "</div>" +
+        '<div class="field' + fe("specification") + '"><label>Specification <span class="req">*</span></label>' + dropdown("specification", optionsForDivision("specification", d.division || state.division)) + err("specification") + "</div>" +
+        '<div class="field"><label>Category</label>' + dropdown("category", optionsForDivision("category", d.division || state.division)) + "</div>" +
         '<div class="field"><label>Report Category</label>' + dropdown("reportCategory", REPORT_CATEGORIES) + "</div>" +
         '<div class="field"><label>Test Type</label>' + dropdown("testType", TEST_TYPES) + "</div>" +
         '<div class="field"><label>Test Nature</label>' + dropdown("testNature", TEST_NATURES) + "</div>" +
@@ -4300,7 +4313,18 @@ document.addEventListener("change", function (ev) {
     if (cm2) d[key] = cm2.value;
   }
   /* v1.44.0: Division পাল্টালে আগের Test Plan নতুন division-এর প্রোটোকল লিস্টে না থাকলে মুছে দাও */
-  if (key === "division" && d.testPlan && testPlansForDivision(d.division).indexOf(d.testPlan) === -1) d.testPlan = "";
+  /* v1.44.0: Division পাল্টালে আগের Test Plan নতুন division-এর প্রোটোকল লিস্টে না থাকলে মুছে দাও */
+  /* v1.46.0: Division পাল্টালে Program/Specification/Category/Sub-Brand-এর বিভিন্ন division-র মানও মুছে যায় */
+  if (key === "division") {
+    if (d.testPlan && testPlansForDivision(d.division).indexOf(d.testPlan) === -1) d.testPlan = "";
+    ["program", "specification", "category", "subBrand"].forEach(function (k) {
+      if (d[k] && optionsForDivision(k, d.division).indexOf(d[k]) === -1) d[k] = "";
+    });
+    /* v1.46.0: Division পাল্টালে সাথে সাথে পুরো ফোর্ম নতুন করে আঁকে — সব ড্রপডাউন এখন নতুন Division-র মান দেখাবে */
+    state.wizard.errors = {};
+    render();
+    return;
+  }
   /* মান দেয়া হলে ওই Box-এর লাল এরর সাথে সাথে মুছে ফেলা হয় ("Supplier is required" ইত্যাদি) */
   if (state.wizard.errors && state.wizard.errors[key]) { delete state.wizard.errors[key]; render(); }
 });
