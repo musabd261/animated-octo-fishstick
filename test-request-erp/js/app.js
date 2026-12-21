@@ -124,9 +124,13 @@ function filteredRequests() {
   }
   const q = state.search.trim().toLowerCase();
   if (q) {
+    /* v1.43.0: GAL Training slides 17-18 — multiple values in the same search field, no exact
+       match required: every space/comma separated token is matched as a substring on any field */
+    const tokens = q.split(/[\s,]+/).filter(Boolean);
     rows = rows.filter(function (r) {
-      return [r.id, r.supplier, r.testPlan, r.specification, r.category, r.status, r.faCode]
-        .some(function (v) { return String(v).toLowerCase().includes(q); });
+      const hay = [r.id, r.supplier, r.testPlan, r.specification, r.category, r.status, r.faCode, r.millStyle, r.sampleStyle, r.poNumber, r.productCode, r.assignee]
+        .map(function (v) { return String(v == null ? "" : v).toLowerCase(); });
+      return tokens.some(function (t) { return hay.some(function (h) { return h.indexOf(t) !== -1; }); });
     });
   }
   return rows.sort(function (a, b) { return b.id - a.id; });
@@ -312,6 +316,9 @@ function wizardValidate(step) {
   }
   if (step === 2) {
     if (!d.millStyle) e.millStyle = "Mill Style is required";
+    /* v1.43.0: GAL Training slide 9 — Mill style/Sample Style: alphanumeric only, without spaces */
+    else if (!/^[A-Za-z0-9]+$/.test(String(d.millStyle).trim())) e.millStyle = "Alphanumeric characters only, without spaces. Correct: ABC123 \u2014 Incorrect: ABC 123, ABC-123, ABC/123";
+    if (d.sampleStyle && !/^[A-Za-z0-9]+$/.test(String(d.sampleStyle).trim())) e.sampleStyle = "Alphanumeric characters only, without spaces. Correct: ABC123";
   }
   if (step === 3 && d.labType !== "Schedule Later") {
     if (!d.lab) e.lab = "Testing Lab is required";
@@ -1032,9 +1039,141 @@ function statusCell(r) {
   return '<td class="kebab-td"><button class="kebab-btn status-pill" data-action="status-pill" data-id="' + r.id + '">' + esc(r.status) + "</button>" + menu + "</td>";
 }
 
+/* v1.43.0: Custom Column Settings (GAL Training slide 5) — gear icon → SHOW/HIDE columns,
+   ▲▼ reorder, named saved settings (e.g. "Testing"), CANCEL/SAVE; persisted in localStorage */
+const LIST_COLUMNS = [
+  { key: "status", label: "STATUS" },
+  { key: "conclusion", label: "CONCLUSION" },
+  { key: "validUntil", label: "VALID UNTIL" },
+  { key: "testPlan", label: "TEST PLAN" },
+  { key: "specification", label: "SPECIFICATION" },
+  { key: "category", label: "CATEGORY" },
+  { key: "supplier", label: "SUPPLIER" },
+  { key: "assignee", label: "ASSIGNEE" },
+  { key: "millStyle", label: "MILL STYLE / SAMPLE STYLE" },
+  { key: "reportCategory", label: "REPORT CATEGORY" },
+  { key: "colorName", label: "COLOR NAME" },
+  { key: "faCode", label: "FA CODE" },
+  { key: "lab", label: "TESTING LAB" },
+  { key: "serviceLevel", label: "SERVICE LEVEL" },
+  { key: "fullTest", label: "FULL TEST" }
+];
+const LIST_DEFAULT_SHOWN = ["status", "conclusion", "validUntil", "testPlan", "specification", "category"];
+function colCfgLoad() {
+  try {
+    const raw = localStorage.getItem("tre_colcfg_v1");
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (o && Array.isArray(o.shown)) state.colCfg = o;
+    }
+  } catch (e) {}
+  if (!state.colCfg || !Array.isArray(state.colCfg.shown)) state.colCfg = { shown: LIST_DEFAULT_SHOWN.slice(), saved: {} };
+  state.colCfg.shown = state.colCfg.shown.filter(function (k) { return LIST_COLUMNS.some(function (c) { return c.key === k; }); });
+  if (!state.colCfg.shown.length) state.colCfg.shown = LIST_DEFAULT_SHOWN.slice();
+  if (!state.colCfg.saved || typeof state.colCfg.saved !== "object") state.colCfg.saved = {};
+}
+function colCfgSave() { try { localStorage.setItem("tre_colcfg_v1", JSON.stringify(state.colCfg)); } catch (e) {} }
+function colCell(key, r) {
+  const v = key === "fullTest" ? (r.fullTest ? "Yes" : "No") : r[key];
+  const s = v == null ? "" : String(v);
+  return '<td><span class="cell-clip" title="' + esc(s) + '">' + esc(s === "" ? "-" : s) + "</span></td>";
+}
+function openColCfgModal() {
+  if (!state.colCfg) colCfgLoad();
+  state.colCfgModal = { shown: state.colCfg.shown.slice(), saved: JSON.parse(JSON.stringify(state.colCfg.saved || {})), name: "" };
+  renderColCfgModal();
+}
+function colCfgCloseModal() { state.colCfgModal = null; closeModal(); }
+function renderColCfgModal() {
+  const m = state.colCfgModal;
+  if (!m) return;
+  const root = document.getElementById("modalRoot");
+  root.style.display = "flex";
+  const lbl = function (k) { const c = LIST_COLUMNS.filter(function (x) { return x.key === k; })[0]; return c ? c.label : k; };
+  const shownItems = m.shown.map(function (k, i) {
+    return '<div class="cc-row"><span class="cc-label">' + esc(lbl(k)) + '</span>' +
+      '<span class="cc-btns">' +
+      '<button class="btn btn-outline btn-sm" data-action="cc-up" data-i="' + i + '"' + (i === 0 ? " disabled" : "") + ">&#9650;</button>" +
+      '<button class="btn btn-outline btn-sm" data-action="cc-down" data-i="' + i + '"' + (i === m.shown.length - 1 ? " disabled" : "") + ">&#9660;</button>" +
+      '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="cc-hide" data-i="' + i + '">&#10005;</button>' +
+      "</span></div>";
+  }).join("");
+  const avail = LIST_COLUMNS.filter(function (c) { return m.shown.indexOf(c.key) === -1; });
+  const availItems = avail.map(function (c) {
+    return '<div class="cc-row"><span class="cc-label">' + esc(c.label) + '</span>' +
+      '<span class="cc-btns"><button class="btn btn-outline btn-sm" data-action="cc-add" data-k="' + c.key + '">&#10133;</button></span></div>';
+  }).join("") || '<div class="doc-meta">All fields are shown.</div>';
+  const savedNames = Object.keys(m.saved);
+  const savedSel = savedNames.length
+    ? '<select id="ccSavedSel">' + savedNames.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("") + "</select>" +
+      '<button class="btn btn-outline btn-sm" data-action="cc-load">LOAD</button>' +
+      '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="cc-del">DELETE</button>'
+    : '<div class="doc-meta">No saved settings yet.</div>';
+  root.innerHTML = '<div class="modal modal-wide"><div class="pkg-head"><span class="chip chip-new">VIEW</span><h3 style="margin:0">Custom Column Settings</h3></div>' +
+    '<div class="section-desc" style="padding:0 18px">Select the field you want to move &mdash; use the arrow buttons to adjust the column order. Click Save to apply.</div>' +
+    '<div class="pkg-grid two" style="padding:12px 18px">' +
+    '<div><div class="pkg-title">SHOW (columns in the table, in order)</div>' + (shownItems || '<div class="doc-meta">No columns &mdash; add fields from the right.</div>') + "</div>" +
+    '<div><div class="pkg-title">HIDE (available fields)</div>' + availItems + "</div>" +
+    "</div>" +
+    '<div style="padding:0 18px 6px"><div class="pkg-title">Saved Settings</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+    '<input id="ccName" placeholder="Setting name (e.g. Testing)" value="' + esc(m.name) + '">' +
+    '<button class="btn btn-primary btn-sm" data-action="cc-create">Create "' + esc(m.name || "...") + '"</button>' +
+    "</div><div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px'>" + savedSel + "</div></div>" +
+    '<div class="pkg-foot"><button class="btn btn-outline" data-action="cc-close">CANCEL</button>' +
+    '<button class="btn btn-primary" data-action="cc-save">SAVE</button></div>' +
+    "</div>";
+  const bindBtn = function (act, fn) { const b = root.querySelector('[data-action="' + act + '"]'); if (b) b.onclick = function (ev2) { ev2.stopPropagation(); fn(); }; };
+  const move = function (i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= m.shown.length) return;
+    const t = m.shown[i]; m.shown[i] = m.shown[j]; m.shown[j] = t;
+    renderColCfgModal();
+  };
+  root.querySelectorAll('[data-action="cc-up"]').forEach(function (b) { b.onclick = function (ev2) { ev2.stopPropagation(); move(+b.getAttribute("data-i"), -1); }; });
+  root.querySelectorAll('[data-action="cc-down"]').forEach(function (b) { b.onclick = function (ev2) { ev2.stopPropagation(); move(+b.getAttribute("data-i"), 1); }; });
+  root.querySelectorAll('[data-action="cc-hide"]').forEach(function (b) { b.onclick = function (ev2) { ev2.stopPropagation(); m.shown.splice(+b.getAttribute("data-i"), 1); renderColCfgModal(); }; });
+  root.querySelectorAll('[data-action="cc-add"]').forEach(function (b) { b.onclick = function (ev2) { ev2.stopPropagation(); if (m.shown.indexOf(b.getAttribute("data-k")) === -1) { m.shown.push(b.getAttribute("data-k")); renderColCfgModal(); } }; });
+  const nmEl = root.querySelector("#ccName");
+  if (nmEl) nmEl.oninput = function () { m.name = nmEl.value; const cb = root.querySelector('[data-action="cc-create"]'); if (cb) cb.textContent = 'Create "' + m.name + '"'; };
+  bindBtn("cc-create", function () {
+    const nm = (m.name || "").trim();
+    if (!nm) { toast("Enter a name for your Custom Setting (e.g. Testing)", "error"); return; }
+    m.saved[nm] = m.shown.slice();
+    toast('Custom Setting "' + nm + '" created', "success");
+    renderColCfgModal();
+  });
+  bindBtn("cc-load", function () {
+    const sel = root.querySelector("#ccSavedSel");
+    const nm = sel ? sel.value : "";
+    if (nm && m.saved[nm]) { m.shown = m.saved[nm].slice(); toast('Setting "' + nm + '" loaded', "success"); renderColCfgModal(); }
+  });
+  bindBtn("cc-del", function () {
+    const sel = root.querySelector("#ccSavedSel");
+    const nm = sel ? sel.value : "";
+    if (nm) { delete m.saved[nm]; toast('Setting "' + nm + '" deleted', "success"); renderColCfgModal(); }
+  });
+  bindBtn("cc-close", colCfgCloseModal);
+  bindBtn("cc-save", function () {
+    if (!m.shown.length) { toast("Show at least one column", "error"); return; }
+    state.colCfg.shown = m.shown.slice();
+    state.colCfg.saved = m.saved;
+    colCfgSave();
+    colCfgCloseModal();
+    toast("Custom column settings saved", "success");
+    render();
+  });
+}
 function viewList() {
   const rows = scopedRequests(filteredRequests());
-  /* Reference layout: checkbox | # | triangle | STATUS | CONCLUSION | VALID UNTIL | TEST PLAN | SPECIFICATION | CATEGORY */
+  if (!state.colCfg) colCfgLoad();
+  const shownCols = state.colCfg.shown;
+  const cellFor = function (k, r) {
+    if (k === "status") return statusCell(r);
+    if (k === "conclusion") return "<td>" + conclusionHtml(r.conclusion) + "</td>";
+    return colCell(k, r);
+  };
+  /* Reference layout: checkbox | # | triangle | ...custom columns... | kebab (v1.43.0: columns configurable) */
   const tableRows = rows.map(function (r) {
     const tri = (r.issues || "").trim() !== ""
       ? '<span class="row-warn" title="' + esc(r.issues) + '">&#9888;</span>'
@@ -1043,12 +1182,7 @@ function viewList() {
       '<td><input type="checkbox"></td>' +
       '<td class="td-id"><a href="#" data-action="open-detail" data-id="' + r.id + '">#' + r.id + "</a></td>" +
       "<td>" + tri + "</td>" +
-      statusCell(r) +
-      "<td>" + conclusionHtml(r.conclusion) + "</td>" +
-      '<td class="td-muted">' + esc(r.validUntil || "-") + "</td>" +
-      '<td><span class="cell-clip" title="' + esc(r.testPlan) + '">' + esc(r.testPlan || "-") + "</span></td>" +
-      '<td><span class="cell-clip" title="' + esc(r.specification) + '">' + esc(r.specification || "-") + "</span></td>" +
-      "<td>" + esc(r.category || "-") + "</td>" +
+      shownCols.map(function (k) { return cellFor(k, r); }).join("") +
       kebabCell(r) +
       "</tr>";
   }).join("");
@@ -1068,10 +1202,12 @@ function viewList() {
       return pOpt("default", "My Default View") + pOpt("dueWeek", "Due This Week") + pOpt("overdue", "Overdue") + pOpt("issues", "Has Issues");
     })() +
     "</select>" +
-    '<input class="search-input" id="searchBox" placeholder="Search by #, supplier, category" value="' + esc(state.search) + '"></div>' +
-    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th></th><th>STATUS</th><th>CONCLUSION</th><th>VALID UNTIL</th>' +
-    "<th>TEST PLAN</th><th>SPECIFICATION</th><th>CATEGORY</th><th></th></tr></thead><tbody>" +
-    (rows.length ? tableRows : '<tr><td colspan="10">' + empty + "</td></tr>") + "</tbody></table></div>";
+    '<input class="search-input" id="searchBox" placeholder="Search TR#, Mill style, FA code, PC9, supplier... (multiple values OK)" value="' + esc(state.search) + '">' +
+    '<button class="btn btn-outline" data-action="colcfg-open" title="Custom Column Settings">&#9881; COLUMNS</button></div>' +
+    '<div class="card table-wrap"><table class="data"><thead><tr><th></th><th>#</th><th></th>' +
+    shownCols.map(function (k) { const c = LIST_COLUMNS.filter(function (x) { return x.key === k; })[0]; return "<th>" + (c ? c.label : k) + "</th>"; }).join("") +
+    "<th></th></tr></thead><tbody>" +
+    (rows.length ? tableRows : '<tr><td colspan="' + (4 + shownCols.length) + '">' + empty + "</td></tr>") + "</tbody></table></div>";
 }
 
 /* Custom information boxes inside the wizard: Add Box / Delete Box + add/delete information.
@@ -1185,8 +1321,8 @@ function viewWizard() {
       body = '<div class="section-block"><div class="section-title">Sample</div>' +
         '<div class="section-desc">Describe the sample that will be shipped to the laboratory.</div>' +
         '<div class="form-grid">' +
-        '<div class="field' + fe("millStyle") + '"><label>Mill Style <span class="req">*</span></label>' + inp("millStyle", "e.g. MX-2104") + err("millStyle") + "</div>" +
-        '<div class="field"><label>Sample Style</label>' + inp("sampleStyle", "e.g. 502 Regular") + "</div>" +
+        '<div class="field' + fe("millStyle") + '"><label>Mill Style <span class="req">*</span></label>' + inp("millStyle", "e.g. ABC123") + err("millStyle") + "</div>" +
+        '<div class="field' + fe("sampleStyle") + '"><label>Sample Style</label>' + inp("sampleStyle", "e.g. ABC123") + err("sampleStyle") + "</div>" +
         '<div class="field"><label>Sample Quantity</label>' + inp("sampleQty", "pcs / yards", "number") + "</div>" +
         '<div class="field"><label>Fabric Type</label>' + dropdown("fabricType", FABRIC_TYPES) + "</div>" +
         '<div class="field"><label>Fiber Content</label>' + inp("fiberContent") + "</div>" +
@@ -1252,7 +1388,8 @@ function viewWizard() {
         '<div class="form-grid">' +
         '<div class="field' + fe("lab") + '"><label>Testing Lab ' + (later ? "" : '<span class="req">*</span>') + "</label>" + dropdown("lab", later ? [""] : LABS) + err("lab") + "</div>" +
         '<div class="field' + fe("labSite") + '"><label>Testing Lab Site ' + (later ? "" : '<span class="req">*</span>') + "</label>" + dropdown("labSite", later ? [""] : LAB_SITES) + err("labSite") + "</div>" +
-        '<div class="field"><label>Lab Service Level</label>' + dropdown("serviceLevel", SERVICE_LEVELS) + "</div>" +
+        '<div class="field"><label>Lab Service Level</label>' + dropdown("serviceLevel", SERVICE_LEVELS) +
+        '<div class="section-desc" style="margin-top:4px">1 Working Day (Emergency) &middot; 3 Working Days (Express) &middot; 5 Working Days (Regular) &mdash; Emergency and Express services will incur a surcharge.</div></div>' +
         '<div class="field' + fe("reportNeededBy") + '"><label>Report Needed by ' + (later ? "" : '<span class="req">*</span>') + "</label>" + inp("reportNeededBy", "", "date") + err("reportNeededBy") + "</div>" +
         '<div class="field"><label>Lab Contact/Email (External)</label>' + inp("labContact", "lab@example.com") + "</div>" +
         "</div></div>";
@@ -1312,7 +1449,7 @@ function viewWizard() {
         '<input type="file" id="wizPhotoFile" accept="image/*" multiple style="display:none"></div>' +
         photoRows(d.photos) + "</div>" +
         '<div class="section-block"><div class="section-title">Documents</div>' +
-        '<div class="section-desc">Upload the Documents related to this Test Request.</div>' +
+        '<div class="section-desc">Upload the Documents related to this Test Request. Image files (JPEG/PNG, e.g. an Oeko-Tex certificate) should be added under Sample Photos — they will be printed on the Tested Report.</div>' +
         '<div class="upload-zone"><div class="big">&#128206;</div><button class="btn btn-outline" data-action="wizard-add-document">ADD DOCUMENT(S)</button></div>' +
         fileRows(d.documents, "documents") + "</div>";
     }
@@ -2463,6 +2600,11 @@ function buildReportPdf(req) {
   kvSec = "";
   labelValue("TEST PACKAGES REQUESTED", selTests.length ? "" : "No Test Packages Requested");
   if (selTests.length) { const pl = wrapText(pkgLine, 120); pl.forEach(function (ln) { cell(52, 8, false, ln, y - 6); y -= 11; }); y -= 4; }
+  /* v1.43.0: GAL Training slide 22 — Test Guidelines include Certificate Type, Certificate ID etc. */
+  (req.certificates || []).forEach(function (c) {
+    if (!c || (!c.type && !c.id)) return;
+    labelValue("CERTIFICATE", truncStr(asciiOnly((c.type || "Certificate") + (c.id ? " - ID: " + c.id : "") + (c.exp && c.exp !== "-" ? " - Expiration: " + c.exp : "")), 90));
+  });
   section("COMPONENT LIST");
   tableRow([{ x: 46, w: 120, text: "COMPONENT # / NAME" }, { x: 170, w: 80, text: "COLOR" }, { x: 254, w: 318, text: "TEST PACKAGES SELECTED" }], true);
   tableRow([{ x: 46, w: 120, text: "1 / " + comp }, { x: 170, w: 80, text: "" }, { x: 254, w: 318, text: pkgLine }]);
@@ -3938,7 +4080,7 @@ document.addEventListener("click", function (ev) {
     case "wizard-add-cert": {
       const cd = state.wizard.data;
       if (!cd.certId) { toast("Enter a Certificate ID first", "error"); break; }
-      cd.certificates.push({ type: cd.certType || "Oeke-Tex", id: cd.certId, exp: cd.certExpDate || "-" });
+      cd.certificates.push({ type: cd.certType || "Oeko-Tex", id: cd.certId, exp: cd.certExpDate || "-" });
       cd.certId = "";
       cd.certExpDate = "";
       render();
@@ -4005,6 +4147,8 @@ document.addEventListener("click", function (ev) {
     }
     case "pkg-close": state.pkgModal = null; closeModal(); break;
     case "pkg-docs": pkgDocsAdd(); break;
+    /* v1.43.0: Custom Column Settings (gear icon on Test Requests list) */
+    case "colcfg-open": openColCfgModal(); break;
     /* v1.42.0: sample photo upload (report-এ ছবি) */
     case "wiz-photos": { const wpi = document.getElementById("wizPhotoFile"); if (wpi) wpi.click(); break; }
     case "wiz-photo-rm": { const wpri = +t.getAttribute("data-i"); if (state.wizard && state.wizard.data && state.wizard.data.photos) { state.wizard.data.photos.splice(wpri, 1); render(); } break; }
