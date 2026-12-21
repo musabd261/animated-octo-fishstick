@@ -1483,7 +1483,9 @@ function viewWizard() {
           "<strong>" + esc(t) + "</strong><span>" + esc(descMap[t]) + "</span></div>";
       }).join("");
       const later = d.labType === "Schedule Later";
-      body = '<div class="section-block"><div class="section-title">Supplier &amp; Sundry Details</div><div class="form-grid">' +
+      /* v1.48.0: G-Star does not need Supplier & Sundry Details - Laboratory only */
+      const gstarLab = String(d.division || state.division || "").indexOf("G-Star") !== -1;
+      body = (gstarLab ? "" : '<div class="section-block"><div class="section-title">Supplier &amp; Sundry Details</div><div class="form-grid">' +
         '<div class="field"><label>Nominated Supplier</label>' + inp("nominatedSupplier") + "</div>" +
         '<div class="field"><label>Supplier Type</label>' + inp("supplierType") + "</div>" +
         '<div class="field"><label>Supplier Type Remarks</label>' + inp("supplierTypeRemarks") + "</div>" +
@@ -1500,7 +1502,7 @@ function viewWizard() {
         '<div class="field"><label>Courier</label>' + inp("courier") + "</div>" +
         '<div class="field"><label>AWB Date Received</label>' + inp("awbDateReceived", "", "date") + "</div>" +
         '<div class="field"><label>Launder Condition Exception</label>' + inp("launderException") + "</div>" +
-        "</div></div>" +
+        "</div></div>") +
         '<div class="section-block"><div class="section-title">Laboratory</div>' +
         '<div class="section-desc">Select the lab type for processing this sample.</div>' +
         '<div class="form-grid two" style="margin-bottom:14px">' + cards + "</div>" +
@@ -2691,12 +2693,15 @@ function buildReportPdf(req) {
   kvRow([{ x: 46, w: 160, label: "FABRIC FINISH", value: req.fabricFinish || "" }, { x: 216, w: 160, label: "DYEING METHOD", value: req.dyeingMethod || "" }, { x: 386, w: 176, label: "DYE TYPE", value: req.dyeType || "" }]);
   kvRow([{ x: 46, w: 160, label: "WEAVE TYPE", value: req.weaveType || "" }, { x: 216, w: 160, label: "ENDS/WALES", value: req.endsWales || "" }, { x: 386, w: 176, label: "PICKS/COURSES", value: req.picksCourses || "" }]);
   kvRow([{ x: 46, w: 160, label: "YARN COUNT (SIZE) WARP", value: req.yarnCountWarp || "" }, { x: 216, w: 160, label: "YARN COUNT (SIZE) WEFT", value: req.yarnCountWeft || "" }, { x: 386, w: 176, label: "YARN TYPE", value: req.yarnType || "" }]);
+  if (String(req.division || "").indexOf("G-Star") === -1) {
+  /* v1.48.0: G-Star reports skip the Supplier & Sundry Details rows */
   kvRow([{ x: 46, w: 160, label: "NOMINATED SUPPLIER", value: req.nominatedSupplier || "" }, { x: 216, w: 160, label: "SUPPLIER TYPE", value: req.supplierType || "" }, { x: 386, w: 176, label: "SUPPLIER TYPE REMARKS", value: req.supplierTypeRemarks || "" }]);
   kvRow([{ x: 46, w: 160, label: "RECYCLED MATERIALS", value: req.recycledMaterials || "" }, { x: 216, w: 160, label: "RECYCLED MATERIALS REMARKS", value: req.recycledMaterialsRemarks || "" }, { x: 386, w: 176, label: "PRODUCT CATEGORY/TYPE", value: req.productCategoryType || "" }]);
   kvRow([{ x: 46, w: 160, label: "VENDOR SOURCED SUNDRY/FABRIC", value: req.vendorSourcedSundry || "" }, { x: 216, w: 160, label: "VENDORS SOURCED SUNDRY/FABRIC", value: req.vendorsSourcedSundry || "" }, { x: 386, w: 176, label: "CPSC********TYPE", value: req.cpscType || "" }]);
   kvRow([{ x: 46, w: 160, label: "DESCRIPTION", value: req.description || "" }, { x: 216, w: 160, label: "REMARKS", value: req.remarks || "" }, { x: 386, w: 176, label: "SUNDRY REFERENCE CODE", value: req.sundryRefCode || "" }]);
   kvRow([{ x: 46, w: 160, label: "SUNDRY ITEM LOCATION", value: req.sundryItemLocation || "" }, { x: 216, w: 160, label: "AWB#", value: req.awbNumber || "" }, { x: 386, w: 176, label: "COURIER", value: req.courier || "" }]);
   kvRow([{ x: 46, w: 160, label: "AWB DATE RECEIVED", value: req.awbDateReceived || "" }, { x: 216, w: 160, label: "LAUNDER CONDITION EXCEPTION", value: req.launderConditionException || "" }]);
+  }
   section("LABORATORY");
   kvSec = "rep_lab";
   kvRow([{ x: 46, w: 160, label: "TESTING LAB", value: req.lab }, { x: 216, w: 160, label: "TESTING LAB SITE", value: req.labSite }, { x: 386, w: 176, label: "REPORT NEEDED BY", value: req.reportNeededBy }]);
