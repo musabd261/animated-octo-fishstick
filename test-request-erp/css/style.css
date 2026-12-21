@@ -376,3 +376,10 @@ table.data tbody tr:hover{background:#f8fafc}
 #roleViewBar{background:var(--blue);color:#fff;padding:8px 18px;font-size:13.5px;align-items:center;gap:8px;flex-wrap:wrap}
 #roleViewBar b{font-weight:600}
 .drop-sub{display:block;font-size:11.5px;color:var(--gray);margin-top:2px;font-weight:400}
+
+/* v1.42.0: Sample Photos (report pictures) */
+.photo-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+.photo-item{width:150px;border:1px solid var(--border,#e2e6ea);border-radius:8px;overflow:hidden;background:#fff;text-align:center;position:relative}
+.photo-item img{width:100%;height:110px;object-fit:cover;display:block}
+.photo-name{font-size:11.5px;color:var(--gray);padding:5px 6px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.photo-rm{position:absolute;top:4px;right:4px;background:#fff;border-radius:20px;padding:1px 7px;font-size:11px}
