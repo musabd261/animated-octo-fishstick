@@ -1034,9 +1034,13 @@ function render() {
   }
   const pSel = document.getElementById("progSelect");
   if (pSel) {
-    pSel.innerHTML = PROGRAMS.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join("");
+    /* v1.51.0: Program select-ও Division select অনুযায়ী */
+    const pOpts = optionsForDivision("program", state.division);
+    pSel.innerHTML = pOpts.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join("");
     pSel.value = state.program;
-    if (pSel.value !== state.program) pSel.value = PROGRAMS[0];
+    if (pSel.value !== state.program) { pSel.value = pOpts[0]; state.program = pOpts[0]; }
+    const pc = document.getElementById("programCurrent");
+    if (pc) pc.textContent = state.program;
   }
 }
 
@@ -3416,6 +3420,9 @@ function setDivision(v) {
   state.division = v;
   state.filter = "All Test Requests";
   state.specialFilter = null;
+  /* v1.51.0: Division select করলে পরবর্তী select (Program) সেই Division-এর মানে ঠিক হবে */
+  const po = optionsForDivision("program", v);
+  if (po.length && po.indexOf(state.program) === -1) state.program = po[0];
   const cur = state.view === "detail" ? getReq(state.detailId) : null;
   if (cur && cur.division !== v) state.view = "list";
   render();
@@ -4557,6 +4564,19 @@ function syncDivisionMenu() {
     b.textContent = d;
     menu.appendChild(b);
   });
+  /* v1.51.0: Program menu-ও Division select অনুযায়ী — G-Star হলে G-Star program */
+  const pmenu = document.getElementById("programMenu");
+  if (pmenu) {
+    Array.prototype.slice.call(pmenu.querySelectorAll('.drop-item[data-action="set-program"]')).forEach(function (b) { b.parentNode.removeChild(b); });
+    optionsForDivision("program", state.division).forEach(function (p) {
+      const b = document.createElement("button");
+      b.className = "drop-item";
+      b.setAttribute("data-action", "set-program");
+      b.setAttribute("data-value", p);
+      b.textContent = p;
+      pmenu.appendChild(b);
+    });
+  }
 }
 
 (function boot() {
