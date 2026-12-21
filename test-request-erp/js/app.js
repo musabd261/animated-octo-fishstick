@@ -1315,12 +1315,15 @@ function wizardCustomBoxes(step) {
     return '<div class="field" style="display:flex;gap:6px;align-items:flex-end">' +
       '<div style="flex:1"><label>' + esc(b.label) + '</label>' +
       '<input data-bind="' + key + '" value="' + esc(w.data[key] || "") + '" placeholder="Information..."></div>' +
+      (sa ? '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" title="Delete box" data-action="wizard-delbox" data-id="' + esc(b.id) + '">&#10005;</button>' : "") +
       "</div>";
   }).join("");
   return '<div class="section-block" style="border-style:dashed"><div class="section-title">Additional Information (Custom Boxes)</div>' +
     '<div class="section-desc">Box-এ তথ্য লিখুন — তথ্য রিকোয়েস্টের সাথে সেভ হবে এবং PDF Report-এ ছাপা হবে।' +
     (sa ? " Box যোগ/ডিলিট/রিনেম করতে ⚙ Settings → Access Panel (Field Manager) ব্যবহার করুন।" : " (Box যোগ/ডিলিট/রিনেম শুধু Super Admin / Owner — Settings → Access Panel থেকে)") + "</div>" +
-    '<div class="cbox-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">' + rows + "</div></div>";
+    '<div class="cbox-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">' + rows + "</div>" +
+    (sa ? '<div style="margin-top:10px"><button class="btn btn-primary btn-sm" data-action="wizard-addbox" data-step="' + step + '">+ ADD BOX</button></div>' : "") +
+    "</div>";
 }
 
 function viewWizard() {
@@ -1566,10 +1569,12 @@ function viewWizard() {
         }).join("");
       };
       /* v1.53.0: Test Package cascading selection Lab Received-er por — wizard theke sorano hoyeche */
-      body = '<div class="section-block"><div class="section-title">Test Package Data Sheet</div>' +
+      /* v1.54.0: G-Star TRF-te Test Package Data Sheet nai */
+      const gstarStep5 = String(d.division || state.division || "").indexOf("G-Star") !== -1;
+      body = (gstarStep5 ? "" : '<div class="section-block"><div class="section-title">Test Package Data Sheet</div>' +
         '<div class="section-desc">Attach the test package data sheet file for this Test Request.</div>' +
         '<div class="upload-zone"><div class="big">&#128230;</div><button class="btn btn-outline" data-action="wizard-add-package">ADD DATA SHEET FILE</button></div>' +
-        fileRows(d.packages, "packages") + "</div>" +
+        fileRows(d.packages, "packages") + "</div>") +
         '<div class="section-block"><div class="section-title">Sample Photos <span class="chip-new">Report-এ ছবি যুক্ত হবে</span></div>' +
         '<div class="section-desc">Upload sample/product photos — এগুলো Technical Report PDF-এ embedded অবস্থায় আসবে (reference report-এর মতো)। Max 12 photos, 4 MB each.</div>' +
         '<div class="upload-zone"><div class="big">&#128247;</div><button class="btn btn-outline" data-action="wiz-photos">ADD SAMPLE PHOTO(S)</button>' +
@@ -2649,7 +2654,7 @@ function buildReportPdf(req) {
     } catch (e) { return null; }
   }
   function addReportImg(dataUrl, pw, ph) {
-    if (pdfImgs.length >= 12) return null;
+    if (pdfImgs.length >= 24) return null; /* v1.54.0: logo + full 12 photos */
     const bytes = jpegBytesFromDataUrl(dataUrl);
     if (!bytes || !bytes.length) return null;
     const im = { name: "Im" + (pdfImgs.length + 1), bytes: bytes, pw: pw || 480, ph: ph || 240 };
@@ -2809,7 +2814,11 @@ function buildReportPdf(req) {
       const pim = addReportImg(p.dataUrl, p.w || 480, p.h || 360);
       if (!pim) return;
       const px = pcol === 0 ? 46 : 306;
-      drawReportImg(pim, px, y - 150, 240, 150);
+      /* v1.54.0: full photo — aspect-fit inside the 240x150 box */
+      const pbw = 240, pbh = 150, prw = p.w || 480, prh = p.h || 360;
+      const prat = Math.min(pbw / prw, pbh / prh);
+      const pdw = Math.max(40, prw * prat), pdh = Math.max(24, prh * prat);
+      drawReportImg(pim, px + (pbw - pdw) / 2, y - 150 + (pbh - pdh) / 2, pdw, pdh);
       cell(px, 7, true, "Photo " + (pidx + 1) + " - " + truncStr(asciiOnly(p.name || "Sample"), 40), y - 163);
       if (pcol === 1) { y -= 190; pcol = 0; } else { pcol = 1; }
     });
@@ -2978,7 +2987,7 @@ function buildTrfPdf(req) {
     } catch (e) { return null; }
   }
   function addReportImg(dataUrl, pw, ph) {
-    if (pdfImgs.length >= 12) return null;
+    if (pdfImgs.length >= 24) return null; /* v1.54.0: logo + full 12 photos */
     const bytes = jpegBytesFromDataUrl(dataUrl);
     if (!bytes || !bytes.length) return null;
     const im = { name: "Im" + (pdfImgs.length + 1), bytes: bytes, pw: pw || 480, ph: ph || 240 };
