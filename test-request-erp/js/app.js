@@ -324,7 +324,7 @@ function wizardApplyEdit() {
   state.editUnlock = false; /* one-shot unlock */
   const upd = buildRequestFromWizard(d, req.status);
   ["id", "status", "conclusion", "validUntil", "createdAt", "history", "testSel", "testSelSaved", "testSelSavedAt",
-   "testSetupComp", "results", "attachments", "resultData", "labResults"].forEach(function (k) { upd[k] = req[k]; });
+   "testSetupComp", "testSetupPkg", "results", "attachments", "resultData", "labResults"].forEach(function (k) { upd[k] = req[k]; });
   Object.keys(upd).forEach(function (k) { req[k] = upd[k]; });
   (req.history = req.history || []).push({ at: new Date().toLocaleString(), action: "Full information updated (Settings \u2192 Test Requests)" });
   saveRequests();
@@ -1701,6 +1701,16 @@ function viewDetail() {
     "TEST SETUP": (function () {
       const sel = r.testSel || [];
       const comp = r.testSetupComp || TEST_PKG_COMPONENTS[0];
+      /* v1.52.0: TRF-er Test Package Lab-er kache transfer — Lab Test Setup-e seguloi dekhabe */
+      const pkgs = r.testPackages || [];
+      const pkgIdx = Math.min(Math.max(r.testSetupPkg || 0, 0), Math.max(pkgs.length - 1, 0));
+      const pkg = pkgs[pkgIdx] || null;
+      const pkgSub = pkg
+        ? (pkg.plan + " - " + pkg.spec + " - " + pkg.type + " - " + pkg.category + " - " + pkg.weight + " oz/yd2: " + (pkg.finish || "Others"))
+        : (r.testPlan + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + r.category + " - Finished Product - 11.5 - 12.9 oz/yd2: Others");
+      const pkgItems = pkgs.map(function (p, i) {
+        return '<button class="drop-item" data-action="set-testsetup-pkg" data-value="' + i + '">' + (i + 1) + " - " + esc(p.plan) + "</button>";
+      }).join("");
       const rows = testGroupsFor(r.division).map(function (g) {
         const on = sel.indexOf(g.name) !== -1;
         return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
@@ -1712,9 +1722,12 @@ function viewDetail() {
         return '<button class="drop-item" data-action="set-testsetup-component" data-value="' + esc(c) + '">' + (i + 1) + " - " + esc(c) + "</button>";
       }).join("");
       return '<div class="section-block"><div class="ts-head"><div>' +
-        '<div class="page-title" style="font-size:17px">Test Package #1</div>' +
-        '<div class="page-sub">' + esc(r.testPlan) + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + esc(r.category) + " - Finished Product - 11.5 - 12.9 oz/yd2: Others</div></div>" +
-        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
+        '<div class="page-title" style="font-size:17px">Test Package #' + (pkgs.length ? pkgIdx + 1 : 1) + (pkgs.length ? " of " + pkgs.length : "") + '</div>' +
+        '<div class="page-sub">' + esc(pkgSub) + "</div></div>" +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+        (pkgs.length ? '<div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupPkgMenu"><span class="drop-label">Test Packages:</span><strong>' + (pkgIdx + 1) + " - " + esc(pkg ? pkg.plan : "") + '</strong><span class="caret">&#9662;</span></button>' +
+        '<div class="drop-menu" id="testsetupPkgMenu" style="display:none"><div class="drop-head">Test Packages (from TRF)</div>' + pkgItems + "</div></div>" : "") +
+        '<div class="dropdown"><button class="drop-toggle" data-action="toggle-dropdown" data-target="testsetupCompMenu"><span class="drop-label">Components:</span><strong>' +
         (TEST_PKG_COMPONENTS.indexOf(comp) + 1) + " - " + esc(comp) + '</strong><span class="caret">&#9662;</span></button>' +
         '<div class="drop-menu" id="testsetupCompMenu" style="display:none"><div class="drop-head">Components</div>' + compItems + "</div></div>" +
         (!started ? '<span class="doc-meta" style="color:var(--red)">&#128274; Selection opens after Started Testing</span>' : "") +
@@ -1748,7 +1761,10 @@ function viewDetail() {
       }).join("");
       const totalParams = testGroupsFor(r.division).filter(function (g) { return sel.indexOf(g.name) !== -1; })
         .reduce(function (s, g) { return s + g.params; }, 0);
-      return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0]) + "</div>" +
+      const pkgsSel = r.testPackages || [];
+      const pkgIdxSel = Math.min(Math.max(r.testSetupPkg || 0, 0), Math.max(pkgsSel.length - 1, 0));
+      const pkgSel = pkgsSel[pkgIdxSel] || null;
+      return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + (pkgSel ? "Test Package #" + (pkgIdxSel + 1) + " &middot; " + esc(pkgSel.plan) : esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0])) + "</div>" +
         '<div style="display:flex;gap:8px;margin:10px 0">' +
         (labEdit
           ? '<button class="btn btn-outline btn-sm" data-action="testsel-all" data-on="1">Select All</button>' +
@@ -2584,7 +2600,12 @@ function buildReportPdf(req) {
   const comp = (typeof TEST_PKG_COMPONENTS !== "undefined" && (req.testSetupComp || TEST_PKG_COMPONENTS[0])) || "Component 1";
   const repNo = req.id + ".1";
   const today = new Date().toISOString().slice(0, 10);
-  const pkgLine = asciiOnly(req.testPlan || "") + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + asciiOnly(req.category || "") + " - Finished Product - 11.5 - 12.9 oz/yd2: Others";
+  /* v1.52.0: Report-eo TRF theke transfer howa Test Package-i asbe */
+  const rpkgs = req.testPackages || [];
+  const apkg = rpkgs[Math.min(Math.max(req.testSetupPkg || 0, 0), Math.max(rpkgs.length - 1, 0))] || null;
+  const pkgLine = apkg
+    ? asciiOnly(apkg.plan) + " - " + asciiOnly(apkg.spec) + " - " + asciiOnly(apkg.type) + " - " + asciiOnly(apkg.category) + " - " + asciiOnly(apkg.weight) + " oz/yd2: " + asciiOnly(apkg.finish || "Others")
+    : asciiOnly(req.testPlan || "") + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + asciiOnly(req.category || "") + " - Finished Product - 11.5 - 12.9 oz/yd2: Others";
   function groupParams(name) { const tp = testParamsMapFor(req.division); return tp[name] || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }]; }
   /* শুধুমাত্র যে গ্রুপে রেজল্ট বস\u09be\u09a8\u09cb \u09b9\u09df\u09c7\u099b\u09c7 \u09b8\u09c7\u0987 \u0997\u09c1\u09b2\u09cb \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f\u09c7 \u0986\u09b8\u09ac\u09c7 */
   function groupHasResult(name) {
@@ -4034,6 +4055,15 @@ document.addEventListener("click", function (ev) {
       const sy2 = window.scrollY;
       render();
       window.scrollTo(0, sy2);
+      break;
+    }
+    case "set-testsetup-pkg": {
+      const req = getReq(state.detailId);
+      if (req) {
+        req.testSetupPkg = parseInt(t.getAttribute("data-value"), 10) || 0;
+        saveRequests();
+      }
+      render();
       break;
     }
     case "set-testsetup-component": {
