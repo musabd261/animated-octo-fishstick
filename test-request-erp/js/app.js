@@ -211,6 +211,7 @@ function newWizardData() {
       launderException: "",
       certificates: [],
       testPackages: [],
+      photos: [],
       packages: [],
       documents: []
   };
@@ -374,6 +375,7 @@ function buildRequestFromWizard(d, status) {
     certificates: d.certificates,
     packages: d.packages,
     testPackages: d.testPackages || [],
+    photos: d.photos || [],
     documents: d.documents,
     customData: (function () { const o = {}; Object.keys(d || {}).forEach(function (k) { if (k.indexOf("cf_") === 0) o[k] = d[k]; }); return o; })(),
     customFields: (function () {
@@ -1304,6 +1306,11 @@ function viewWizard() {
         '<div class="section-desc">Attach the test package data sheet file for this Test Request.</div>' +
         '<div class="upload-zone"><div class="big">&#128230;</div><button class="btn btn-outline" data-action="wizard-add-package">ADD DATA SHEET FILE</button></div>' +
         fileRows(d.packages, "packages") + "</div>" +
+        '<div class="section-block"><div class="section-title">Sample Photos <span class="chip-new">Report-এ ছবি যুক্ত হবে</span></div>' +
+        '<div class="section-desc">Upload sample/product photos — এগুলো Technical Report PDF-এ embedded অবস্থায় আসবে (reference report-এর মতো)। Max 12 photos, 4 MB each.</div>' +
+        '<div class="upload-zone"><div class="big">&#128247;</div><button class="btn btn-outline" data-action="wiz-photos">ADD SAMPLE PHOTO(S)</button>' +
+        '<input type="file" id="wizPhotoFile" accept="image/*" multiple style="display:none"></div>' +
+        photoRows(d.photos) + "</div>" +
         '<div class="section-block"><div class="section-title">Documents</div>' +
         '<div class="section-desc">Upload the Documents related to this Test Request.</div>' +
         '<div class="upload-zone"><div class="big">&#128206;</div><button class="btn btn-outline" data-action="wizard-add-document">ADD DOCUMENT(S)</button></div>' +
@@ -1401,6 +1408,8 @@ function viewDetail() {
         r.testPackages.map(function (p) {
           return "<tr><td>" + esc(p.plan) + "</td><td>" + esc(p.spec) + "</td><td>" + esc(p.type) + "</td><td>" + esc(p.category) + "</td><td>" + esc(p.weight) + "</td><td>" + esc(p.finish || "-") + "</td><td>" + ((p.docs || []).length ? p.docs.map(esc).join(", ") : "-") + "</td></tr>";
         }).join("") + "</tbody></table></div></div>" : "") +
+      ((r.photos || []).length ? '<div class="section-block"><div class="section-title">Sample Photos</div><div class="photo-grid">' +
+        r.photos.map(function (p) { return '<div class="photo-item"><img src="' + p.dataUrl + '" alt=""><div class="photo-name">' + esc(truncStr(p.name || "photo", 28)) + '</div></div>'; }).join("") + "</div></div>" : "") +
       (r.issues ? '<div class="section-block" style="border-color:#f3c1bf;background:#fff8f7"><div class="section-title" style="color:var(--red)">Issues</div><div>' + esc(r.issues) + "</div></div>" : ""),
     "SAMPLE": '<div class="section-block"><div class="section-title">Sample &amp; Fabric</div><div class="summary-grid">' +
       item("Mill Style", r.millStyle) + item("Sample Style", r.sampleStyle) + item("Sample Quantity", r.sampleQty) +
@@ -2279,6 +2288,29 @@ function buildReportPdf(req) {
   let cur = [], y = 758;
   let kvSec = "";
   function newPageF() { pages.push(cur.join("\n")); cur = []; y = 758; }
+  /* v1.42.0: Report-এ ছবি — JPEG XObject (DCTDecode) এমবেড সাপোর্ট */
+  const pdfImgs = [];
+  function jpegBytesFromDataUrl(dataUrl) {
+    const s = String(dataUrl || "");
+    if (s.indexOf("data:image/jpeg;base64,") !== 0) return null;
+    try {
+      const raw = atob(s.slice(23));
+      const bytes = new Uint8Array(raw.length);
+      for (let bi = 0; bi < raw.length; bi++) bytes[bi] = raw.charCodeAt(bi);
+      return bytes;
+    } catch (e) { return null; }
+  }
+  function addReportImg(dataUrl, pw, ph) {
+    if (pdfImgs.length >= 12) return null;
+    const bytes = jpegBytesFromDataUrl(dataUrl);
+    if (!bytes || !bytes.length) return null;
+    const im = { name: "Im" + (pdfImgs.length + 1), bytes: bytes, pw: pw || 480, ph: ph || 240 };
+    pdfImgs.push(im);
+    return im;
+  }
+  function drawReportImg(im, x, by, w, h) {
+    if (im) cur.push("q " + w + " 0 0 " + h + " " + x + " " + by + " cm /" + im.name + " Do Q");
+  }
   function cell(x, size, bold, str, by, col) { cur.push((col ? col + " rg " : "") + "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET" + (col ? " 0 0 0 rg" : "")); }
   function wrapText(s, maxChars) {
     const words = asciiOnly(s).split(/\s+/).filter(Boolean);
@@ -2361,7 +2393,10 @@ function buildReportPdf(req) {
     y -= 13;
   }
   cell(40, 14, true, "TECHNICAL REPORT #" + repNo, y - 8);
-  cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
+  /* v1.42.0: পেজ 1-এর উপরে ডানদিকে লোগো ছবি (reference report-এর মতো) */
+  const logoIm = addReportImg(typeof APP_LOGO_JPEG !== "undefined" ? APP_LOGO_JPEG : "", 480, 240);
+  if (logoIm) drawReportImg(logoIm, 462, 732, 100, 50);
+  else cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
   const badgeCol = overall === "PASS" ? "0.13 0.62 0.29" : overall === "FAIL" ? "0.78 0.16 0.16" : "0.55 0.55 0.55";
   cur.push(badgeCol + " rg 430 " + (y - 46) + " 130 20 re f 1 1 1 rg");
   cell(466, 10, true, overall, y - 40);
@@ -2405,6 +2440,25 @@ function buildReportPdf(req) {
   kvRow([{ x: 46, w: 160, label: "TESTING LAB", value: req.lab }, { x: 216, w: 160, label: "TESTING LAB SITE", value: req.labSite }, { x: 386, w: 176, label: "REPORT NEEDED BY", value: req.reportNeededBy }]);
   kvRow([{ x: 46, w: 160, label: "LAB SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "LAB CONTACT/EMAIL (EXTERNAL)", value: req.labContact }, { x: 386, w: 176, label: "LAB CONTACT/EMAIL (INTERNAL)", value: "" }]);
   kvRow([{ x: 46, w: 160, label: "DATE OF TESTING", value: (req.resultsSavedAt || "").split(",")[0] }, { x: 216, w: 160, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }, { x: 386, w: 176, label: "RELATED LAB REPORT", value: "-" }]);
+  kvRow([{ x: 46, w: 160, label: "INTERNAL LAB REPORT NO", value: "BGDT" + String(req.id) }]);
+  /* v1.42.0: SAMPLE PHOTOS — আপলোড করা ছবিগুলো রিপোর্টে এমবেড হবে (reference-এর page 2-এর মতো) */
+  section("SAMPLE PHOTOS");
+  const repPhotos = (req.photos || []).filter(function (p) { return p && p.dataUrl; });
+  if (!repPhotos.length) {
+    tableRow([{ x: 46, w: 526, text: "No sample photos uploaded." }]);
+  } else {
+    let pcol = 0;
+    repPhotos.forEach(function (p, pidx) {
+      if (y < 240) { newPageF(); pcol = 0; }
+      const pim = addReportImg(p.dataUrl, p.w || 480, p.h || 360);
+      if (!pim) return;
+      const px = pcol === 0 ? 46 : 306;
+      drawReportImg(pim, px, y - 150, 240, 150);
+      cell(px, 7, true, "Photo " + (pidx + 1) + " - " + truncStr(asciiOnly(p.name || "Sample"), 40), y - 163);
+      if (pcol === 1) { y -= 190; pcol = 0; } else { pcol = 1; }
+    });
+    if (pcol === 1) y -= 190;
+  }
   section("TEST GUIDELINES");
   kvSec = "";
   labelValue("TEST PACKAGES REQUESTED", selTests.length ? "" : "No Test Packages Requested");
@@ -2464,21 +2518,38 @@ function buildReportPdf(req) {
   objs[2] = "<< /Type /Pages /Kids [" + kids + "] /Count " + np + " >>";
   objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
   objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  const xobjs = pdfImgs.map(function (im, ii) { return "/" + im.name + " " + (5 + 2 * np + ii) + " 0 R"; }).join(" ");
   pages.forEach(function (content, i) {
     const footer = "BT /F2 8 Tf 1 0 0 1 40 26 Tm (" + pdfEsc("TECHNICAL REPORT #" + repNo) + ") Tj ET\nBT /F1 8 Tf 1 0 0 1 490 26 Tm (" + pdfEsc("Page " + (i + 1) + " of " + np) + ") Tj ET";
     const full = content + "\n" + footer;
-    objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>";
+    objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> " + (xobjs ? "/XObject << " + xobjs + " >> " : "") + ">> /Contents " + (6 + 2 * i) + " 0 R >>";
     objs[6 + 2 * i] = "<< /Length " + full.length + " >>\nstream\n" + full + "\nendstream";
   });
-  let buf = "%PDF-1.4\n";
+  pdfImgs.forEach(function (im, ii) { objs[5 + 2 * np + ii] = { img: im }; });
+  /* v1.42.0: বাইনারি JPEG (Uint8Array) স্ট্রিং-এর সাথে মিশিয়ে Blob — ছবির বাইট নষ্ট হবে না */
+  const parts = [];
+  let bufLen = 0;
+  function pStr(s) { parts.push(s); bufLen += s.length; }
+  pStr("%PDF-1.4\n");
   const offs = [];
-  const total = 4 + 2 * np;
-  for (let i = 1; i <= total; i++) { offs[i] = buf.length; buf += i + " 0 obj\n" + objs[i] + "\nendobj\n"; }
-  const xref = buf.length;
-  buf += "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
-  for (let i = 1; i <= total; i++) buf += String(offs[i]).padStart(10, "0") + " 00000 n \n";
-  buf += "trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
-  return new Blob([buf], { type: "application/pdf" });
+  const total = 4 + 2 * np + pdfImgs.length;
+  for (let i = 1; i <= total; i++) {
+    offs[i] = bufLen;
+    const o = objs[i];
+    if (o && o.img) {
+      pStr(i + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + o.img.pw + " /Height " + o.img.ph + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + o.img.bytes.length + " >>\nstream\n");
+      parts.push(o.img.bytes);
+      bufLen += o.img.bytes.length;
+      pStr("\nendstream\nendobj\n");
+    } else {
+      pStr(i + " 0 obj\n" + o + "\nendobj\n");
+    }
+  }
+  const xref = bufLen;
+  pStr("xref\n0 " + (total + 1) + "\n0000000000 65535 f \n");
+  for (let i = 1; i <= total; i++) pStr(String(offs[i]).padStart(10, "0") + " 00000 n \n");
+  pStr("trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+  return new Blob(parts, { type: "application/pdf" });
 }
 function downloadBlob(blob, name) {
   if (window.URL && window.URL.createObjectURL) {
@@ -2787,6 +2858,50 @@ function pkgSelectAnd(addAnother) {
     closeModal();
   }
   render();
+}
+/* v1.42.0: Sample Photos — রিপোর্টে ছবি যুক্ত করার জন্য আপলোড (JPEG-এ কনভার্ট করে সেভ হয়) */
+function photoRows(photos) {
+  const ph = photos || [];
+  if (!ph.length) return "";
+  return '<div class="photo-grid">' + ph.map(function (p, i) {
+    return '<div class="photo-item"><img src="' + p.dataUrl + '" alt=""><div class="photo-name">' + esc(truncStr(p.name || "photo", 24)) + '</div><button class="btn btn-outline btn-sm photo-rm" data-action="wiz-photo-rm" data-i="' + i + '">&#10005;</button></div>';
+  }).join("") + "</div>";
+}
+function wizardPhotosAdd() {
+  const inp = document.getElementById("wizPhotoFile");
+  if (!inp || !state.wizard || !state.wizard.data) return;
+  const files = Array.prototype.slice.call(inp.files || []);
+  if (!files.length) return;
+  if (state.wizard.data.photos.length + files.length > 12) { toast("Max 12 photos per request", "error"); render(); return; }
+  let done = 0;
+  function fin() { done++; if (done >= files.length) { toast("Photo(s) added — রিপোর্টে যুক্ত হবে", "success"); render(); } }
+  files.forEach(function (f) {
+    if (!/^image\//.test(f.type || "")) { toast(f.name + " is not an image file", "error"); fin(); return; }
+    if (f.size > 4 * 1024 * 1024) { toast(f.name + " too large (max 4 MB)", "error"); fin(); return; }
+    const rd = new FileReader();
+    rd.onload = function () {
+      const du = rd.result;
+      const img = new Image();
+      img.onload = function () {
+        let out = du;
+        const w = img.naturalWidth || 480, h = img.naturalHeight || 360;
+        if (!/^data:image\/jpeg;base64,/.test(du)) {
+          try {
+            const cv = document.createElement("canvas");
+            cv.width = w; cv.height = h;
+            cv.getContext("2d").drawImage(img, 0, 0);
+            out = cv.toDataURL("image/jpeg", 0.85);
+          } catch (e) { toast("Could not process " + f.name, "error"); fin(); return; }
+        }
+        state.wizard.data.photos.push({ name: f.name, dataUrl: out, w: w, h: h });
+        fin();
+      };
+      img.onerror = function () { toast("Could not read " + f.name, "error"); fin(); };
+      img.src = du;
+    };
+    rd.onerror = function () { toast("Could not read " + f.name, "error"); fin(); };
+    rd.readAsDataURL(f);
+  });
 }
 function pkgDocsAdd() {
   const inp = document.createElement("input");
@@ -3890,6 +4005,9 @@ document.addEventListener("click", function (ev) {
     }
     case "pkg-close": state.pkgModal = null; closeModal(); break;
     case "pkg-docs": pkgDocsAdd(); break;
+    /* v1.42.0: sample photo upload (report-এ ছবি) */
+    case "wiz-photos": { const wpi = document.getElementById("wizPhotoFile"); if (wpi) wpi.click(); break; }
+    case "wiz-photo-rm": { const wpri = +t.getAttribute("data-i"); if (state.wizard && state.wizard.data && state.wizard.data.photos) { state.wizard.data.photos.splice(wpri, 1); render(); } break; }
     case "pkg-rm-doc": {
       const m4 = state.pkgModal;
       if (m4) { m4.docs.splice(Number(t.getAttribute("data-i")), 1); renderPkgModal(); }
@@ -3938,6 +4056,8 @@ document.addEventListener("input", function (ev) {
 });
 
 document.addEventListener("change", function (ev) {
+  /* v1.42.0: sample photo upload */
+  if (ev.target.id === "wizPhotoFile") { wizardPhotosAdd(); return; }
   /* Reference layout: sidebar Division/Program dropdowns + "My Default View" preset */
   if (ev.target.id === "divSelect") { setDivision(ev.target.value); return; }
   if (ev.target.id === "progSelect") { state.program = ev.target.value; render(); return; }
