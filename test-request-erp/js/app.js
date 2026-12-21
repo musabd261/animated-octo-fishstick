@@ -1652,9 +1652,10 @@ function viewDetail() {
       return '<div class="stage-step' + cls + '"><span class="stage-dot">' + (i < stageStep ? "&#10003;" : i + 1) + '</span><span>' + s + "</span></div>";
     }).join("") + "</div>";
   })();
-  const selParams = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; })
+  const tgDetail = testGroupsFor(r.division);
+  const selParams = tgDetail.filter(function (g) { return selTests.indexOf(g.name) !== -1; })
     .reduce(function (s, g) { return s + g.params; }, 0);
-  const selTableRows = TEST_GROUPS.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).map(function (g) {
+  const selTableRows = tgDetail.filter(function (g) { return selTests.indexOf(g.name) !== -1; }).map(function (g) {
     return "<tr><td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
   }).join("");
   if (!state.detailTab || tabs.indexOf(state.detailTab) === -1) state.detailTab = "APPLICANT CONTACT";
@@ -1696,7 +1697,7 @@ function viewDetail() {
     "TEST SETUP": (function () {
       const sel = r.testSel || [];
       const comp = r.testSetupComp || TEST_PKG_COMPONENTS[0];
-      const rows = TEST_GROUPS.map(function (g) {
+      const rows = testGroupsFor(r.division).map(function (g) {
         const on = sel.indexOf(g.name) !== -1;
         return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
           '<td style="width:36px;text-align:center"><input type="checkbox"' + (on ? " checked" : "") + (started ? "" : " disabled") +
@@ -1734,14 +1735,14 @@ function viewDetail() {
       : (function () {
       const sel = r.testSel || [];
       const labEdit = canLabEntry();
-      const rows = TEST_GROUPS.map(function (g) {
+      const rows = testGroupsFor(r.division).map(function (g) {
         const on = sel.indexOf(g.name) !== -1;
         return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
           '<td style="width:36px;text-align:center">' + (labEdit ? '<input type="checkbox"' + (on ? " checked" : "") +
           ' data-action="toggle-testsel" data-name="' + esc(g.name) + '">' : (on ? "&#10003;" : "—")) + '</td>' +
           "<td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
       }).join("");
-      const totalParams = TEST_GROUPS.filter(function (g) { return sel.indexOf(g.name) !== -1; })
+      const totalParams = testGroupsFor(r.division).filter(function (g) { return sel.indexOf(g.name) !== -1; })
         .reduce(function (s, g) { return s + g.params; }, 0);
       return '<div class="section-block"><div class="section-title">Test Selection &mdash; ' + esc(state.testPkgComponent || TEST_PKG_COMPONENTS[0]) + "</div>" +
         '<div style="display:flex;gap:8px;margin:10px 0">' +
@@ -1751,7 +1752,7 @@ function viewDetail() {
         '<button class="btn btn-primary btn-sm" data-action="testsel-save">Save and Next</button>'
           : '<span class="doc-meta" style="color:var(--red)">&#128274; Test Selection শুকে Lab পারবে — আপনার role-এ Test Selection/Edit নেই</span>') +
         (selSaved ? '<span class="doc-meta" style="align-self:center;color:var(--green)">&#10003; Saved' + (r.testSelSavedAt ? " &mdash; " + esc(r.testSelSavedAt) : "") + "</span>" : "") +
-        '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + TEST_GROUPS.length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
+        '<span class="doc-meta" style="align-self:center;margin-left:8px">Selected: <b>' + sel.length + "</b> of " + testGroupsFor(r.division).length + " test groups &middot; <b>" + totalParams + "</b> parameters</span></div>" +
         '<div class="doc-meta" style="margin-bottom:8px">Only the saved selection will be tested and included in the report.</div>' +
         '<div class="table-wrap"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
         rows + "</tbody></table></div></div>";
@@ -1759,8 +1760,8 @@ function viewDetail() {
     "RESULTS": (function () {
       const pr = r.paramResults || {};
       const groupsForEntry = selTests.map(function (name) {
-        const g = TEST_GROUPS.filter(function (x) { return x.name === name; })[0] || { method: "" };
-        const params = (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "manual", limit: "-", rl: "N/A" }];
+        const g = testGroupsFor(r.division).filter(function (x) { return x.name === name; })[0] || { method: "" };
+        const params = testParamsMapFor(r.division)[name] || [{ p: name, ref: "", cond: "manual", limit: "-", rl: "N/A" }];
         return { name: name, method: g.method, params: params };
       });
       const entryBlocks = groupsForEntry.map(function (g, gi) {
@@ -2353,7 +2354,7 @@ function viewTestPackage() {
   if (!searched) {
     result = '<div class="card"><div class="no-data"><div class="big">&#128230;</div>Search for Test Packages<div class="sub">Select the criteria on the left and press SEARCH TEST PACKAGES.</div></div></div>';
   } else {
-    const body = TEST_GROUPS.map(function (g) {
+    const body = testGroupsFor(state.division).map(function (g) {
       return "<tr><td><b>" + esc(g.name) + "</b> (" + g.params + ")</td><td>" + esc(g.method) + "</td></tr>";
     }).join("");
     result = '<div class="card table-wrap"><table class="data"><thead><tr><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' + body + "</tbody></table></div>";
@@ -2569,6 +2570,10 @@ function reportLogoFor(div) {
   if (String(div || "").indexOf("G-Star") !== -1) return getGstarLogo();
   return typeof APP_LOGO_JPEG !== "undefined" ? APP_LOGO_JPEG : "";
 }
+/* v1.50.0: Division-ভিত্তিক Test Groups/Params — G-Star রিকোয়েস্টে G-Star protocol থেকে আসবে */
+function isGstarDiv(div) { return String(div || "").indexOf("G-Star") !== -1; }
+function testGroupsFor(div) { return isGstarDiv(div) && typeof GSTAR_TEST_GROUPS !== "undefined" ? GSTAR_TEST_GROUPS : (typeof TEST_GROUPS !== "undefined" ? TEST_GROUPS : []); }
+function testParamsMapFor(div) { return isGstarDiv(div) && typeof GSTAR_TEST_PARAMS !== "undefined" ? GSTAR_TEST_PARAMS : (typeof TEST_PARAMS !== "undefined" ? TEST_PARAMS : {}); }
 function buildReportPdf(req) {
   const pr = req.paramResults || {};
   const selTests = (req.testSelSaved ? (req.testSel || []) : []);
@@ -2576,7 +2581,7 @@ function buildReportPdf(req) {
   const repNo = req.id + ".1";
   const today = new Date().toISOString().slice(0, 10);
   const pkgLine = asciiOnly(req.testPlan || "") + " (February 2026) [1.11.0] - Garment/Production, FOP/FOS - " + asciiOnly(req.category || "") + " - Finished Product - 11.5 - 12.9 oz/yd2: Others";
-  function groupParams(name) { return (typeof TEST_PARAMS !== "undefined" && TEST_PARAMS[name]) || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }]; }
+  function groupParams(name) { const tp = testParamsMapFor(req.division); return tp[name] || [{ p: name, ref: "", cond: "", limit: "-", rl: "" }]; }
   /* শুধুমাত্র যে গ্রুপে রেজল্ট বস\u09be\u09a8\u09cb \u09b9\u09df\u09c7\u099b\u09c7 \u09b8\u09c7\u0987 \u0997\u09c1\u09b2\u09cb \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f\u09c7 \u0986\u09b8\u09ac\u09c7 */
   function groupHasResult(name) {
     return groupParams(name).some(function (pa, i) {
@@ -2809,7 +2814,7 @@ function buildReportPdf(req) {
     if (y < 160) newPageF();
     y -= 6;
     cell(46, 10, true, "TEST GROUP " + name, y - 6); y -= 16;
-    labelValue("METHOD", (TEST_GROUPS.filter(function (g) { return g.name === name; })[0] || {}).method || "");
+    labelValue("METHOD", (testGroupsFor(req.division).filter(function (g) { return g.name === name; })[0] || {}).method || "");
     labelValue("COMPONENT # / NAME / DESCRIPTION", "1 / " + comp + " /");
     labelValue("TEST GROUP CONCLUSION", groupConc(name));
     tableRow([{ x: 46, w: 110, text: "PARAMETER" }, { x: 160, w: 42, text: "PARAM ID" }, { x: 206, w: 96, text: "LIMIT" }, { x: 306, w: 52, text: "RESULT" }, { x: 362, w: 28, text: "RL" }, { x: 394, w: 110, text: "LAB NOTES" }, { x: 508, w: 64, text: "CONCLUSION" }], true);
@@ -3066,7 +3071,7 @@ function buildTrfPdf(req) {
   else {
     tableRow([{ x: 46, w: 260, text: "TEST GROUP" }, { x: 310, w: 130, text: "METHOD" }, { x: 444, w: 128, text: "SELECTED" }], true);
     selTests.forEach(function (name) {
-      const g = (typeof TEST_GROUPS !== "undefined" && TEST_GROUPS.filter(function (x) { return x.name === name; })[0]) || {};
+      const g = testGroupsFor(req.division).filter(function (x) { return x.name === name; })[0] || {};
       tableRow([{ x: 46, w: 260, text: name }, { x: 310, w: 130, text: g.method || "" }, { x: 444, w: 128, text: "Yes" }]);
     });
   }
@@ -3925,7 +3930,7 @@ document.addEventListener("click", function (ev) {
     case "testsel-all": {
       const req = getReq(state.detailId);
       if (req) {
-        req.testSel = t.getAttribute("data-on") === "1" ? TEST_GROUPS.map(function (g) { return g.name; }) : [];
+        req.testSel = t.getAttribute("data-on") === "1" ? testGroupsFor(req.division).map(function (g) { return g.name; }) : [];
         saveRequests();
       }
       render();
