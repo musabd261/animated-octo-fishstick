@@ -314,6 +314,35 @@ function wizardApplyEdit() {
   render();
 }
 
+/* v1.45.0: একই শব্দ একই রূপে — নাম মেলানোর সময় স্পেস ও বড়-ছোট হরফ উপেক্ষা করা হয় */
+function normOptKey(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase(); }
+/* v1.45.0: select/input-এ যা দেখা যাচ্ছে ঠিক সেটাই wizard state-এ থাকবে —
+   ব্রাউজার change event কোনভাবেই মিস হলে NEXT/সাবমিট-এ ভুয়া "Supplier is required" আর দেখাবে না */
+function syncWizardFieldsFromDom() {
+  if (!state.wizard) return false;
+  const d = state.wizard.data;
+  const root = document.getElementById("main");
+  if (!root || !root.querySelectorAll) return false;
+  let changed = false;
+  Array.prototype.slice.call(root.querySelectorAll("[data-bind]")).forEach(function (el) {
+    const key = el.getAttribute("data-bind");
+    if (!key || key === "includeDataSheet" || key === "fullTestSelect") return;
+    /* শুধু আসল input/select/textarea সিঙ্ক হবে — wizard-set chip button-এর মত বাটন (data-bind থাকে) বাদ */
+    if (el.tagName !== "SELECT" && el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") return;
+    if (el.disabled) return;
+    if (!(key in d)) return;
+    if (el.value === "__edit__") return;
+    let v = String(el.value == null ? "" : el.value).trim();
+    /* ক্যানোনিকাল ম্যাপিং: তালিকার একটি এনট্রির সাথে (স্পেস/কেস উপেক্ষা করে) মিললে ঠিক সেই এনট্রি ব্যবহার হবে — একটি নাম একটি রূপ */
+    if (v && el.tagName === "SELECT") {
+      const m = Array.prototype.filter.call(el.options, function (o) { return o.value !== "__edit__" && normOptKey(o.value) === normOptKey(v); })[0];
+      if (m) v = String(m.value).trim();
+    }
+    if (d[key] !== v) { d[key] = v; changed = true; }
+  });
+  return changed;
+}
+
 function wizardValidate(step) {
   const d = state.wizard.data;
   const e = {};
@@ -867,6 +896,7 @@ function viewReportDone() {
     '</div>';
 }
 function wizardSubmit() {
+  syncWizardFieldsFromDom(); /* v1.45.0: সাবমিটের আগে দেখা মান state-এ সিঙ্ক */
   if (!wizardValidate(state.wizard.step)) { render(); return; }
   if (state.editId) { wizardApplyEdit(); return; }
   /* v1.38.0: প্রথমে Draft হিসেবে সেভ হয় — TRF Review পেজে প্রিভিউ দেখে "Submit to Lab" চাপলে সাবমিট হবে */
@@ -1254,9 +1284,15 @@ function viewWizard() {
     return '<input type="' + (type || "text") + '" data-bind="' + key + '" placeholder="' + esc(ph || "") + '" value="' + esc(d[key]) + '">';
   };
   const dropdown = function (key, opts) {
-    const cur = d[key];
+    let cur = d[key];
     /* v1.35.0: একই নাম একবার — duplicate option দেখাবে না */
     const uniq = dedupeOpts(opts);
+    /* v1.45.0: একটি নাম একটি রূপ — স্পেস/হরফ সামান্য হলে তালিকার মূল নামটিই option হবে,
+       একই শব্দ কোনোভাবেই দুই রকম এনট্রি হিসেবে দেখাবে না */
+    if (cur) {
+      const canon = uniq.filter(function (o) { return normOptKey(o) === normOptKey(cur); })[0];
+      if (canon) { cur = canon; if (d[key] !== canon) d[key] = canon; }
+    }
     /* first option clears the value (information delete); "Edit value..." lets the user
        type a custom text into the box (information edit) — custom values are kept and saved */
     const list = (cur && uniq.indexOf(cur) === -1) ? uniq.concat([cur]) : uniq;
@@ -3979,12 +4015,14 @@ document.addEventListener("click", function (ev) {
       break;
     case "wizard-goto": {
       const target = Number(t.getAttribute("data-step"));
-      if (target > state.wizard.step && !wizardValidate(state.wizard.step)) { render(); toast("Please complete the required fields", "error"); break; }
+      if (target > state.wizard.step) { syncWizardFieldsFromDom(); if (!wizardValidate(state.wizard.step)) { render(); toast("Please complete the required fields", "error"); break; } }
       state.wizard.step = target;
       render();
       break;
     }
     case "wizard-next": {
+      /* v1.45.0: NEXT-এর আগে select-এ দেখা মান state-এ সিঙ্ক হয় */
+      syncWizardFieldsFromDom();
       if (!wizardValidate(state.wizard.step)) { render(); toast("Please complete the required fields", "error"); break; }
       state.wizard.step = Math.min(state.wizard.step + 1, WIZARD_STEPS.length - 1);
       render();
@@ -4244,12 +4282,23 @@ document.addEventListener("change", function (ev) {
   else if (ev.target.value === "__edit__") {
     /* "Edit value..." chosen — type a custom text for this box */
     const nv = window.prompt("Box-\u098f\u09b0 \u09ad\u09bf\u09a4\u09b0\u09c7\u09b0 \u09b2\u09c7\u0996\u09be Edit \u0995\u09b0\u09c1\u09a8:", d[key] || "");
-    if (nv && nv.trim()) d[key] = nv.trim();
+    if (nv && nv.trim()) {
+      let t = nv.trim();
+      /* v1.45.0: লেখা নামটি তালিকায় আগে থাকলে (স্পেস/হরফ পার্থক্য হলেও) সেই ক্যানোনিকাল নাম ব্যবহার হবে */
+      const cm = Array.prototype.filter.call(ev.target.options, function (o) { return o.value !== "__edit__" && normOptKey(o.value) === normOptKey(t); })[0];
+      if (cm) t = cm.value;
+      d[key] = t;
+    }
     if (state.wizard.errors && state.wizard.errors[key]) delete state.wizard.errors[key];
     render();
     return;
   }
   else d[key] = ev.target.value;
+  /* v1.45.0: নির্বাচিত নাম তালিকার ক্যানোনিকাল রূপে মেপে নেওয়া হয় (একটি নাম একটি রূপ) */
+  if (d[key] && ev.target.tagName === "SELECT") {
+    const cm2 = Array.prototype.filter.call(ev.target.options, function (o) { return o.value !== "__edit__" && normOptKey(o.value) === normOptKey(d[key]); })[0];
+    if (cm2) d[key] = cm2.value;
+  }
   /* v1.44.0: Division পাল্টালে আগের Test Plan নতুন division-এর প্রোটোকল লিস্টে না থাকলে মুছে দাও */
   if (key === "division" && d.testPlan && testPlansForDivision(d.division).indexOf(d.testPlan) === -1) d.testPlan = "";
   /* মান দেয়া হলে ওই Box-এর লাল এরর সাথে সাথে মুছে ফেলা হয় ("Supplier is required" ইত্যাদি) */
