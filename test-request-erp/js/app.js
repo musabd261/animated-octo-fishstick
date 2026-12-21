@@ -1565,18 +1565,8 @@ function viewWizard() {
             '<button class="btn btn-outline btn-sm" data-action="wizard-rm-file" data-kind="' + kind + '" data-index="' + i + '">Remove</button></div>';
         }).join("");
       };
-      const tpRows = (d.testPackages || []).map(function (p, i) {
-        return '<div class="doc-row"><div><div class="doc-name">' + esc(p.spec) + '</div><div class="doc-meta">' +
-          esc(p.plan) + ' &middot; ' + esc(p.type) + ' &middot; ' + esc(p.category) + ' &middot; ' + esc(p.weight) +
-          (p.finish ? ' &middot; ' + esc(p.finish) : '') +
-          ((p.docs || []).length ? ' &middot; &#128196; ' + p.docs.length + ' doc(s)' : '') + '</div></div>' +
-          '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="pkg-rm" data-i="' + i + '">&#10005;</button></div>';
-      }).join("");
-      body = '<div class="section-block"><div class="section-title">Test Package</div>' +
-        '<div class="section-desc">Select the Test Package for this Test Request &mdash; cascading selection (Test Plan, Specification, Type, Category, Weight).</div>' +
-        '<div class="upload-zone" style="border-style:dashed"><button class="btn btn-primary" data-action="pkg-open">ADD PACKAGE +</button></div>' +
-        (tpRows || "") + "</div>" +
-        '<div class="section-block"><div class="section-title">Test Package Data Sheet</div>' +
+      /* v1.53.0: Test Package cascading selection Lab Received-er por — wizard theke sorano hoyeche */
+      body = '<div class="section-block"><div class="section-title">Test Package Data Sheet</div>' +
         '<div class="section-desc">Attach the test package data sheet file for this Test Request.</div>' +
         '<div class="upload-zone"><div class="big">&#128230;</div><button class="btn btn-outline" data-action="wizard-add-package">ADD DATA SHEET FILE</button></div>' +
         fileRows(d.packages, "packages") + "</div>" +
@@ -1711,6 +1701,14 @@ function viewDetail() {
       const pkgItems = pkgs.map(function (p, i) {
         return '<button class="drop-item" data-action="set-testsetup-pkg" data-value="' + i + '">' + (i + 1) + " - " + esc(p.plan) + "</button>";
       }).join("");
+      /* v1.53.0: Test Package select Lab Received-er PORE — lab role-ei */
+      const pkgEdit = (r.status === "Received By Lab" || started) && canLabEntry();
+      const reqTpRows = pkgs.map(function (p, i) {
+        return '<div class="doc-row"><div><div class="doc-name">' + esc(p.spec) + '</div><div class="doc-meta">' +
+          esc(p.plan) + ' &middot; ' + esc(p.type) + ' &middot; ' + esc(p.category) + ' &middot; ' + esc(p.weight) +
+          (p.finish ? ' &middot; ' + esc(p.finish) : '') + '</div></div>' +
+          '<button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" data-action="pkg-rm" data-i="' + i + '">&#10005;</button></div>';
+      }).join("");
       const rows = testGroupsFor(r.division).map(function (g) {
         const on = sel.indexOf(g.name) !== -1;
         return '<tr' + (on ? ' style="background:#f5f9ff"' : "") + ">" +
@@ -1736,6 +1734,12 @@ function viewDetail() {
           ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th></th><th style="width:45%">Test Groups (# of Parameters)</th><th>Method</th></tr></thead><tbody>' +
             rows + "</tbody></table></div>"
           : "") + "</div>" +
+        (pkgEdit
+          ? '<div class="section-block"><div class="section-title">Test Package</div>' +
+            '<div class="section-desc">Select the Test Package for this Test Request &mdash; cascading selection (Test Plan, Specification, Type, Category, Weight).</div>' +
+            '<div class="upload-zone" style="border-style:dashed"><button class="btn btn-primary" data-action="pkg-open">ADD PACKAGE +</button></div>' +
+            (reqTpRows || "") + "</div>"
+          : "") +
         '<div class="section-block"><div class="section-title">Test Plan &amp; Laboratory</div><div class="summary-grid">' +
         item("Test Plan", r.testPlan) + item("Specification", r.specification) + item("Category", r.category) +
         item("Lab Type", r.labType) + item("Testing Lab", r.lab) + item("Lab Site", r.labSite) +
@@ -3181,6 +3185,8 @@ function toast(msg, kind) {
 
 /* ===== Select Test Packages modal (LS&Co reference) ===== */
 function openPkgModal() {
+  /* v1.53.0: Lab (detail) theke open korle request-er testPackages-e jabe */
+  state.pkgTarget = state.view === "detail" ? "req" : "wizard";
   state.pkgModal = { plan: "", spec: "", type: "", category: "", weight: "", finish: "", docs: [] };
   renderPkgModal();
 }
@@ -3262,9 +3268,23 @@ function pkgSelectAnd(addAnother) {
     toast("\u09a8\u09bf\u09b0\u09cd\u09ac\u09be\u099a\u09a8 \u0995\u09b0\u09c1\u09a8: " + missing.join(", "), "error");
     return;
   }
-  state.wizard.data.testPackages = state.wizard.data.testPackages || [];
-  state.wizard.data.testPackages.push({ plan: m.plan, spec: m.spec, type: m.type, category: m.category, weight: m.weight, finish: m.finish, docs: (m.docs || []).slice() });
-  toast("Test Package added (" + state.wizard.data.testPackages.length + ")", "success");
+  const np = { plan: m.plan, spec: m.spec, type: m.type, category: m.category, weight: m.weight, finish: m.finish, docs: (m.docs || []).slice() };
+  let cnt = 0;
+  if (state.pkgTarget === "req") {
+    /* v1.53.0: Lab Received-er por select — request-er testPackages-e save */
+    const req = getReq(state.detailId);
+    if (req) {
+      req.testPackages = req.testPackages || [];
+      req.testPackages.push(np);
+      saveRequests();
+      cnt = req.testPackages.length;
+    }
+  } else {
+    state.wizard.data.testPackages = state.wizard.data.testPackages || [];
+    state.wizard.data.testPackages.push(np);
+    cnt = state.wizard.data.testPackages.length;
+  }
+  toast("Test Package added (" + cnt + ")", "success");
   if (addAnother) {
     state.pkgModal = { plan: "", spec: "", type: "", category: "", weight: "", finish: "", docs: [] };
     renderPkgModal();
@@ -4450,9 +4470,18 @@ document.addEventListener("click", function (ev) {
       break;
     }
     case "pkg-rm": {
-      const arr = state.wizard.data.testPackages || [];
-      arr.splice(Number(t.getAttribute("data-i")), 1);
-      state.wizard.data.testPackages = arr;
+      /* v1.53.0: detail (Lab) theke remove korle request theke hobe */
+      if (state.view === "detail") {
+        const req = getReq(state.detailId);
+        if (req && req.testPackages) {
+          req.testPackages.splice(Number(t.getAttribute("data-i")), 1);
+          saveRequests();
+        }
+      } else {
+        const arr = state.wizard.data.testPackages || [];
+        arr.splice(Number(t.getAttribute("data-i")), 1);
+        state.wizard.data.testPackages = arr;
+      }
       toast("Test Package removed", "success");
       render();
       break;
