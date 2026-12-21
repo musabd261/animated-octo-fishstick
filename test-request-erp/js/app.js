@@ -168,6 +168,16 @@ function newWizardData() {
       assignee: ASSIGN_TO[0],
       reportCategory: REPORT_CATEGORIES[0],
       subBrand: optionsForDivision("subBrand", state.division)[0],
+      /* v1.47.0: G-Star SAMPLE INFORMATION - only these details are needed for a G-Star TRF */
+      buyerNo: "G-Star Raw C.V.",
+      sampleDate: "",
+      sfc: "",
+      fabricNature: "Non-denim",
+      styleName: "",
+      mainFabric: "",
+      testPackageG: "",
+      washInfo: "",
+      revisionRemark: "",
       fullTest: true,
       faCode: "",
       market: MARKETS[0],
@@ -368,10 +378,13 @@ function wizardValidate(step) {
     if (!d.specification) e.specification = "Specification is required";
   }
   if (step === 2) {
+    /* v1.47.0: G-Star division - SAMPLE INFORMATION is captured at step 0; no LS&Co style validation */
+    if (String(d.division || state.division || "").indexOf("G-Star") === -1) {
     if (!d.millStyle) e.millStyle = "Mill Style is required";
     /* v1.43.0: GAL Training slide 9 — Mill style/Sample Style: alphanumeric only, without spaces */
     else if (!/^[A-Za-z0-9]+$/.test(String(d.millStyle).trim())) e.millStyle = "Alphanumeric characters only, without spaces. Correct: ABC123 \u2014 Incorrect: ABC 123, ABC-123, ABC/123";
     if (d.sampleStyle && !/^[A-Za-z0-9]+$/.test(String(d.sampleStyle).trim())) e.sampleStyle = "Alphanumeric characters only, without spaces. Correct: ABC123";
+    }
   }
   if (step === 3 && d.labType !== "Schedule Later") {
     if (!d.lab) e.lab = "Testing Lab is required";
@@ -398,6 +411,16 @@ function buildRequestFromWizard(d, status) {
     assignee: d.assignee,
     reportCategory: d.reportCategory,
     subBrand: d.subBrand,
+    /* v1.47.0: G-Star SAMPLE INFORMATION fields */
+    buyerNo: d.buyerNo,
+    sampleDate: d.sampleDate,
+    sfc: d.sfc,
+    fabricNature: d.fabricNature,
+    styleName: d.styleName,
+    mainFabric: d.mainFabric,
+    testPackageG: d.testPackageG,
+    washInfo: d.washInfo,
+    revisionRemark: d.revisionRemark,
     faCode: d.faCode,
     market: d.market,
     marketRemarks: d.marketRemarks,
@@ -1337,6 +1360,33 @@ function viewWizard() {
         '<div class="summary-item"><div class="k">Country</div><div class="v">Bangladesh</div></div>' +
         '<div class="summary-item"><div class="k">Assignee</div><div class="v">' + esc(d.assignee) + "</div></div>" +
         "</div></div>";
+    } else if (String(d.division || state.division || "").indexOf("G-Star") !== -1) {
+      /* v1.47.0: G-Star division - compact form with only G-Star SAMPLE INFORMATION fields */
+      body += '<div class="section-block"><div class="section-title">Request Basics</div>' +
+        '<div class="section-desc">Select a Division to create a new Test Request.</div>' +
+        (w.errors.division ? '<div style="color:var(--red);font-size:12.5px;margin-bottom:10px">' + esc(w.errors.division) + "</div>" : "") +
+        '<div class="form-grid">' +
+        '<div class="field' + fe("division") + '"><label>Division <span class="req">*</span></label>' + dropdown("division", DIVISIONS) + "</div>" +
+        '<div class="field"><label>Program <span class="req">*</span></label>' + dropdown("program", optionsForDivision("program", d.division || state.division)) + "</div>" +
+        '<div class="field' + fe("supplier") + '"><label>Supplier <span class="req">*</span></label>' + dropdown("supplier", SUPPLIERS) + err("supplier") + "</div>" +
+        '<div class="field"><label>Assignee</label>' + dropdown("assignee", ASSIGN_TO) + "</div>" +
+        "</div></div>" +
+        '<div class="section-block"><div class="section-title">Sample Information</div>' +
+        '<div class="section-desc">These details are sufficient for a G-Star TRF.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field"><label>BUYER#</label>' + inp("buyerNo") + "</div>" +
+        '<div class="field"><label>SEASON</label>' + inp("season") + "</div>" +
+        '<div class="field"><label>DATE</label>' + inp("sampleDate", "", "date") + "</div>" +
+        '<div class="field"><label>SFC</label>' + inp("sfc") + "</div>" +
+        '<div class="field"><label>COLOR</label>' + inp("colorName") + "</div>" +
+        '<div class="field"><label>NATURE OF FABRIC</label>' + dropdown("fabricNature", GSTAR_FABRIC_NATURES) + "</div>" +
+        '<div class="field"><label>Style Name</label>' + inp("styleName") + "</div>" +
+        '<div class="field"><label>MAIN FABRIC NAME</label>' + inp("mainFabric") + "</div>" +
+        '<div class="field"><label>COMPOSITION</label>' + inp("fiberContent") + "</div>" +
+        '<div class="field"><label>TEST PACKAGE</label>' + inp("testPackageG", "e.g. Production Mandatory") + "</div>" +
+        '<div class="field"><label>WASH INFORMATION</label>' + inp("washInfo") + "</div>" +
+        '<div class="field"><label>REVISION REMARK</label>' + inp("revisionRemark") + "</div>" +
+        "</div></div>";
     } else {
       body += '<div class="section-block"><div class="section-title">Request Basics</div>' +
         '<div class="section-desc">Select a Division to create a new Test Request.</div>' +
@@ -1377,6 +1427,15 @@ function viewWizard() {
         '<div class="field"><label>Test Nature</label>' + dropdown("testNature", TEST_NATURES) + "</div>" +
         '<div class="field"><label>FA Code</label>' + inp("faCode") + "</div>" +
         "</div></div>";
+    } else if (step === 2 && String(d.division || state.division || "").indexOf("G-Star") !== -1) {
+      /* v1.47.0: G-Star - sample details already captured in SAMPLE INFORMATION; only optional qty/description */
+      body = '<div class="section-block"><div class="section-title">Sample</div>' +
+        '<div class="section-desc">G-Star sample details are already captured in the SAMPLE INFORMATION step. Optionally add quantity and description.</div>' +
+        '<div class="form-grid">' +
+        '<div class="field"><label>Sample Quantity</label>' + inp("sampleQty", "pcs / yards", "number") + "</div>" +
+        "</div>" +
+        '<div class="field" style="margin-top:12px"><label>Sample Description</label><textarea rows="3" data-bind="sampleDescription">' + esc(d.sampleDescription) + "</textarea></div>" +
+        "</div>";
     } else if (step === 2) {
       body = '<div class="section-block"><div class="section-title">Sample</div>' +
         '<div class="section-desc">Describe the sample that will be shipped to the laboratory.</div>' +
@@ -1599,6 +1658,12 @@ function viewDetail() {
       item("Market Remarks", r.marketRemarks) + item("Test Type", r.testType) + item("Test Nature", r.testNature) +
       item("Consumer Group", r.consumerGroup) + item("Conclusion", r.conclusion) + item("Valid Until", r.validUntil) +
       "</div></div>" +
+      (String(r.division || "").indexOf("G-Star") !== -1 ? '<div class="section-block"><div class="section-title">G-Star Sample Information</div><div class="summary-grid">' +
+        item("BUYER#", r.buyerNo) + item("SEASON", r.season) + item("DATE", r.sampleDate) +
+        item("SFC", r.sfc) + item("COLOR", r.colorName) + item("NATURE OF FABRIC", r.fabricNature) +
+        item("Style Name", r.styleName) + item("MAIN FABRIC NAME", r.mainFabric) + item("COMPOSITION", r.fiberContent) +
+        item("TEST PACKAGE", r.testPackageG) + item("WASH INFORMATION", r.washInfo) + item("REVISION REMARK", r.revisionRemark) +
+        "</div></div>" : "") +
       ((r.customFields || []).length ? '<div class="section-block"><div class="section-title">Additional Information</div><div class="summary-grid">' +
         r.customFields.map(function (b) { return item(b.label, (r.customData || {})["cf_" + b.id]); }).join("") + "</div></div>" : "") +
       ((r.testPackages || []).length ? '<div class="section-block"><div class="section-title">Test Packages</div><div class="table-wrap"><table class="data"><thead><tr><th>Test Plan</th><th>Specification</th><th>Type</th><th>Category</th><th>Weight</th><th>Finish</th><th>Docs</th></tr></thead><tbody>' +
@@ -2883,6 +2948,15 @@ function buildTrfPdf(req) {
   if ((req.specificTesting || "").trim()) fullRow("SPECIFIC REQUIRED TESTING", req.specificTesting);
   if ((req.notes || "").trim()) fullRow("COMMENTS / NOTES", req.notes);
   section("SAMPLE INFORMATION");
+  if (String(req.division || "").indexOf("G-Star") !== -1) {
+    /* v1.47.0: G-Star TRF shows only the G-Star SAMPLE INFORMATION fields */
+    kvRow([{ x: 46, w: 160, label: "BUYER#", value: req.buyerNo }, { x: 216, w: 160, label: "SEASON", value: req.season }, { x: 386, w: 176, label: "DATE", value: req.sampleDate }]);
+    kvRow([{ x: 46, w: 160, label: "SFC", value: req.sfc }, { x: 216, w: 160, label: "COLOR", value: req.colorName }, { x: 386, w: 176, label: "NATURE OF FABRIC", value: req.fabricNature }]);
+    if ((req.styleName || "").trim()) fullRow("STYLE NAME", req.styleName);
+    if ((req.mainFabric || "").trim()) fullRow("MAIN FABRIC NAME", req.mainFabric);
+    if ((req.fiberContent || "").trim()) fullRow("COMPOSITION", req.fiberContent);
+    kvRow([{ x: 46, w: 160, label: "TEST PACKAGE", value: req.testPackageG }, { x: 216, w: 160, label: "WASH INFORMATION", value: req.washInfo }, { x: 386, w: 176, label: "REVISION REMARK", value: req.revisionRemark }]);
+  } else {
   kvRow([{ x: 46, w: 160, label: "DIVISION", value: req.division }, { x: 216, w: 160, label: "CATEGORY", value: req.category }, { x: 386, w: 176, label: "TEST PLAN", value: req.testPlan }]);
   kvRow([{ x: 46, w: 160, label: "SPECIFICATION", value: req.specification }, { x: 216, w: 160, label: "SUB BRAND", value: req.subBrand }, { x: 386, w: 176, label: "FA CODE", value: req.faCode }]);
   kvRow([{ x: 46, w: 160, label: "MARKET", value: req.market }, { x: 216, w: 160, label: "MARKET REMARKS", value: req.marketRemarks }, { x: 386, w: 176, label: "CONSUMER GROUP", value: req.consumerGroup }]);
@@ -2892,6 +2966,7 @@ function buildTrfPdf(req) {
   kvRow([{ x: 46, w: 160, label: "PRODUCT CODE", value: req.productCode }, { x: 216, w: 160, label: "COLOR NAME", value: req.colorName }, { x: 386, w: 176, label: "SEASON", value: req.season }]);
   kvRow([{ x: 46, w: 160, label: "END USE", value: req.endUse }, { x: 216, w: 160, label: "GARMENT VENDOR", value: req.garmentVendor }, { x: 386, w: 176, label: "FINISH NAME", value: req.finishName }]);
   if ((req.sampleDescription || "").trim()) fullRow("SAMPLE DESCRIPTION", req.sampleDescription);
+  }
   section("LABORATORY");
   kvRow([{ x: 46, w: 160, label: "LAB TYPE", value: req.labType }, { x: 216, w: 160, label: "TESTING LAB", value: req.lab }, { x: 386, w: 176, label: "LAB SITE", value: req.labSite }]);
   kvRow([{ x: 46, w: 160, label: "SERVICE LEVEL", value: req.serviceLevel }, { x: 216, w: 160, label: "REPORT NEEDED BY", value: req.reportNeededBy }, { x: 386, w: 176, label: "RECEIVED BY DATE", value: req.receivedByLabAt || "" }]);
