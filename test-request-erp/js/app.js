@@ -849,6 +849,18 @@ function viewFieldMgr() {
     '<div class="doc-meta" style="margin-top:6px">Uploaded manual protocols appear as tabs on the G-Star Protocols page and can be viewed or downloaded from there. PDF files open directly in the browser. Max file size ~3.5 MB (browser storage limit).</div>' +
     (protoRows ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th>Uploaded Manual Protocols</th><th style="width:220px"></th></tr></thead><tbody>' + protoRows + "</tbody></table></div>" : '<div class="doc-meta" style="margin-top:8px">No manual protocols uploaded yet.</div>') +
     "</div>" +
+    '<div class="section-block"><div class="section-title">&#127912; Logo Manager</div>' +
+    '<div class="section-desc">TRF and Report PDF header logos. LS&Co divisions use the LS&amp;Co logo; G-Star division uses the G-Star logo below.</div>' +
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">' +
+    '<div><div class="doc-meta" style="margin-bottom:4px">LS&amp;Co Logo (default)</div><img src="' + (typeof APP_LOGO_JPEG !== "undefined" ? APP_LOGO_JPEG : "") + '" alt="LS&amp;Co" style="width:120px;height:60px;object-fit:contain;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px"></div>' +
+    '<div><div class="doc-meta" style="margin-bottom:4px">G-Star Logo (TRF &amp; Report)</div><img src="' + getGstarLogo() + '" alt="G-Star" style="width:120px;height:60px;object-fit:contain;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px"></div>' +
+    '<div style="display:flex;flex-direction:column;gap:8px;justify-content:center">' +
+    '<input id="gstarLogoFile" type="file" accept="image/png,image/jpeg,image/jpg,image/webp" style="display:none">' +
+    '<button class="btn btn-primary" data-action="glogo-pick">&#11014; Update G-Star Logo</button>' +
+    '<button class="btn btn-outline" data-action="glogo-reset">&#8635; Reset to Default</button>' +
+    '</div></div>' +
+    '<div class="doc-meta" style="margin-top:6px">Upload a PNG/JPG &mdash; it is auto-fitted to a 480&times;240 white canvas and saved in the browser. Every new G-Star TRF and Report PDF will carry it.</div>' +
+    '</div>' +
     '<div class="section-block"><div class="section-title">&#128101; Roles &amp; User Access</div>' +
     '<div class="table-wrap"><table class="data"><thead><tr><th>Role</th><th style="width:190px">Access Level</th><th>Description</th><th style="width:70px">Users</th></tr></thead><tbody>' + roleRows + "</tbody></table></div>" +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px"><button class="btn btn-primary" data-action="ru-open">&#65291; New User Account</button>' +
@@ -2519,6 +2531,44 @@ function viewDashboard() {
 function asciiOnly(s) { return String(s == null ? "" : s).replace(/[\u2013\u2014]/g, "-").replace(/\u2265/g, ">=").replace(/\u2264/g, "<=").replace(/\u00b1/g, "+/-").replace(/[^\x20-\x7E]/g, "?"); }
 function pdfEsc(s) { return asciiOnly(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
 function truncStr(s, n) { s = asciiOnly(s); return s.length > n ? s.slice(0, n - 1) + "..." : s; }
+/* v1.49.0: division-aware PDF logo - G-Star requests get the G-Star logo (updatable in Access Panel) */
+function getGstarLogo() {
+  try { const c = localStorage.getItem("tre_gstarlogo_v1"); if (c) return c; } catch (e) {}
+  return typeof GSTAR_LOGO_JPEG !== "undefined" ? GSTAR_LOGO_JPEG : "";
+}
+/* v1.49.0: Access Panel logo upload - auto-fit to a 480x240 white canvas, save as JPEG data URL */
+function handleGstarLogoFile(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 4 * 1024 * 1024) { toast("Image too large (max ~4 MB)", "error"); return; }
+  const rd = new FileReader();
+  rd.onload = function () {
+    const img = new Image();
+    img.onload = function () {
+      try {
+        const cw = 480, ch = 240;
+        const cv = document.createElement("canvas");
+        cv.width = cw; cv.height = ch;
+        const cx = cv.getContext("2d");
+        if (!cx) { toast("Canvas not supported in this browser.", "error"); return; }
+        cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, cw, ch);
+        const sc = Math.min(cw / img.width, ch / img.height);
+        const dw = img.width * sc, dh = img.height * sc;
+        cx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+        localStorage.setItem("tre_gstarlogo_v1", cv.toDataURL("image/jpeg", 0.92));
+        toast("G-Star logo updated - new TRF and Report PDFs will use it.", "success");
+        render();
+      } catch (e5) { toast("Logo save failed: " + e5.message, "error"); }
+    };
+    img.onerror = function () { toast("Could not read this image file.", "error"); };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+function reportLogoFor(div) {
+  if (String(div || "").indexOf("G-Star") !== -1) return getGstarLogo();
+  return typeof APP_LOGO_JPEG !== "undefined" ? APP_LOGO_JPEG : "";
+}
 function buildReportPdf(req) {
   const pr = req.paramResults || {};
   const selTests = (req.testSelSaved ? (req.testSel || []) : []);
@@ -2577,7 +2627,9 @@ function buildReportPdf(req) {
   }
   function cell(x, size, bold, str, by, col) { cur.push((col ? col + " rg " : "") + "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET" + (col ? " 0 0 0 rg" : "")); }
   function wrapText(s, maxChars) {
-    const words = asciiOnly(s).split(/\s+/).filter(Boolean);
+    /* v1.49.0: break overlong unbroken words so nothing overflows the box (premium layout) */
+    const words = [];
+    asciiOnly(s).split(/\s+/).forEach(function (w) { while (w.length > maxChars) { words.push(w.slice(0, maxChars)); w = w.slice(maxChars); } if (w) words.push(w); });
     const out = []; let line = "";
     words.forEach(function (w) {
       if ((line + " " + w).trim().length > maxChars) { if (line) out.push(line.trim()); line = w; }
@@ -2620,15 +2672,16 @@ function buildReportPdf(req) {
   function kvRowBase(pairs) {
     if (y < 95) newPageF();
     let maxL = 1;
-    const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
+    const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.2))) }; });
     cols.forEach(function (c) { maxL = Math.max(maxL, c.lines.length); });
-    const lh = 13, bh = lh + 5 + maxL * 10;
+    /* v1.49.0: premium padding + value block vertically centered in the box (middle position) */
+    const lh = 13, ah = Math.max(maxL * 10 + 6, 22), bh = lh + ah;
     cur.push("0.87 0.87 0.87 rg 40 " + (y + 4 - lh) + " 532 " + lh + " re f 0 0 0 rg");
     cur.push("0.55 0.55 0.55 RG 0.6 w 40 " + (y + 4 - bh) + " 532 " + bh + " re S 40 " + (y + 4 - lh) + " 532 0.6 re S 0 0 0 RG");
     [210, 380].forEach(function (sx) { cur.push("0.55 0.55 0.55 RG " + sx + " " + (y + 4 - bh) + " 0.6 " + bh + " re S 0 0 0 RG"); });
     cols.forEach(function (c) {
       cell(c.x, 6.5, true, c.label, y - 7);
-      let by = y + 4 - lh - 9;
+      let by = y + 4 - lh - (ah - c.lines.length * 10) / 2 - 3.5;
       c.lines.forEach(function (ln) { cell(c.x, 8, false, ln, by); by -= 10; });
     });
     y -= bh + 4;
@@ -2638,14 +2691,15 @@ function buildReportPdf(req) {
     const wrapped = cols.map(function (c) { return wrapText(c.text || "", Math.max(3, Math.floor(c.w / 4.0))); });
     let maxL = 1;
     wrapped.forEach(function (l) { maxL = Math.max(maxL, l.length); });
-    const rh = maxL * 9 + 6;
+    const rh = maxL * 9 + 8;
     if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re f 0 0 0 rg");
     cols.forEach(function (c) {
       cur.push("0.55 0.55 0.55 RG 0.6 w " + c.x + " " + (y + 4 - rh) + " " + c.w + " " + rh + " re S 0 0 0 RG");
     });
     wrapped.forEach(function (lines, ci) {
       const c = cols[ci];
-      let by = y - 8;
+      /* v1.49.0: text vertically centered in the row box (middle position) */
+      let by = y - 4 - (rh - lines.length * 9) / 2 - 4.5;
       lines.forEach(function (ln) { cell(c.x, 7.5, header || c.bold, ln, by); by -= 9; });
     });
     y -= rh;
@@ -2658,9 +2712,10 @@ function buildReportPdf(req) {
   }
   cell(40, 14, true, "TECHNICAL REPORT #" + repNo, y - 8);
   /* v1.42.0: পেজ 1-এর উপরে ডানদিকে লোগো ছবি (reference report-এর মতো) */
-  const logoIm = addReportImg(typeof APP_LOGO_JPEG !== "undefined" ? APP_LOGO_JPEG : "", 480, 240);
+  const isGstarRep = String(req.division || "").indexOf("G-Star") !== -1;
+  const logoIm = addReportImg(reportLogoFor(req.division), 480, 240);
   if (logoIm) drawReportImg(logoIm, 462, 732, 100, 50);
-  else cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
+  else cell(430, 10, true, isGstarRep ? "G-STAR RAW" : "LEVI STRAUSS & CO.", y - 8, isGstarRep ? "0 0 0" : "0.79 0.06 0.18");
   const badgeCol = overall === "PASS" ? "0.13 0.62 0.29" : overall === "FAIL" ? "0.78 0.16 0.16" : "0.55 0.55 0.55";
   cur.push(badgeCol + " rg 430 " + (y - 46) + " 130 20 re f 1 1 1 rg");
   cell(466, 10, true, overall, y - 40);
@@ -2876,10 +2931,35 @@ function buildTrfPdf(req) {
   const selTests = (req.testSelSaved ? (req.testSel || []) : []);
   const pages = [];
   let cur = [], y = 758;
+  /* v1.49.0: TRF header now embeds the division logo image (JPEG XObject, same as the report) */
+  const pdfImgs = [];
+  function jpegBytesFromDataUrl(dataUrl) {
+    const s = String(dataUrl || "");
+    if (s.indexOf("data:image/jpeg;base64,") !== 0) return null;
+    try {
+      const raw = atob(s.slice(23));
+      const bytes = new Uint8Array(raw.length);
+      for (let bi = 0; bi < raw.length; bi++) bytes[bi] = raw.charCodeAt(bi);
+      return bytes;
+    } catch (e) { return null; }
+  }
+  function addReportImg(dataUrl, pw, ph) {
+    if (pdfImgs.length >= 12) return null;
+    const bytes = jpegBytesFromDataUrl(dataUrl);
+    if (!bytes || !bytes.length) return null;
+    const im = { name: "Im" + (pdfImgs.length + 1), bytes: bytes, pw: pw || 480, ph: ph || 240 };
+    pdfImgs.push(im);
+    return im;
+  }
+  function drawReportImg(im, x, by, w, h) {
+    if (im) cur.push("q " + w + " 0 0 " + h + " " + x + " " + by + " cm /" + im.name + " Do Q");
+  }
   function newPageF() { pages.push(cur.join("\n")); cur = []; y = 758; }
   function cell(x, size, bold, str, by, col) { cur.push((col ? col + " rg " : "") + "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " + x + " " + by + " Tm (" + pdfEsc(str) + ") Tj ET" + (col ? " 0 0 0 rg" : "")); }
   function wrapText(s, maxChars) {
-    const words = asciiOnly(s).split(/\s+/).filter(Boolean);
+    /* v1.49.0: break overlong unbroken words so nothing overflows the box (premium layout) */
+    const words = [];
+    asciiOnly(s).split(/\s+/).forEach(function (w) { while (w.length > maxChars) { words.push(w.slice(0, maxChars)); w = w.slice(maxChars); } if (w) words.push(w); });
     const out = []; let line = "";
     words.forEach(function (w) {
       if ((line + " " + w).trim().length > maxChars) { if (line) out.push(line.trim()); line = w; }
@@ -2897,15 +2977,16 @@ function buildTrfPdf(req) {
   function kvRow(pairs) {
     if (y < 95) newPageF();
     let maxL = 1;
-    const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.6))) }; });
+    const cols = pairs.map(function (p) { return { x: p.x, w: p.w, label: p.label, lines: wrapText(p.value || " ", Math.max(4, Math.floor(p.w / 4.2))) }; });
     cols.forEach(function (c) { maxL = Math.max(maxL, c.lines.length); });
-    const lh = 13, bh = lh + 5 + maxL * 10;
+    /* v1.49.0: premium padding + value block vertically centered in the box (middle position) */
+    const lh = 13, ah = Math.max(maxL * 10 + 6, 22), bh = lh + ah;
     cur.push("0.87 0.87 0.87 rg 40 " + (y + 4 - lh) + " 532 " + lh + " re f 0 0 0 rg");
     cur.push("0.55 0.55 0.55 RG 0.6 w 40 " + (y + 4 - bh) + " 532 " + bh + " re S 40 " + (y + 4 - lh) + " 532 0.6 re S 0 0 0 RG");
     [210, 380].forEach(function (sx) { cur.push("0.55 0.55 0.55 RG " + sx + " " + (y + 4 - bh) + " 0.6 " + bh + " re S 0 0 0 RG"); });
     cols.forEach(function (c) {
       cell(c.x, 6.5, true, c.label, y - 7);
-      let by = y + 4 - lh - 9;
+      let by = y + 4 - lh - (ah - c.lines.length * 10) / 2 - 3.5;
       c.lines.forEach(function (ln) { cell(c.x, 8, false, ln, by); by -= 10; });
     });
     y -= bh + 4;
@@ -2914,13 +2995,14 @@ function buildTrfPdf(req) {
     const wrapped = cols.map(function (c) { return wrapText(c.text || "", Math.max(3, Math.floor(c.w / 4.0))); });
     let maxL = 1;
     wrapped.forEach(function (l) { maxL = Math.max(maxL, l.length); });
-    const rh = maxL * 9 + 6;
+    const rh = maxL * 9 + 8;
     if (y + 4 - rh < 60) newPageF();
     if (header) cur.push("0.88 0.88 0.88 rg " + cols[0].x + " " + (y + 4 - rh) + " " + (cols[cols.length - 1].x + cols[cols.length - 1].w - cols[0].x) + " " + rh + " re f 0 0 0 rg");
     cols.forEach(function (c) { cur.push("0.55 0.55 0.55 RG 0.6 w " + c.x + " " + (y + 4 - rh) + " " + c.w + " " + rh + " re S 0 0 0 RG"); });
     wrapped.forEach(function (lines, ci) {
       const c = cols[ci];
-      let by = y - 8;
+      /* v1.49.0: text vertically centered in the row box (middle position) */
+      let by = y - 4 - (rh - lines.length * 9) / 2 - 4.5;
       lines.forEach(function (ln) { cell(c.x, 7.5, header || c.bold, ln, by); by -= 9; });
     });
     y -= rh;
@@ -2928,17 +3010,20 @@ function buildTrfPdf(req) {
   /* full-width label + wrapped value row (no column separators) */
   function fullRow(label, value) {
     const lines = wrapText(value || " ", 108);
-    const lh = 13, bh = lh + 5 + lines.length * 10;
+    const lh = 13, ah = Math.max(lines.length * 10 + 6, 22), bh = lh + ah;
     if (y + 4 - bh < 60) newPageF();
     cur.push("0.87 0.87 0.87 rg 40 " + (y + 4 - lh) + " 532 " + lh + " re f 0 0 0 rg");
     cur.push("0.55 0.55 0.55 RG 0.6 w 40 " + (y + 4 - bh) + " 532 " + bh + " re S 40 " + (y + 4 - lh) + " 532 0.6 re S 0 0 0 RG");
     cell(46, 6.5, true, label, y - 7);
-    let by = y + 4 - lh - 9;
+    let by = y + 4 - lh - (ah - lines.length * 10) / 2 - 3.5;
     lines.forEach(function (ln) { cell(46, 8, false, ln, by); by -= 10; });
     y -= bh + 4;
   }
   cell(40, 14, true, "TEST REQUEST FORM #" + req.id, y - 8);
-  cell(430, 10, true, "LEVI STRAUSS & CO.", y - 8, "0.79 0.06 0.18");
+  const isGstarTrf = String(req.division || "").indexOf("G-Star") !== -1;
+  const trfLogo = addReportImg(reportLogoFor(req.division), 480, 240);
+  if (trfLogo) drawReportImg(trfLogo, 462, 732, 100, 50);
+  else cell(430, 10, true, isGstarTrf ? "G-STAR RAW" : "LEVI STRAUSS & CO.", y - 8, isGstarTrf ? "0 0 0" : "0.79 0.06 0.18");
   let hy = y - 28;
   ["Status: " + (req.status || ""), "Division: " + (req.division || state.division || "Levi's"), "Program: " + (req.program || ""), "Requested By: " + (req.assignee || ""), "Date Issued: " + today].forEach(function (l) { cell(40, 8, false, l, hy); hy -= 12; });
   y = hy - 6;
@@ -3020,21 +3105,39 @@ function buildTrfPdf(req) {
   objs[2] = "<< /Type /Pages /Kids [" + kids + "] /Count " + np + " >>";
   objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
   objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  /* v1.49.0: logo image XObjects referenced from every page's resources */
+  const xobjs = pdfImgs.map(function (im, ii) { return "/" + im.name + " " + (5 + 2 * np + ii) + " 0 R"; }).join(" ");
   pages.forEach(function (content, i) {
     const footer = "BT /F2 8 Tf 1 0 0 1 40 26 Tm (" + pdfEsc("TEST REQUEST FORM #" + req.id) + ") Tj ET\nBT /F1 8 Tf 1 0 0 1 490 26 Tm (" + pdfEsc("Page " + (i + 1) + " of " + np) + ") Tj ET";
     const full = content + "\n" + footer;
-    objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>";
+    objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> " + (xobjs ? "/XObject << " + xobjs + " >> " : "") + ">> /Contents " + (6 + 2 * i) + " 0 R >>";
     objs[6 + 2 * i] = "<< /Length " + full.length + " >>\nstream\n" + full + "\nendstream";
   });
-  let buf = "%PDF-1.4\n";
+  pdfImgs.forEach(function (im, ii) { objs[5 + 2 * np + ii] = { img: im }; });
+  /* v1.49.0: binary-safe assembly (JPEG bytes stay intact, same as the report) */
+  const parts = [];
+  let bufLen = 0;
+  function pStr(s) { parts.push(s); bufLen += s.length; }
+  pStr("%PDF-1.4\n");
   const offs = [];
-  const total = 4 + 2 * np;
-  for (let i = 1; i <= total; i++) { offs[i] = buf.length; buf += i + " 0 obj\n" + objs[i] + "\nendobj\n"; }
-  const xref = buf.length;
-  buf += "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
-  for (let i = 1; i <= total; i++) buf += String(offs[i]).padStart(10, "0") + " 00000 n \n";
-  buf += "trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
-  return new Blob([buf], { type: "application/pdf" });
+  const total = 4 + 2 * np + pdfImgs.length;
+  for (let i = 1; i <= total; i++) {
+    offs[i] = bufLen;
+    const o = objs[i];
+    if (o && o.img) {
+      pStr(i + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + o.img.pw + " /Height " + o.img.ph + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + o.img.bytes.length + " >>\nstream\n");
+      parts.push(o.img.bytes);
+      bufLen += o.img.bytes.length;
+      pStr("\nendstream\nendobj\n");
+    } else {
+      pStr(i + " 0 obj\n" + o + "\nendobj\n");
+    }
+  }
+  const xref = bufLen;
+  pStr("xref\n0 " + (total + 1) + "\n0000000000 65535 f \n");
+  for (let i = 1; i <= total; i++) pStr(String(offs[i]).padStart(10, "0") + " 00000 n \n");
+  pStr("trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+  return new Blob(parts, { type: "application/pdf" });
 }
 
 function toast(msg, kind) {
@@ -3436,6 +3539,8 @@ document.addEventListener("keyup", function (ev) {
 /* Select Test Packages modal: selects fire "change", not "click" */
 document.addEventListener("change", function (ev) {
   const t = ev.target;
+  /* v1.49.0: G-Star logo upload input (Access Panel Logo Manager) */
+  if (t && t.id === "gstarLogoFile") { handleGstarLogoFile(t); return; }
   if (!t || !t.getAttribute || !t.getAttribute("data-action")) return;
   const act = t.getAttribute("data-action");
   if (act === "pkg-field") {
@@ -4289,6 +4394,9 @@ document.addEventListener("click", function (ev) {
     }
     case "pkg-close": state.pkgModal = null; closeModal(); break;
     case "pkg-docs": pkgDocsAdd(); break;
+    /* v1.49.0: Access Panel logo manager */
+    case "glogo-pick": { if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; } const gli = document.getElementById("gstarLogoFile"); if (gli) gli.click(); break; }
+    case "glogo-reset": { if (!isSuperAdmin()) { toast("Super Admin only", "error"); break; } try { localStorage.removeItem("tre_gstarlogo_v1"); } catch (e6) {} toast("G-Star logo reset to default.", "success"); render(); break; }
     /* v1.43.0: Custom Column Settings (gear icon on Test Requests list) */
     case "colcfg-open": openColCfgModal(); break;
     /* v1.42.0: sample photo upload (report-এ ছবি) */
