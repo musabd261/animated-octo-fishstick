@@ -55,3 +55,26 @@ mobile-banking-erp/
 - **রিয়েল ব্যাকএন্ড লাগলে:** `js/app.js`-এ `loadData()/saveData()` ফাংশন API কল দিয়ে রিপ্লেস করুন
 
 > ⚠️ নোট: এটি একটি ডেমো/প্রোটোটাইপ। প্রোডাকশনে ব্যবহারের আগে সার্ভার-সাইড অথেন্টিকেশন, ডেটাবেস এবং এনক্রিপশন যোগ করা আবশ্যক।
+
+---
+
+# Test Request ERP (test-request-erp/)
+
+Levi Strauss & Co.-এর Global Standards ল্যাব টেস্টিং ম্যানেজমেন্ট সিস্টেমের অনুকরণে তৈরি একটি **Test Request Management ERP**। `test-request-erp/` ফোল্ডারে রয়েছে, চালাতে `test-request-erp/index.html` ব্রাউজারে খুলুন।
+
+**ডেমো লগইন:** `admin` / `admin123`
+
+## ফিচারসমূহ
+
+| মডিউল | বর্ণনা |
+|---|---|
+| **Test Requests List** | Division/Program ড্রপডাউন, Status ফিল্টার (Draft → Expiration Alert), Due Date ও Issues ফিল্টার, সার্চ — কলাম: #, Status, Conclusion, Valid Until, Test Plan, Specification, Category, Supplier |
+| **+ NEW** | Test Request (৬-ধাপ উইজার্ড) ও Schedule Import |
+| **New Test Request উইজার্ড** | Division → Program → Sample → Laboratory → Testing → Documents; REQUEST/CONTACT ট্যাব; ভ্যালিডেশন সহ; SAVE AS DRAFT / NEXT / CREATE FROM PRODUCT/MATERIAL |
+| **Laboratory** | Independent/Third-party, In-house, Schedule Later; Lab, Site, Service Level, Report Needed by |
+| **Testing** | Full/Partial Test, Data Sheet in TRF, Related TRFs, Notes |
+| **Documents** | Test Package ও Documents আপলোড (ডেমো) |
+| **Detail View** | Status টাইমলাইন, সম্পূর্ণ সামারি, ওয়ার্কফ্লো অ্যাকশন (Submit → Received → Testing → Completed/Pass → Reopen), হিস্টরি |
+| **Dashboard** | স্ট্যাট কার্ড, Status ব্রেকডাউন, Pass Rate, মেয়াদোত্তীর্ণ হওয়ার আগেই সতর্কতা |
+
+**কাঠামো:** `index.html` + `css/style.css` + `js/data.js` (কনস্ট্যান্ট ও সিড ডেটা) + `js/app.js` (ভিউ ও লজিক)। ডেটা `localStorage`-এ সংরক্ষিত।
