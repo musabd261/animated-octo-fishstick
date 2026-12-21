@@ -136,6 +136,17 @@ function filteredRequests() {
   return rows.sort(function (a, b) { return b.id - a.id; });
 }
 
+/* v1.44.0: Division অনুযায়ী Test Plan — G-Star Raw division/program-এ G-Star Protocol গুলো দেখাবে
+   (আগে সবসময় LS&Co plans আসত; G-Star protocol কখনো আসত না)। Manual protocols সব division-এ যোগ হয়। */
+function testPlansForDivision(division) {
+  const dv = String(division || state.division || "");
+  const manual = (typeof manualProtos !== "undefined" ? manualProtos : []).map(function (p) { return p.name; });
+  if (dv.indexOf("G-Star") !== -1) {
+    const g = (typeof GSTAR_PROTOCOL_NAMES !== "undefined" && GSTAR_PROTOCOL_NAMES.length) ? GSTAR_PROTOCOL_NAMES.slice() : TEST_PLANS.slice();
+    return g.concat(manual);
+  }
+  return TEST_PLANS.concat(manual);
+}
 function newWizardData() {
   return {
       division: state.division,
@@ -164,7 +175,7 @@ function newWizardData() {
       millStyle: "",
       sampleQty: "1",
       sampleDescription: "",
-      testPlan: TEST_PLANS[0],
+      testPlan: testPlansForDivision(state.division)[0],
       specification: SPECIFICATIONS[0],
       category: CATEGORIES[0],
       labType: "Independent/Third-party Lab",
@@ -1309,7 +1320,7 @@ function viewWizard() {
       body = '<div class="section-block"><div class="section-title">Program &amp; Test Plan</div>' +
         '<div class="section-desc">Define the test plan and specification this request will be evaluated against.</div>' +
         '<div class="form-grid">' +
-        '<div class="field' + fe("testPlan") + '"><label>Test Plan <span class="req">*</span></label>' + dropdown("testPlan", TEST_PLANS) + err("testPlan") + "</div>" +
+        '<div class="field' + fe("testPlan") + '"><label>Test Plan <span class="req">*</span></label>' + dropdown("testPlan", testPlansForDivision(d.division || state.division)) + err("testPlan") + "</div>" +
         '<div class="field' + fe("specification") + '"><label>Specification <span class="req">*</span></label>' + dropdown("specification", SPECIFICATIONS) + err("specification") + "</div>" +
         '<div class="field"><label>Category</label>' + dropdown("category", CATEGORIES) + "</div>" +
         '<div class="field"><label>Report Category</label>' + dropdown("reportCategory", REPORT_CATEGORIES) + "</div>" +
@@ -4239,6 +4250,8 @@ document.addEventListener("change", function (ev) {
     return;
   }
   else d[key] = ev.target.value;
+  /* v1.44.0: Division পাল্টালে আগের Test Plan নতুন division-এর প্রোটোকল লিস্টে না থাকলে মুছে দাও */
+  if (key === "division" && d.testPlan && testPlansForDivision(d.division).indexOf(d.testPlan) === -1) d.testPlan = "";
   /* মান দেয়া হলে ওই Box-এর লাল এরর সাথে সাথে মুছে ফেলা হয় ("Supplier is required" ইত্যাদি) */
   if (state.wizard.errors && state.wizard.errors[key]) { delete state.wizard.errors[key]; render(); }
 });
